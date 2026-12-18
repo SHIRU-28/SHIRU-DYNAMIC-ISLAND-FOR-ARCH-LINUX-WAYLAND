@@ -182,8 +182,6 @@ async function addPlayer (name) {
     const props = obj.getInterface(PROPS_IFACE);
     const pl = { name, iface, props, status: 'Stopped', meta: {}, pos: 0, canSeek: false, lastChange: Date.now(), playingSince: 0 };
     players.set(name, pl);
-    await readPlayer(pl);
-    if (!players.has(name)) return;   // removed while reading properties
 
     props.on('PropertiesChanged', (ifaceName, changed) => {
       try {
@@ -213,6 +211,9 @@ async function addPlayer (name) {
         log('Seeked failed for', name, '-', e.message);
       }
     });
+
+    await readPlayer(pl);
+    if (!players.has(name)) return;   // removed while reading properties
 
     startPolling();
     log('tracking', name, 'status', pl.status);
@@ -247,18 +248,40 @@ function removePlayer (name) {
 
 function startPolling () {
   if (pollT || players.size === 0) return;
+  /* Poll every player, not just the active one: a player can appear as
+     Stopped and flip to Playing before our PropertiesChanged listener is
+     attached (Brave does exactly this at startup), which would leave its
+     state stale forever. Re-reading PlaybackStatus is cheap and self-heals. */
   pollT = setInterval(() => {
     try {
-      const pl = activePlayer();
-      if (!pl || pl.status !== 'Playing') return;
-      Promise.resolve(pl.props.Get(PLAYER_IFACE, 'Position'))
-        .then(num)
-        .then(pos => {
-          if (players.get(pl.name) !== pl) return;
-          pl.pos = pos;
-          pushState();
-        })
-        .catch(() => { /* player vanished mid-poll; NameOwnerChanged handles it */ });
+      for (const pl of players.values()) {
+        if (pl.busy) continue;
+        pl.busy = true;
+        const reads = [
+          Promise.resolve(pl.props.Get(PLAYER_IFACE, 'PlaybackStatus')).then(unwrap).catch(() => null)
+        ];
+        if (pl.status === 'Playing') {
+          reads.push(Promise.resolve(pl.props.Get(PLAYER_IFACE, 'Position')).then(num).catch(() => null));
+        }
+        Promise.all(reads)
+          .then(async ([status, pos]) => {
+            if (players.get(pl.name) !== pl) return;
+            if (status !== null) {
+              const next = String(status);
+              if (next === 'Playing' && pl.status !== 'Playing') {
+                pl.playingSince = Date.now();
+                pl.status = next;
+                await readPlayer(pl);   // metadata usually changes with the transition
+              } else {
+                pl.status = next;
+              }
+            }
+            if (pos !== null) pl.pos = pos;
+            if (players.get(pl.name) === pl) pushState();
+          })
+          .catch(() => { /* player vanished mid-poll; NameOwnerChanged handles it */ })
+          .finally(() => { pl.busy = false; });
+      }
     } catch (e) {
       log('poll failed:', e.message);
     }
