@@ -1,13 +1,13 @@
 # Maintainer: SHIRU <shiru@example.com>
 pkgname=shiru-island-git
 _pkgname=shiru-island
-pkgver=r1.a7e9830
+pkgver=r2.ee43b03
 pkgrel=1
 pkgdesc="Custom top-center Dynamic Island widget for KDE Plasma Wayland"
 arch=('x86_64')
 url="https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND"
 license=('MIT')
-depends=('electron' 'pacman-contrib' 'networkmanager' 'bluez' 'bluez-utils' 'upower')
+depends=('electron' 'pacman-contrib' 'networkmanager' 'bluez' 'bluez-utils' 'upower' 'libx11' 'libxext')
 makedepends=('git' 'npm' 'nodejs' 'gcc' 'libx11' 'libxext')
 provides=("$_pkgname")
 conflicts=("$_pkgname")

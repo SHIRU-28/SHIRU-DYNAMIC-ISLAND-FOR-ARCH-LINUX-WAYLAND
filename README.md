@@ -46,11 +46,13 @@ Then once:
     git clone https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND.git
     cd SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND
     npm install
+    gcc -O2 -o cursorpos cursorpos.c -lX11
+    gcc -O2 -o xinputregion xinputregion.c -lX11 -lXext
     npm start
 
 ## Architecture
 
-- **Electron** shell — transparent frameless window, click-through via cursor polling + `XQueryPointer` helper (`cursorpos`)
+- **Electron** shell — transparent frameless window; click-through and hover via an X11 `ShapeInput` region (`xinputregion` helper, only the pill/hint-strip captures), with the legacy `XQueryPointer` cursor polling (`cursorpos`) as fallback
 - **Renderer** — single HTML file ported from a browser prototype (CSS animations, states, panels, banners)
 - **Daemons** (`daemon/`) — Node.js + `dbus-next`:
   - `notifications.js` — Freedesktop Notification server
@@ -62,6 +64,12 @@ Then once:
   - `updates.js` — `checkupdates` poll
   - `privacy.js` — mic/cam/screen-share probes
   - `lock.js` — logind `LockedHint`
+
+## Requirements
+
+- Arch Linux with KDE Plasma 6 on Wayland (the app runs through XWayland)
+- `electron`, `dbus-next` (installed by npm), `libx11`, `libxext`
+- Optional runtime tools used when present: `pacman-contrib` (updates), `bluez`/`bluez-utils` (Bluetooth), `networkmanager` (Wi-Fi/VPN), `upower` (battery), `pipewire-pulse`/`pactl` (mic indicator)
 
 ## Known limitations
 
