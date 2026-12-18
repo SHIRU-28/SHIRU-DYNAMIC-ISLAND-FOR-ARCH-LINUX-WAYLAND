@@ -52,7 +52,7 @@ Then once:
 
 ## Architecture
 
-- **Electron** shell — transparent frameless window; click-through and hover via an X11 `ShapeInput` region (`xinputregion` helper, only the pill/hint-strip captures), with the legacy `XQueryPointer` cursor polling (`cursorpos`) as fallback
+- **Electron** shell — transparent frameless window mapped as an X11 dock (`_NET_WM_WINDOW_TYPE_DOCK`), so KDE treats it as a system widget (no app entry in the Overview, task switcher or pager); click-through and hover via an X11 `ShapeInput` region (`xinputregion` helper, only the pill/hint-strip captures), with the legacy `XQueryPointer` cursor polling (`cursorpos`) as fallback
 - **Renderer** — single HTML file ported from a browser prototype (CSS animations, states, panels, banners)
 - **Daemons** (`daemon/`) — Node.js + `dbus-next`:
   - `notifications.js` — Freedesktop Notification server
