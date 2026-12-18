@@ -201,6 +201,11 @@ app.whenReady().then(() => {
         focusable: true,
         show: false,
         title: 'shiru-island',
+        /* Phase 7: a system widget, not an app window. _NET_WM_WINDOW_TYPE_DOCK
+           is what KDE panels/plasmoids use: KWin keeps it out of the Overview,
+           the task switcher and the pager, while clicks/hover/focus still work.
+           (Verified live: type DOCK keeps bell clicks, focus and Escape.) */
+        type: 'dock',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -436,6 +441,7 @@ app.whenReady().then(() => {
                 frame: false, transparent: true, backgroundColor: '#00000000',
                 hasShadow: false, resizable: false, skipTaskbar: true,
                 alwaysOnTop: true, focusable: false, show: false,
+                type: 'dock',   // never listed as an app window (Phase 7)
                 webPreferences: {
                     preload: path.join(__dirname, 'preload.js'),
                     contextIsolation: true,
