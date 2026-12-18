@@ -1,7 +1,7 @@
 # Maintainer: SHIRU <shiru@example.com>
 pkgname=shiru-island-git
 _pkgname=shiru-island
-pkgver=r2.ee43b03
+pkgver=r7.5bf85fc
 pkgrel=1
 pkgdesc="Custom top-center Dynamic Island widget for KDE Plasma Wayland"
 arch=('x86_64')
