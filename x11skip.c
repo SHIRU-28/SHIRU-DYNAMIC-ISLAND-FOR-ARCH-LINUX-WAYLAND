@@ -1,13 +1,15 @@
-/* x11skip — add the "not an application window" EWMH states to a window.
+/* x11skip — ask the window manager to mark a window as "not an app window".
 
    Usage: x11skip <window-xid>
 
    Electron maps the island as a dock (type: 'dock') so KWin keeps it out of
-   the Overview, but the dock type does not carry _NET_WM_STATE_SKIP_TASKBAR,
-   so the Plasma task manager still lists it as an "electron / Dynamic Island"
-   entry. This helper merges SKIP_TASKBAR, SKIP_PAGER and the KDE-specific
-   SKIP_SWITCHER into the existing _NET_WM_STATE atoms (keeping ABOVE /
-   STAYS_ON_TOP etc. intact).
+   the Overview, but the dock type does not carry SKIP_TASKBAR, so the Plasma
+   task manager still lists it as an "electron / Dynamic Island" entry.
+
+   Per EWMH, client state changes must be sent as a _NET_WM_STATE ClientMessage
+   to the root window - the WM owns the _NET_WM_STATE property and ignores
+   direct property writes - so this helper sends ADD messages for
+   SKIP_TASKBAR, SKIP_PAGER and the KDE-specific SKIP_SWITCHER.
 
    Build: gcc -O2 -o x11skip x11skip.c -lX11 */
 #include <stdio.h>
@@ -15,6 +17,22 @@
 #include <string.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+
+static void send_state (Display *d, Window w, Atom a1, Atom a2) {
+    XEvent e;
+    memset(&e, 0, sizeof(e));
+    e.xclient.type = ClientMessage;
+    e.xclient.window = w;
+    e.xclient.message_type = XInternAtom(d, "_NET_WM_STATE", False);
+    e.xclient.format = 32;
+    e.xclient.data.l[0] = 1;   /* _NET_WM_STATE_ADD */
+    e.xclient.data.l[1] = (long)a1;
+    e.xclient.data.l[2] = (long)a2;
+    e.xclient.data.l[3] = 1;   /* source indication: normal application */
+    e.xclient.data.l[4] = 0;
+    XSendEvent(d, DefaultRootWindow(d), False,
+               SubstructureRedirectMask | SubstructureNotifyMask, &e);
+}
 
 int main (int argc, char **argv) {
     if (argc < 2) {
@@ -33,36 +51,12 @@ int main (int argc, char **argv) {
         return 2;
     }
 
-    Atom stateAtom = XInternAtom(d, "_NET_WM_STATE", False);
-    const char *wanted[] = {
-        "_NET_WM_STATE_SKIP_TASKBAR",
-        "_NET_WM_STATE_SKIP_PAGER",
-        "_NET_WM_STATE_SKIP_SWITCHER"
-    };
-    const int wantN = (int)(sizeof(wanted) / sizeof(wanted[0]));
+    send_state(d, w,
+               XInternAtom(d, "_NET_WM_STATE_SKIP_TASKBAR", False),
+               XInternAtom(d, "_NET_WM_STATE_SKIP_PAGER", False));
+    send_state(d, w,
+               XInternAtom(d, "_NET_WM_STATE_SKIP_SWITCHER", False), 0);
 
-    Atom current[64];
-    int n = 0;
-    Atom type;
-    int fmt;
-    unsigned long count, after;
-    unsigned char *data = NULL;
-    if (XGetWindowProperty(d, w, stateAtom, 0, 64, False, XA_ATOM,
-                           &type, &fmt, &count, &after, &data) == Success && data) {
-        Atom *atoms = (Atom *)data;
-        for (unsigned long i = 0; i < count && n < 64; i++) current[n++] = atoms[i];
-        XFree(data);
-    }
-
-    for (int i = 0; i < wantN; i++) {
-        Atom a = XInternAtom(d, wanted[i], False);
-        int found = 0;
-        for (int j = 0; j < n; j++) if (current[j] == a) { found = 1; break; }
-        if (!found && n < 64) current[n++] = a;
-    }
-
-    XChangeProperty(d, w, stateAtom, XA_ATOM, 32, PropModeReplace,
-                    (unsigned char *)current, n);
     XSync(d, False);
     XCloseDisplay(d);
     return 0;
