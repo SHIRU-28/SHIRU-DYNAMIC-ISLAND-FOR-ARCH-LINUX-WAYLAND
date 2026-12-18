@@ -1,0 +1,1142 @@
+
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dynamic Island - reference prototype</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+ DYNAMIC ISLAND - VISUAL/BEHAVIORAL REFERENCE (not production code).
+ Simulates a top-center floating pill that is the sole notification surface. Open in a browser; every event comes from the control panel.
+ NOT done here: D-Bus/PipeWire/BlueZ/MPRIS/UPower, daemon ownership, real layer-shell input regions. Click-outside dismiss works in this browser sim (QML/Wayland layer-shell needs compositor support; there use x, Escape or the same anchor).
+ Known prototype/QML differences are marked "QML:" in comments. Lean-build simplifications: banners wait while a panel is open.
+ v4: smoother (GPU-composited ring/shine, no ResizeObserver write-back, pills patched in place), richer palette, click-outside dismiss, springier motion, slightly narrower + taller.
+ v8: performance pass (no idle animation behind the glass, no blur() keyframes, compositor-only specular, layout-free equalizer, cheaper shadows).
+ v7: ambient liquid under the glass (tints by state), bead-drop reveal, directional panel travel with ghost-out, icon springs, true row collapse, gliding progress, glass empty states.
+ v6: liquid-glass layer (pointer specular, chromatic edge light), spring width morph, jelly squash, shockwave on arrival, press ripples, choreographed banner/panel entrances, slider value bubble, hot critical glow.
+ v5: media/transients no longer pin the island (auto-hide 3s; privacy still safety-pinned), pixel-snapped crisp outline, squash-and-stretch reveal, page-flip panel switch, graceful fold-away closes, flowing banner timer.
+-->
+<style>
+/* ===== BASE / CANVAS ===== */
+*{box-sizing:border-box;margin:0}
+::selection{background:rgba(255,255,255,.92);color:#111827}
+:root{--t1:#FFFFFF;--t2:rgba(255,255,255,.65);--t3:rgba(255,255,255,.45);--sp:cubic-bezier(.34,1.56,.64,1);--ez:cubic-bezier(.32,.72,.24,1)}
+body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sans-serif;color:var(--t1);background:transparent}
+#strip{position:fixed;top:0;left:50%;transform:translateX(-50%);width:340px;height:6px;z-index:9}
+#strip.dbg{background:#00D100;height:1px}
+button{font:inherit;color:inherit;transition:transform .15s var(--sp),background .2s,box-shadow .2s,filter .2s}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
+:focus-visible{outline:2px solid #00D100;outline-offset:2px;animation:fr 120ms ease-out}
+@keyframes fr{from{opacity:0}}
+/* ===== ISLAND CORE ===== */
+#isl{position:fixed;top:10px;left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp),width 420ms var(--ez)}
+/* width morphs with state: peek is a small pill, events/panels grow it */
+#isl.ld{width:410px}#isl.two{width:392px}#isl.pn,#isl.bnr{width:416px}
+/* Pointer blocking for the hidden island is done with the `inert` property (set in chrome()).
+   Do NOT use pointer-events:none here: Chromium 130 intermittently fails to invalidate the
+   inherited none on descendants (#btw/#btb) after .hid + B4 width morph, leaving the right
+   icons dead while visible (computed pointer-events:none with no matching rule). */
+#isl.hid{opacity:0;transform:translate(-50%,-12px) scale(.92);transition:opacity 320ms ease-in 170ms,transform 560ms cubic-bezier(.55,0,.25,1)}
+/* GLOW: solid #00D100 halo behind the pill, opacity-only breathe 0.35 <-> 0.55. Paused while hidden (QML: visible:false). */
+.glow{position:absolute;inset:-4px -10px;border-radius:30px;background:#00D100;filter:blur(20px);opacity:.35;animation:br 4s ease-in-out infinite;z-index:0}
+.hid .glow{animation-play-state:paused}.glow.fl{animation:br 4s ease-in-out infinite,fl 700ms ease-out}
+@keyframes br{0%,100%{opacity:.35}50%{opacity:.55}}@keyframes fl{30%{opacity:.95;transform:scale(1.06)}}
+/* QML: solid fill + native outline; no backdrop blur. */
+#pill{position:relative;z-index:1;min-height:36px;border-radius:18px;border:0;background:#111827;overflow:hidden;transition:border-radius 420ms var(--ez)}
+.two #pill,.pn #pill,.bnr #pill{border-radius:22px}
+/* FRAME RING: a real 3px #00D100 border (antialiased, follows the pill radius)
+   whose opacity breathes in sync with the glow - a single colour, no seam, and
+   the pulse is an opacity animation (composited). Paused when hidden. */
+.ring{position:absolute;inset:0;border:3px solid #00D100;border-radius:inherit;pointer-events:none;z-index:2;opacity:.55;animation:ringPulse 4s ease-in-out infinite}
+.hid .ring{animation-play-state:paused}.rm .ring{animation:none;opacity:.8}
+@keyframes ringPulse{0%,100%{opacity:.55}50%{opacity:1}}
+#top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez)}
+.two #top{height:28px}
+#bot{position:relative;height:36px}
+.ib{background:none;border:0;padding:0;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;position:relative;flex:none}
+#bell{position:absolute;left:12px;top:6px}#btw{position:absolute;right:12px;top:6px;display:flex;align-items:center;gap:4px;font-size:11px}
+#btb{cursor:pointer;display:flex;align-items:center;gap:4px;background:none;border:0;border-radius:8px}
+.pulse{animation:bp 900ms ease-in-out 2;transform-origin:50% 10%}@keyframes bp{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg) scale(1.1)}40%{transform:rotate(-12deg) scale(1.1)}60%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
+.bdg{position:absolute;top:-4px;right:-7px;min-width:14px;height:14px;border-radius:7px;background:#EF4444;color:#fff;font-size:10px;display:grid;place-items:center;padding:0 3px}
+.ud{position:absolute;bottom:0;right:-2px;width:7px;height:7px;border-radius:50%;background:#38BDF8}
+#clock{position:absolute;top:0;height:36px;left:50%;transform:translateX(-50%);display:flex;align-items:center;white-space:nowrap;max-width:calc(100% - 190px);overflow:hidden;transition:left 200ms ease-out,transform 200ms ease-out}
+.two #clock{left:44px;transform:none}
+#clock b{font-size:13px;font-weight:600}#clock i{width:1px;height:11px;background:rgba(255,255,255,.18);margin:0 7px;flex:none}#clock span{font-size:12px;font-weight:500;color:var(--t2);overflow:hidden;text-overflow:ellipsis}
+/* transient pills */
+.pl{flex:none;height:22px;max-width:170px;display:flex;align-items:center;gap:6px;padding:0 9px;border-radius:11px;background:#1F2937;box-shadow:inset 0 0 0 1px rgba(56,189,248,.45);position:relative;overflow:hidden;cursor:pointer;font-size:11.5px;font-weight:500;white-space:nowrap;--ac:#38BDF8;animation:pin var(--entD) var(--sp) both;transition:opacity .3s,background .2s,filter .2s,transform .2s var(--sp)}.pl:hover{transform:scale(1.04)}
+.pl.dim{opacity:.55}.pl.out{animation:pout var(--exD) ease-in forwards}
+.pl .tx{overflow:hidden;text-overflow:ellipsis;min-width:0}.pl .art{width:22px;height:22px;margin-left:-9px;border-radius:4px;flex:none}
+.pl .bar{position:absolute;left:0;bottom:0;height:2px;background:var(--ac);transition:width .2s}
+.pl .mini{width:16px;height:16px;padding:0;background:none;border:0;cursor:pointer;display:grid;place-items:center;flex:none}
+#more{margin-left:0;--ac:#38BDF8}#priv{margin-left:auto;cursor:pointer;gap:6px}
+#more,#priv{display:none}#more.on,#priv.on{display:flex}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 1.5s ease-in-out infinite}@keyframes pd{50%{transform:scale(1.3)}}
+@keyframes pin{from{opacity:0;transform:translateX(30px) scale(.85);filter:blur(6px)}}@keyframes pout{to{opacity:0;transform:scale(.72)}}
+/* ===== BANNER ===== */
+.gr{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--banD) var(--ez)}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}.gr:not(.on){transition-duration:260ms;transition-timing-function:cubic-bezier(.5,0,.75,.35)}
+#pnl.on{transition-duration:var(--pnD)}
+.bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:140px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin 460ms var(--sp) backwards}@keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96);filter:blur(5px)}}.bn .rc{padding-right:16px}
+.tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
+.bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
+.dim{font-size:11px;color:var(--t3)}.el{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
+.bd{font-size:13px;color:var(--t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.bn.exp .bd,.row:hover .bd,.row:focus-within .bd{-webkit-line-clamp:4}
+.acts{display:none;gap:6px;margin-top:6px}.bn.exp .acts,.row:hover .acts,.row:focus-within .acts{display:flex}
+.pb2,.tb{background:rgba(255,255,255,.08);border:0;border-radius:10px;padding:3px 10px;font-size:12px;cursor:pointer}.pb2:hover,.tb:hover{background:rgba(255,255,255,.16);box-shadow:none;transform:translateY(-1px)}
+.av{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;flex:none}
+/* ===== PANELS ===== */
+.pw{padding:2px 16px 16px}.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px}.ph b{font-size:14px}.ph small{display:block;color:var(--t2);font-size:13px;font-weight:400}.ph>span{display:flex;gap:8px;align-items:center}
+.pb{max-height:232px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.card{animation:cin 420ms var(--sp) both;display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:#1F2937;border:1px solid rgba(255,255,255,.08);transition:opacity 200ms,transform 200ms,max-height 200ms}
+.noanim .card{animation:none}.card:hover{background:#273244}.tb{display:inline-flex;gap:4px;align-items:center}.mute{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:14px;background:#1F2937;font-size:12px;animation:cin 320ms var(--sp) both;flex-wrap:wrap}.mute span{display:flex;gap:6px;align-items:center}.mute.chips{justify-content:flex-start}
+#sysb{width:auto;padding:0 3px;gap:5px;font-size:11px;color:var(--t1);display:flex;align-items:center}
+.eq{display:flex;gap:2px;align-items:flex-end;height:10px}.eq i{width:2px;background:var(--ac);border-radius:1px;animation:eq 800ms ease-in-out infinite}.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}@keyframes eq{0%,100%{height:3px}50%{height:10px}}
+.dv{flex-direction:column;align-items:stretch;gap:8px}.dh{display:flex;gap:10px;align-items:center;cursor:pointer}.dd{display:grid;gap:10px;animation:cin 300ms ease-out both}.chev{transition:transform .25s var(--sp);display:grid}.open .chev{transform:rotate(90deg)}
+.dh{border-radius:12px;transition:background .2s,transform .2s var(--sp)}.dh:hover{background:rgba(255,255,255,.06)}.dh:active{transform:scale(.995)}.dv:not(.open) .dh:hover .chev{transform:translateX(2px)}
+.bt3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bt1{display:flex;flex-direction:column;gap:4px;font-size:11px}.bt1 b{font-size:15px}.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:11.5px;color:var(--t2)}.kv span:nth-child(odd){color:var(--t3)}.card.out{opacity:0;transform:translateX(20px);max-height:0;padding:0}
+@keyframes cin{from{opacity:0;transform:translateY(10px) scale(.96);filter:blur(4px)}}
+.row{align-items:flex-start}.row.crit{box-shadow:inset 2px 0 #EF4444}.row .ib{margin-left:auto}
+.empty{text-align:center;color:var(--t3);padding:24px 0}
+.prog{height:4px;border-radius:2px;background:rgba(255,255,255,.12);flex:1;position:relative;cursor:pointer}.prog i{position:absolute;inset:0 auto 0 0;background:#38BDF8;width:0;border-radius:2px}
+.prog[data-a=seek]{height:6px;touch-action:none}.prog[data-a=seek]::before{content:'';position:absolute;inset:-9px 0}.prog[data-a=seek] i::after{content:'';position:absolute;right:-6px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:scale(0);transition:transform .18s var(--sp)}.prog[data-a=seek]:hover i::after,.prog.drag i::after{transform:scale(1)}.prog.drag{height:8px}
+.mc{display:flex;gap:16px;justify-content:center;margin-top:12px}.mc .ib{width:36px;height:36px}
+.live{font-size:10px;background:#EF4444;border-radius:4px;padding:1px 6px;font-weight:700}
+#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);background:#111827;border:1px solid #00D100;border-radius:14px;padding:8px 14px 10px;display:flex;gap:12px;align-items:center;z-index:8;pointer-events:auto;animation:tin 340ms var(--sp)}
+#toast .tb{pointer-events:auto}
+@keyframes tin{from{opacity:0;transform:translate(-50%,-16px) scale(.86,.72)}}
+.rm *{animation-duration:1ms!important;animation-iteration-count:1!important}.rm .glow,.rm .dot{animation:none!important}
+/* ===== CONTROL PANEL ===== */
+/* Harness theme (test harness is not part of the production renderer; these rules keep any re-added harness on-theme) */
+#cp{position:fixed;left:12px;bottom:12px;width:340px;max-height:74vh;overflow:auto;background:#111827;border:1px solid #00D100;border-radius:14px;padding:10px;z-index:20;font-size:11px;color:#FFFFFF}
+#cp h4{font-size:11px;color:rgba(255,255,255,.65);margin:8px 0 4px;font-weight:500}
+#cp .g{display:flex;flex-wrap:wrap;gap:4px}
+#cpChip{display:inline-flex;align-items:center;gap:6px;background:#111827;border:1px solid #00D100;color:#FFFFFF;border-radius:10px;padding:4px 9px;font-size:11px}
+#cp .cb{background:#1F2937;border:0;border-radius:8px;padding:4px 8px;font-size:11px;color:#FFFFFF;cursor:pointer}
+#cp .cb:hover{background:#273244}
+#cp .cb.on{background:#00D100;color:#111827}
+#cpx{background:#1F2937;color:#FFFFFF;border:0;border-radius:8px;padding:4px 8px;font-size:11px;cursor:pointer}
+#cpx:hover{background:#273244}
+#dbg{font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre;color:#FFFFFF;background:#0B0F19;border-radius:8px;padding:6px 8px;margin-top:6px;overflow:hidden}
+
+/* ===== LIQUID GLASS (v3) overrides ===== */
+/* margin:auto centering (no translateX) keeps edges on whole pixels at rest = crisp outline */
+#isl{left:0;right:0;margin:0 auto;width:340px;transform:none}
+#isl.ld{width:400px}#isl.two{width:416px}#isl.pn,#isl.bnr{width:440px}
+#isl.hid{transform:translateY(-14px) scale(.96,.86)}
+#pill{min-height:44px;border-radius:22px}
+.two #pill,.pn #pill,.bnr #pill{border-radius:26px}
+.hid .scan{animation-play-state:paused}
+.two #top{height:34px}#bot{height:44px}#bell{top:10px}#btw{top:10px}#stw{position:absolute;left:46px;top:10px}#clock{height:44px;max-width:calc(100% - 200px)}.two #clock{left:78px}#clock b{font-size:14px}
+#clock u{text-decoration:none;animation:cb 2.4s ease-in-out infinite}@keyframes cb{50%{opacity:.35}}.hid #clock u{animation-play-state:paused}
+.pl{height:24px;max-width:180px;border-radius:12px;background:#1F2937;box-shadow:inset 0 0 0 1px rgba(56,189,248,.45)}
+.pl .art{width:24px;height:24px}
+@keyframes pout{to{opacity:0;transform:scale(.72)}}
+.card{background:#1F2937;border:1px solid rgba(255,255,255,.08);box-shadow:none;border-radius:16px}.card:hover{background:#273244}
+.pb{max-height:260px}
+/* hover hint line: same gradient as the glow; expands while the 120ms dwell runs */
+#strip{height:10px}#strip.dbg{background:none;height:10px}
+#strip i{position:absolute;left:50%;top:2px;width:140px;height:3px;margin-left:-70px;border-radius:3px;opacity:.55;transition:opacity .4s,width .5s var(--sp),margin-left .5s var(--sp),height .3s}
+/* 4E-1.9-PRE: the flowing hint line used to animate background-position (main-thread paint
+   every frame + blurred ::after repaint = ~80% of a core while hidden). Same gradient, timing
+   and phase, now a wider tiled layer translated with transform on the compositor. */
+#strip i em{display:block;position:absolute;overflow:hidden;pointer-events:none}
+#strip i .fl{inset:0;border-radius:inherit}
+#strip i .fg{inset:-4px -10px;border-radius:8px;filter:blur(9px);opacity:.65}
+#strip i em b{display:block;position:absolute;left:0;top:0;bottom:0;width:400%;background:#00D100;animation:flowx 6s linear infinite;will-change:transform}
+body:has(#isl:not(.hid)) #strip i{opacity:0}
+body:has(#isl:not(.hid)) #strip i em b{animation:none}
+/* 4E-1.9-PRE: island <-> hint line hide/reveal choreography (shared-element morph).
+   Hide: the island shrinks as a rounded rectangle straight into the hint line's box
+   (same width, same height, same position), then the line does a jelly bounce and
+   settles back into its idle flow. --wk (island final X scale) and --wl (line start
+   scale) are set from JS to the live island width. Reveal plays the reverse. */
+@keyframes pour{
+  0%{transform:translateY(0) scale(1.02,.96)}
+  12%{transform:translateY(-3px) scale(.985,1.03)}
+  82%{transform:translateY(-8px) scale(calc(var(--wk,.412)*.93),.052)}
+  100%{transform:translateY(-8px) scale(var(--wk,.412),.065)}}
+#isl.hid{animation:pour 460ms cubic-bezier(.55,0,.2,1)}
+#strip.land i,#strip.launch i{will-change:transform,opacity}
+#strip.land i{animation:landLine .72s cubic-bezier(.3,.7,.2,1) both}
+#strip.land i .fg{animation:landGlow .72s ease-out}
+#strip.launch i{animation:launchLine .46s cubic-bezier(.4,.1,.6,1) both}
+#strip.launch i .fg{animation:launchGlow .46s ease-in}
+@keyframes landLine{
+  0%{transform:scaleX(1) scaleY(1);opacity:0}
+  52%{transform:scaleX(1) scaleY(1);opacity:.5}
+  66%{transform:scaleX(1.16) scaleY(2);opacity:.88}
+  78%{transform:scaleX(.92) scaleY(.6);opacity:.62}
+  88%{transform:scaleX(1.05) scaleY(1.18);opacity:.58}
+  100%{transform:scaleX(1) scaleY(1);opacity:.55}}
+@keyframes landGlow{0%{opacity:.2}52%{opacity:.3}66%{opacity:1}78%{opacity:.5}100%{opacity:.65}}
+@keyframes launchLine{0%{transform:scaleX(1);opacity:.55}30%{transform:scaleX(1.25);opacity:.7}100%{transform:scaleX(2.3);opacity:0}}
+@keyframes launchGlow{0%{opacity:.65}30%{opacity:.95}100%{opacity:0}}
+#strip.dbg i{opacity:.85}#strip.dw i{width:300px;margin-left:-150px;height:4px;opacity:1}
+#strip span{position:absolute;left:0;right:0;top:14px;text-align:center;font-size:9px;letter-spacing:.18em;color:var(--t3);opacity:0;transition:opacity .4s;pointer-events:none}#strip.dbg span{opacity:.7}
+@keyframes flow{to{background-position:200% 0}}@keyframes flowx{to{transform:translateX(-50%)}}
+/* storage ring + panel */
+#rg{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1),stroke .5s}.scan{position:absolute;left:1px;top:1px;width:22px;height:22px;transform-origin:50% 50%;opacity:0;transition:opacity .4s;animation:rot 2.2s linear infinite;will-change:transform;pointer-events:none}#stw.io .scan{opacity:1}@keyframes rot{to{transform:rotate(360deg)}}
+.drh{display:flex;justify-content:space-between;gap:8px;align-items:center}.dsk{height:8px;border-radius:4px;background:rgba(255,255,255,.14);margin:6px 0;overflow:hidden;position:relative}.dsk i{position:absolute;inset:0 auto 0 0;border-radius:4px;transition:width 1.1s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+.act{display:inline-block;width:6px;height:6px;border-radius:50%;background:#38BDF8;margin-left:6px;vertical-align:middle;opacity:0;transition:opacity .3s}.act.on{opacity:1;animation:pd 1.2s ease-in-out infinite}
+/* bluetooth insight + bar entry */
+.in{font-size:11.5px;padding:5px 9px;border-radius:10px;background:color-mix(in srgb,var(--c,#38BDF8) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c,#38BDF8) 30%,transparent)}
+.dd .prog i{animation:grow .9s cubic-bezier(.2,.8,.2,1) both}@keyframes grow{from{width:0}}
+/* ===== MOTION POLISH (v4) ===== */
+.pw.sw{animation:pwin 320ms var(--ez) both}/* content glide when switching panel-to-panel */
+@keyframes pwin{from{opacity:0;transform:translateX(18px) scale(.98);filter:blur(4px)}}
+.pw,.bn{transition:opacity 220ms ease,transform 260ms var(--ez)}
+.gr:not(.on) .pw,.gr:not(.on) .bn{opacity:0;transform:translateY(-8px) scale(.98)}/* fold-away close */
+@media (prefers-reduced-motion:reduce){*{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}.glow,.dot,.ring{animation:none!important}}
+
+/* ===== v6: LIQUID GLASS + MOTION LAYER ===== */
+:root{--spr:cubic-bezier(.34,1.3,.64,1)}
+@supports (transition-timing-function:linear(0,1)){:root{--spr:linear(0,.2 5%,.55 12%,.86 21%,1.05 32%,1.085 40%,1.06 48%,1.02 58%,.995 70%,1.002 85%,1)}}
+body{font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+#clock b,.pv,.bdg,#sysb,.dim,.kv{font-variant-numeric:tabular-nums}
+/* island: springy width morph (liquid), content comes into focus on reveal */
+#isl{transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp),width 560ms var(--spr)}
+#inner{transition:filter .45s var(--ez),opacity .35s}
+.hid #inner{filter:blur(6px);opacity:0}
+/* pill transform origin for the compositor width morph */
+#pill{transform-origin:50% 0}
+/* glow turns hot for critical banners */
+.glow::after{content:'';position:absolute;inset:0;border-radius:inherit;background:#EF4444;opacity:0;transition:opacity .5s}
+#isl.crit .glow::after{opacity:1}
+/* shockwave on every arrival */
+.wave{position:absolute;inset:0;border-radius:26px;border:1.5px solid #00D100;box-shadow:0 0 22px rgba(0,209,0,.55);pointer-events:none;transform-origin:50% 0;animation:wv .9s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes wv{to{transform:scale(1.3,2.1);opacity:0}}
+/* clock + badge + press ripple */
+#clock b{animation:ckin .5s var(--ez)}@keyframes ckin{from{opacity:0;transform:translateY(7px);filter:blur(3px)}}
+.bdg{animation:bdgp .5s var(--sp);box-shadow:0 0 10px rgba(239,68,68,.7),inset 0 1px 0 rgba(255,255,255,.4)}@keyframes bdgp{from{transform:scale(0)}}
+.tb,.pb2{position:relative;overflow:hidden}
+s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transform:scale(0);animation:rpl .65s ease-out forwards;pointer-events:none;text-decoration:none}
+@keyframes rpl{to{transform:scale(1);opacity:0}}
+.rm .wave,.rm s.rp{display:none}
+/* pill art/active scaling */
+.pl .art{border-radius:7px}.pl:active{transform:scale(.94)}
+/* banner: choreographed entrance, flat avatar, critical red wash, green timer */
+.av,.alb{position:relative;overflow:hidden}
+.bn:not(.nf) .av{animation:avp .7s var(--sp) .05s backwards}
+.bn:not(.nf) .rc>*{animation:rcin .5s var(--ez) backwards}.bn .rc>:nth-child(2){animation-delay:.05s}.bn .rc>:nth-child(3){animation-delay:.1s}.bn .rc>:nth-child(4){animation-delay:.15s}
+@keyframes avp{from{transform:scale(.3) rotate(-25deg);opacity:0}}@keyframes rcin{from{opacity:0;transform:translateY(8px);filter:blur(3px)}}
+.bn.crit{background:rgba(239,68,68,.18);border-radius:0 0 24px 24px}
+.tbar{border-radius:2px}
+/* actions slide open instead of popping */
+.acts{display:flex!important;max-height:0;opacity:0;margin-top:0;overflow:hidden;transition:max-height .32s var(--ez),opacity .25s,margin .3s}
+.bn.exp .acts,.row:hover .acts,.row:focus-within .acts{max-height:40px;opacity:1;margin-top:6px}
+/* cards: lift, pointer spotlight, soft scroll edges, thin scrollbar */
+.card{position:relative;transition:opacity .2s,transform .3s var(--sp),max-height .2s,background .2s,box-shadow .2s}
+.card:hover{transform:translateY(-1px)}
+.pb{padding:6px 0;margin:-6px 0;scrollbar-width:none;scrollbar-color:transparent transparent;-webkit-mask-image:linear-gradient(transparent,#000 8px,#000 calc(100% - 10px),transparent);mask-image:linear-gradient(transparent,#000 8px,#000 calc(100% - 10px),transparent)}
+.pb::-webkit-scrollbar{display:none;width:0;height:0}
+.mute{box-shadow:inset 3px 0 #38BDF8}
+/* bluetooth detail unfolds with stagger; chevron turns with a spring */
+.dd{animation:ddin .42s var(--ez) both}.dd>*{animation:rcin .45s var(--ez) backwards}.dd>:nth-child(2){animation-delay:.05s}.dd>:nth-child(3){animation-delay:.1s}.dd>:nth-child(4){animation-delay:.15s}
+@keyframes ddin{from{opacity:0;transform:translateY(-8px)}}
+.open .chev{animation:chv .4s var(--sp)}@keyframes chv{from{transform:rotate(0)}}
+/* sliders: light-blue fill, white knob, value bubble while dragging */
+.prog i{background:#38BDF8}
+.prog[data-a=seek] i::after{background:#FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.16)}
+.prog.drag::after{content:attr(data-t);position:absolute;left:var(--f);bottom:16px;transform:translateX(-50%);padding:2px 8px;border-radius:9px;font-size:10.5px;background:#1F2937;border:1px solid rgba(255,255,255,.08);box-shadow:none;animation:tip .2s var(--sp)}@keyframes tip{from{opacity:0;transform:translateX(-50%) scale(.6)}}
+.mc .ib{border-radius:50%;background:rgba(255,255,255,.08);overflow:hidden;position:relative}.mc .ib:hover{background:rgba(255,255,255,.14)}.mc .ib[data-a=mp]{width:42px;height:42px;margin-top:-3px;background:rgba(56,189,248,.16);box-shadow:inset 0 0 0 1px rgba(56,189,248,.4)}
+.alb{border-radius:14px!important}.alb.on{animation:alb 3.2s ease-in-out infinite}
+@keyframes alb{50%{transform:scale(1.05) rotate(1.5deg);box-shadow:none}}
+#rg{filter:none}
+/* toast: 3s lifetime, live-anchored below the island (see toast()/anchorToasts),
+   with a straight timing line underneath that drains over the 3s */
+#toast{background:#111827;border:1px solid #00D100;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:tin .34s var(--sp),tout .3s ease-in 2.7s forwards}
+@keyframes tout{to{opacity:0;transform:translate(-50%,10px) scale(.94)}}
+#toast .tline{position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;background:#38BDF8;box-shadow:0 0 6px rgba(56,189,248,.6);transform-origin:left center;pointer-events:none;animation:tline 3s linear forwards}
+@keyframes tline{to{transform:scaleX(0)}}
+
+/* ===== v7: AMBIENT LIQUID, DIRECTIONAL PANELS, SMOOTHER LISTS ===== */
+/* reveal: the island drops out of the top edge like a bead, then settles (spring overshoot comes from --sp) */
+#isl{transition:opacity var(--revealD) var(--sp),transform 420ms var(--spr),width 560ms var(--spr)}
+#isl.hid{transform:translateY(-8px) scale(var(--wk,.412),.065)}
+#inner{position:relative;z-index:1}
+/* panels: slide with the direction of travel; the old panel slides out as a ghost */
+#pnc{position:relative}
+.pw.gh{position:absolute;left:0;right:0;top:0;pointer-events:none;animation:pwout 260ms var(--ez) forwards}
+@keyframes pwout{to{opacity:0;transform:translateX(calc(var(--dir,1)*-22px)) scale(.98);filter:blur(4px)}}
+@keyframes pwin{from{opacity:0;transform:translateX(calc(var(--dir,1)*22px)) scale(.98);filter:blur(4px)}}
+/* icons: spring on hover/press, play/pause pops, close turns */
+.ib svg{transition:transform .3s var(--sp)}.ib:hover svg{transform:scale(1.14)}.ib:active svg{transform:scale(.86)}
+/* hover feedback for the top-row icons: springy pop + soft glow */
+#bell:hover,#stw:hover,#sysb:hover,#btb:hover{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+#bell:hover svg{transform:rotate(-12deg) scale(1.16)}
+#stw:hover svg{transform:rotate(14deg) scale(1.18)}
+#sysb:hover svg{transform:scale(1.22)}
+#btb:hover svg{transform:rotate(10deg) scale(1.22)}
+/* selected icon of the open panel: keeps the hover look (chip + pop) while its panel is open */
+#bell.sel,#stw.sel,#sysb.sel,#btb.sel{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+#bell.sel svg{transform:rotate(-12deg) scale(1.16)}
+#stw.sel svg{transform:rotate(14deg) scale(1.18)}
+#sysb.sel svg{transform:scale(1.22)}
+#btb.sel svg{transform:rotate(10deg) scale(1.22)}
+[data-a=close]:hover svg{transform:rotate(90deg)}
+/* right-side icons are tiny (22px) and sit next to the pill's rounded corner:
+   give them an invisible hit slop out to the pill edge so near-misses right/above
+   Bluetooth still hover + click instead of hitting dead padding and reading as
+   "no icons on the right side". Visual size/layout unchanged. */
+#sysb::after,#btb::after{content:'';position:absolute;top:-12px;bottom:-8px}
+#sysb::after{left:-8px;right:-2px}
+#btb::after{left:-2px;right:-13px}
+.mc .ib svg,.pl .mini svg{animation:ico .35s var(--sp)}@keyframes ico{from{transform:scale(.5) rotate(-30deg);opacity:0}}
+/* progress bars glide between ticks, but follow the pointer instantly while dragging */
+.prog:not(.drag) #mbar{transition:width 1s linear}.prog.drag i{transition:none!important}
+.pl[data-k=media] .bar{transition:width 1s linear}
+.pl:hover{background:#273244}
+/* lists: rows really collapse (max-height can only animate from a number) */
+.card{max-height:360px}
+.card.out{opacity:0;transform:translateX(24px) scale(.96);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-8px;transition:opacity .2s,transform .2s,max-height .2s,padding .2s,margin .2s}
+/* empty states: neutral floating bubble */
+.empty{padding:14px 0;animation:cin .5s var(--sp) both}
+.empty::before{content:'';display:block;width:28px;height:28px;margin:0 auto 10px;border-radius:50%;background:#1F2937;border:1px solid rgba(255,255,255,.08);box-shadow:none;animation:bub 3.4s ease-in-out infinite}
+@keyframes bub{50%{transform:translateY(-5px) scale(1.06,.95)}}
+/* focus ring */
+:focus-visible{outline:2px solid #00D100;box-shadow:0 0 0 4px rgba(0,209,0,.35)}
+@media (prefers-reduced-motion:reduce){.empty::before{animation:none!important}}
+.rm .empty::before{animation:none!important}
+
+/* ===== v8: PERFORMANCE PASS (same look, far less per-frame work) ===== */
+/* 1. Idle animation budget: keep it compositor-only (the solid fill has no backdrop blur to recompute). */
+/* 2. No blur() inside animations (the biggest jank source): opacity + transform only, which run on the GPU. */
+@keyframes cin{from{opacity:0;transform:translateY(10px) scale(.96)}}
+@keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes pin{from{opacity:0;transform:translateX(26px) scale(.7,.55)}}
+@keyframes pout{to{opacity:0;transform:scale(.72)}}
+@keyframes pwin{from{opacity:0;transform:translateX(calc(var(--dir,1)*22px)) scale(.98)}}
+@keyframes pwout{to{opacity:0;transform:translateX(calc(var(--dir,1)*-22px)) scale(.98)}}
+@keyframes rcin{from{opacity:0;transform:translateY(8px)}}
+@keyframes ckin{from{opacity:0;transform:translateY(7px)}}
+.hid #inner{filter:none}#inner{transition:opacity .3s}.pl:hover{filter:none}
+#isl{transition:opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
+/* B4: during a compositor width morph keep the scrollbar gutter quiet (thumb is cleared when the morph ends) */
+#isl.wm .pb{scrollbar-color:transparent transparent}
+.wave{box-shadow:0 0 14px rgba(0,209,0,.5)}
+/* 4. Layout-free equalizer (height animation re-laid-out every frame), static timer gradient, no scroll mask. */
+.eq i{height:10px;transform-origin:50% 100%;animation:eq2 .8s ease-in-out infinite}@keyframes eq2{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.tbar{will-change:transform;animation:tm var(--bd) linear forwards}
+.pb{-webkit-mask-image:none;mask-image:none}
+/* 5. Promote moving layers so they animate on the compositor. */
+.wave,.pl{will-change:transform}
+
+/* ===== 4E-1.9-PRE B2: will-change on transform/opacity-animated elements ===== */
+#isl,.pl,.bn,.wave,#toast,.card,#pill{will-change:transform,opacity}
+.glow{will-change:transform,opacity}
+</style></head><body>
+<div id="strip"><i><em class="fl"><b></b></em><em class="fg"><b></b></em></i><span>HOVER ZONE</span></div>
+<!-- ISLAND CORE -->
+<div id="isl" class="hid" inert><div class="glow"></div>
+ <div id="pill"><i class="ring" aria-hidden="true"></i><div id="inner">
+  <div id="top"><div id="more" class="pl" data-a="more"></div><div id="priv" class="pl" data-a="priv"></div></div>
+  <div id="bot">
+   <button id="bell" class="ib" data-a="bell" aria-label="Notifications"></button>
+   <button id="stw" class="ib" data-a="sto" aria-label="Storage"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="12" r="8" stroke="rgba(255,255,255,.2)"/><circle id="rg" cx="12" cy="12" r="8" stroke="#38BDF8" stroke-dasharray="50.27" stroke-dashoffset="50.27" transform="rotate(-90 12 12)"/></svg><svg class="scan" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="#38BDF8" stroke-opacity=".22"/><circle cx="12" cy="12" r="8" stroke="#38BDF8" stroke-dasharray="9 41.27"/></svg></button>
+   <div id="clock"></div>
+   <div id="btw"><button id="sysb" class="ib" data-a="sys" aria-label="System status"></button><button id="btb" class="ib" data-a="bt" aria-label="Bluetooth" style="width:auto;padding:0 2px"></button></div>
+  </div>
+  <!-- BANNER --><div id="ban" class="gr"><div id="banc"></div></div>
+  <!-- PANELS --><div id="pnl" class="gr"><div id="pnc"></div></div>
+ </div></div></div>
+<!-- CONTROL PANEL -->
+<script>
+/* ===== CONSTANTS (tune against QML) ===== */
+const C={HIDE:1000/*auto-hide (user: 1s, was 3000)*/,DWELL:120,BANNER:5000,GROUP:3000,QMAX:3,HIST:100,GAP:250,PAUSE_HIDE:15000/*prod: 10 min*/,UNREAD:1000,STAG:40,XFER:8000,EXIT:260,UPD:10000};
+const T={revealD:320,hideD:240,rowD:260,entD:380,exD:260,banD:360,pnD:400};
+for(const k in T)document.documentElement.style.setProperty('--'+k,T[k]+'ms');document.documentElement.style.setProperty('--bd',C.BANNER+'ms');
+/* ===== HELPERS / ICONS ===== */
+const $=s=>document.querySelector(s),pick=a=>a[Math.random()*a.length|0],now=()=>Date.now();
+const html=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h}};/* skip identical writes: no DOM churn, no restarted child animations */
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),strip=s=>String(s).replace(/<[^>]*>/g,'');
+const P={bell:'M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 003.4 0',bt:'M7 7l10 10-5 5V2l5 5L7 17',mic:'M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2M12 19v3',cam:'M23 7l-7 5 7 5V7zM3 5h11a2 2 0 012 2v10a2 2 0 01-2 2H3a2 2 0 01-2-2V7a2 2 0 012-2z',scr:'M2 4h20v13H2zM8 21h8M12 17v4',down:'M12 3v12m0 0l-5-5m5 5l5-5M4 21h16',folder:'M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z',check:'M4 12l5 5L20 6',x:'M6 6l12 12M18 6L6 18',bat:'M3 7h15a1 1 0 011 1v8a1 1 0 01-1 1H3a1 1 0 01-1-1V8a1 1 0 011-1zM22 11v2M6 10v4',wifi:'M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M12 20h.01',wifix:'M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M3 3l18 18',vpn:'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z',head:'M4 15v-3a8 8 0 0116 0v3M4 15a2 2 0 012-2h1v6H6a2 2 0 01-2-2zM20 15a2 2 0 00-2-2h-1v6h1a2 2 0 002-2z',spk:'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M19 5a9 9 0 010 14',moon:'M21 13A9 9 0 1111 3a7 7 0 0010 10z',ear:'M7 4a3 3 0 00-3 3v4a3 3 0 003 3h.5v6h2v-6H10V7a3 3 0 00-3-3zM17 4a3 3 0 013 3v4a3 3 0 01-3 3h-.5v6h-2v-6H14V7a3 3 0 013-3z',mouse:'M12 2a6 6 0 016 6v8a6 6 0 01-12 0V8a6 6 0 016-6zM12 2v7',kbd:'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',pad:'M6 12h4M8 10v4M15 13h.01M18 11h.01M17.3 5H6.7a4 4 0 00-3.9 3.1L1.5 15a3 3 0 005.2 2.4L8 16h8l1.3 1.4a3 3 0 005.2-2.4l-1.3-6.9A4 4 0 0017.3 5z',chev:'M9 6l6 6-6 6',spkx:'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6',timer:'M10 2h4M12 14l3-3M12 22a8 8 0 100-16 8 8 0 000 16z',play:'M7 4l13 8-13 8z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',next:'M5 4l10 8-10 8zM17 4h2v16h-2z',prev:'M19 4L9 12l10 8zM5 4h2v16H5z'};
+P.drive='M4 14h16v6H4zM6 14l2-8h8l2 8M8 17h.01M12 17h4';const FILL={play:1,pause:1,next:1,prev:1};
+const ic=(n,s=20,c='currentColor')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${FILL[n]?c:'none'}" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]||P.bell}"/></svg>`;
+const PAL=['#38BDF8'];
+const hc=s=>PAL[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%PAL.length];
+/* icon chain: themed icon (QML) -> category glyph -> letter avatar (only the last is needed in a browser) */
+const av=a=>`<span class="av" style="background:${hc(a)}">${esc((a||'?')[0].toUpperCase())}</span>`;
+function mid(s,m=20){if(s.length<=m)return s;const e=s.lastIndexOf('.'),x=e>0?s.slice(e):'',b=e>0?s.slice(0,e):s,k=m-x.length-1,h=Math.ceil(k*.65),t=k-h;return b.slice(0,h)+'…'+b.slice(b.length-t)+x}
+const rel=t=>{const m=(now()-t)/6e4|0;return m<1?'now':m<60?m+'m ago':m<1440?(m/60|0)+'h ago':'Yesterday'};
+const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
+/* ===== STATE ===== */
+const S={vis:false,hover:false,panel:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
+const isl=$('#isl'),top_=$('#top');
+/* pixel-snap: keep the island's edges on whole pixels at rest so the ring + glass corners stay smooth */
+let snapX=0;
+function snap(){const c=getComputedStyle(isl);if(c.transform!=='none'||isl.classList.contains('wm'))return;const r=isl.getBoundingClientRect(),d=Math.round(r.left)-r.left;if(Math.abs(d)>.01){snapX+=d;isl.style.translate=snapX+'px 0'}}
+addEventListener('resize',()=>requestAnimationFrame(snap));
+isl.addEventListener('transitionend',e=>{if(e.target===isl&&(e.propertyName==='width'||e.propertyName==='transform'))snap()});
+isl.addEventListener('transitioncancel',e=>{if(e.target===isl&&e.propertyName==='width')snap()});
+snap();
+let hideT,dwellT,banT,unreadT,undoSnap=null;
+/* #pill height:auto follows the CSS-animated rows directly — no ResizeObserver measure/write loop */
+function log(m){S.log=m}
+/* ===== VISIBILITY / HIDE RULES ===== */
+function reveal(){if(S.lock)return;if(!S.vis){if(now()-S.lastRev<C.GAP){setTimeout(reveal,C.GAP);return}S.lastRev=now()}S.vis=true;refresh()}
+const held=()=>S.hover||S.panel||S.banner||S.q.length||anyPv();/* media/transients auto-hide like peek; privacy indicators stay safety-pinned */
+function scheduleHide(){clearTimeout(hideT);if(S.vis&&!held())hideT=setTimeout(()=>{S.vis=false;refresh()},C.HIDE)}
+const anyPv=()=>S.pv.mic||S.pv.cam||S.pv.scr;
+/* One padded hover/capture zone around the island (+ the hidden hint line),
+   shared by the hover logic here and the click-bounds reporter below. The old
+   exact-box pointerenter/leave dropped capture whenever the cursor sat on the
+   hint line above the pill (ly 0..8) or grazed the right edge while aiming at
+   battery/bluetooth, which read as "right-side icons don't click". */
+const HZ={x:18,top:10,bottom:12,lineX:8,lineY:4};
+function islBox(){const r=isl.getBoundingClientRect(),lw=isl.offsetWidth||r.width,lh=isl.offsetHeight||r.height;if(lw<=0||lh<=0)return null;const w=Math.max(lw,r.width),h=Math.max(lh,r.height);return{x:r.left-(w-r.width)/2,y:r.top,width:w,height:h}}
+function islZone(){const b=islBox();if(!b)return null;const y=Math.max(0,b.y-HZ.top),bottom=b.y+b.height+HZ.bottom;return{x:b.x-HZ.x,y,width:b.width+HZ.x*2,height:bottom-y}}
+function stripZone(){const s=$('#strip');if(!s)return null;const r=s.getBoundingClientRect();if(r.width<=0||r.height<=0)return null;return{x:r.left-HZ.lineX,y:0,width:r.width+HZ.lineX*2,height:r.height+HZ.lineY}}
+const inZ=(x,y,z)=>!!z&&x>=z.x&&x<=z.x+z.width&&y>=z.y&&y<=z.y+z.height;
+let hx=0,hy=0;
+function armDwell(){
+  if(dwellT)return;
+  $('#strip').classList.add('dw');
+  dwellT=setTimeout(()=>{
+    dwellT=0;$('#strip').classList.remove('dw');
+    if(!S.vis){reveal();if(S.vis&&inZ(hx,hy,islZone())){S.hover=true;refresh()}}
+  },C.DWELL);
+}
+function disarmDwell(){if(dwellT){clearTimeout(dwellT);dwellT=0}$('#strip').classList.remove('dw')}
+function syncHover(x,y){
+  hx=x;hy=y;
+  const shown=S.vis&&!S.lock;
+  const inside=shown&&inZ(x,y,islZone());
+  if(inside!==S.hover){S.hover=inside;refresh()}
+  /* hidden: the padded hint line is the reveal target (no exact-box flicker) */
+  if(!shown&&!S.panel&&!S.banner){if(inZ(x,y,stripZone()))armDwell();else disarmDwell()}else disarmDwell();
+}
+window.addEventListener('pointermove',e=>syncHover(e.clientX,e.clientY),{passive:true});
+window.addEventListener('pointerover',e=>syncHover(e.clientX,e.clientY),{passive:true});
+$('#strip').addEventListener('pointerenter',e=>syncHover(e.clientX,e.clientY));
+isl.addEventListener('pointerenter',e=>syncHover(e.clientX,e.clientY));
+/* Chromium fires pointerleave/out on #isl (with bogus coordinates) whenever a
+   click re-renders a panel under the stationary cursor — never use element
+   leave events to clear hover. Only real pointer movement (handled above) or
+   actually leaving the document clears it. */
+document.documentElement.addEventListener('pointerleave',()=>{disarmDwell();if(S.hover){S.hover=false;refresh()}});
+/* click-outside: pressing anywhere off the island closes the open panel (or banner).
+   Toasts are exempt so the sim stays drivable. QML: compositor tap-outside region. */
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#isl,#strip,#toast'))return;if(S.panel)closePanel();else if(S.banner)dismissBanner()});
+/* ===== TRANSIENT ITEMS ===== */
+function items(){const a=[],m=S.media;
+ if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}"></span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'#FFFFFF')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('media')});
+ S.xf.forEach((x,i)=>{const ac=x.st==='fail'?'#EF4444':x.st==='done'?'#00D100':'#38BDF8',g=x.st==='fail'?'x':x.st==='done'?'check':x.kind==='dl'?'down':'folder';
+  a.push({k:'x'+x.id,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('xf')})});
+ if(S.timer){const l=Math.max(0,S.timer.end-now());a.push({k:'timer',ac:'#38BDF8',tx:'Focus '+mmss(Math.ceil(l/1000)),pct:100-l/S.timer.tot*100,h:`${ic('timer',14,'#38BDF8')}<span class="tx"></span><i class="bar"></i>`,click:()=>{S.timer=null;refresh();toast('Focus session ended')}})}
+ if(S.upd.show)a.push({k:'upd',ac:'#38BDF8',tx:'Update available',h:`${ic('down',14,'#38BDF8')}<span class="tx"></span><button class="mini" data-a="snooze" aria-label="Snooze update">${ic('x',12)}</button>`,click:()=>{toast('Opening update manager…');snooze()}});
+ S.tr.forEach(t=>a.push({k:'t'+t.k,ac:t.col,tx:t.label,pct:t.pct,click:t.k==='vol'?()=>togglePanel('sys'):null,h:`${ic(t.ic,14,t.col)}<span class="tx"></span>${t.pct!=null?'<i class="bar"></i>':''}${t.dis?`<button class="mini" data-a="dis" data-id="${t.k}" aria-label="Dismiss">${ic('x',12)}</button>`:''}`}));
+ return a}
+function sync(){const list=items();S.map={};list.forEach(i=>S.map[i.k]=i);
+ const ex={};[...top_.children].forEach(c=>{if(c.dataset.k&&!c.classList.contains('out'))ex[c.dataset.k]=c});
+ const src=[['mic','#38BDF8'],['cam','#38BDF8'],['scr','#38BDF8']].filter(s=>S.pv[s[0]]);
+ /* structural signature: only re-measure/FLIP when the pill set, markup or text widths actually change */
+ const sg=list.map(i=>i.k+'|'+i.h+'|'+(i.tx||'').length+'|'+(i.pv||'').length+'|'+(i.cls||'')+'|'+(i.over?1:0)).join()+'#'+src.map(s=>s[0]).join()+(top_.querySelector('.pl.out')?'!':'');
+ const put=(e,i)=>{e.classList.toggle('dim',!!i.cls);e.style.setProperty('--ac',i.ac);
+  if(e._h!==i.h){e.innerHTML=i.h;e._h=i.h;e._tx=e._pv=e._p=null}
+  if(i.tx!=null&&e._tx!==i.tx){e._tx=i.tx;const t=e.querySelector('.tx');if(t)t.textContent=i.tx}
+  if(i.pv!=null&&e._pv!==i.pv){e._pv=i.pv;const v=e.querySelector('.pv');if(v)v.textContent=i.pv}
+  if(i.pct!=null&&e._p!==i.pct){e._p=i.pct;const b=e.querySelector('.bar');if(b)b.style.width=Math.min(100,i.pct)+'%'}};/* bars glide via their width transition */
+ if(sg===S._sg){list.forEach(i=>{const e=ex[i.k];if(e)put(e,i)});return}
+ S._sg=sg;
+ const L={},o=top_.getBoundingClientRect().left;[...top_.children].forEach(c=>{if(c.dataset.k&&c.style.display!=='none')L[c.dataset.k]=c.getBoundingClientRect().left-o});
+ for(const k in ex)if(!S.map[k]&&!ex[k].classList.contains('out')){const e=ex[k];
+  /* take the leaving pill out of flow so the row re-lays out once; it just deflates in place
+     while the remaining pills FLIP to their new slots */
+  const r=e.getBoundingClientRect(),tr=top_.getBoundingClientRect();
+  e.style.position='absolute';e.style.left=(r.left-tr.left)+'px';e.style.top=(r.top-tr.top)+'px';e.style.width=r.width+'px';e.style.zIndex='1';
+  e.classList.add('out');setTimeout(()=>{e.remove();refresh()},C.EXIT)}
+ const nNew=list.filter(i=>!ex[i.k]).length;let d=0;
+ list.forEach(i=>{let e=ex[i.k];if(!e||e.classList.contains('out')){e=document.createElement('div');e.className='pl';e.dataset.k=i.k;if(!S.rm&&nNew==2)e.style.animationDelay=(d++*C.STAG)+'ms';/* >=3 arrivals: instant, no stagger */top_.insertBefore(e,$('#more'));ex[i.k]=e}
+  put(e,i);e.style.display=''});
+ /* privacy cluster: safety-pinned right end, never overflows */
+ const pv=$('#priv');pv.classList.toggle('on',src.length>0);if(src.length){pv.style.setProperty('--ac',src[0][1]);html(pv,src.map(s=>ic(s[0],14,s[1])).join('')+'<span class="dot"></span>')}
+ /* overflow: measure widths; collapse extras into +N (avail matches #isl.two width) */
+ const els=list.map(i=>[i,ex[i.k]]).filter(p=>p[1]);S.over=[];
+ const avail=416-24-(src.length?pv.offsetWidth+10:0),forced=els.filter(p=>p[0].over),norm=els.filter(p=>!p[0].over);
+ forced.forEach(p=>{S.over.push(p[0]);p[1].style.display='none'});
+ const tot=norm.reduce((s,p)=>s+p[1].offsetWidth+10,0);let sum=0,shown=0,full=tot-10<=avail+40;
+ norm.forEach(p=>{const w=p[1].offsetWidth+10;
+  /* at most 2 transient pills: the island frame only fits that many; the rest collapse into +N */
+  if(shown>=2||(!full&&sum+w>avail-40)){S.over.push(p[0]);p[1].style.display='none'}else{sum+=w;shown++}});
+ const mo=$('#more');mo.classList.toggle('on',S.over.length>0);mo.textContent='+'+S.over.length;
+ /* FLIP: existing pills slide to their new slot instead of snapping */
+ const o2=top_.getBoundingClientRect().left;top_.querySelectorAll('.pl[data-k]').forEach(c=>{const k=c.dataset.k;if(L[k]!=null&&!S.rm&&!c.classList.contains('out')&&c.style.display!=='none'){const dx=L[k]-(c.getBoundingClientRect().left-o2);if(Math.abs(dx)>2)c.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:340,easing:'cubic-bezier(.34,1.3,.64,1)'})}});
+ if(nNew){flash();if(!S.lock)reveal()}}
+function flash(){const g=$('.glow');g.classList.remove('fl');void g.offsetWidth;g.classList.add('fl');clearTimeout(flashT);flashT=setTimeout(()=>g.classList.remove('fl'),720)}
+let flashT=0;
+/* ===== CHROME (bell, bt, clock, classes) ===== */
+function chrome(){const n=new Date(),two=list0()||anyPv();
+ /* selected icon for the open panel (subtle underline indicator) */
+ const selMap={notif:'bell',sto:'stw',bt:'btb',sys:'sysb'};
+ for(const id of ['bell','stw','btb','sysb']){const e=document.getElementById(id);if(e)e.classList.toggle('sel',selMap[S.panel]===id)}
+ isl.classList.toggle('hid',!S.vis||S.lock);isl.inert=!S.vis||S.lock;isl.classList.toggle('two',!!two);isl.classList.toggle('pn',!!S.panel);isl.classList.toggle('bnr',!!S.banner&&!S.panel);isl.classList.toggle('ld',S.longDate);
+ const pn=$('#pnl'),bn=$('#ban');if(pn)pn.inert=!S.panel;if(bn)bn.inert=!S.banner;
+ const hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
+ const ck=`<b>${hm.replace(':','<u>:</u>')}</b><i></i><span>${dt}</span>`;if(S._ck!==ck){S._ck=ck;$('#clock').innerHTML=ck}
+ const bc=S.unread?'#38BDF8':S.dnd?'rgba(255,255,255,.45)':'#FFFFFF';
+ html($('#bell'),ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:''));
+ const dv=S.bt.on?S.bt.dev:[];html($('#sysb'),batSvg());html($('#btb'),ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':''));ringUpdate()}
+const list0=()=>Object.keys(S.map).length;
+function refresh(){sync();chrome();scheduleHide();patchPanel()}
+/* QML: minute-boundary single-shot timer instead of 1s interval */
+setInterval(()=>{if(S.dnd&&S.muteUntil&&now()>=S.muteUntil)unmute();focusTick();liveTick();chrome();
+ if(!(window.shiru&&window.shiru.mediaCommand)&&S.media&&!S.media.playing&&now()-S.media.ps>C.PAUSE_HIDE)stopMedia();if(S.media)sync();patchPanel()},1000);
+/* ===== NOTIFICATIONS ===== */
+let nid=0;const APPS=['Slack','Mail','Calendar','Messages','GitHub','Firefox'],TT=['Build passed','New message from Maya','Meeting in 10 minutes','Invoice ready for review','Weekly summary: 14 pull requests merged and 3 awaiting your review'],BB=['All 128 checks completed successfully on <b>main</b>.','Are we still on for the demo this afternoon? I can move it later if that helps with your schedule.','Room 4B. Bring the updated deck and the latest Q4 numbers.','Your statement for December is available to download.'];
+function N(o={}){const n={id:o.id||++nid,app:o.app||pick(APPS),title:strip(o.title||pick(TT)),body:strip(o.body||pick(BB)),u:o.u||'normal',acts:Array.isArray(o.actions)?o.actions:(o.actions?[{id:'reply',label:'Reply'},{id:'read',label:'Mark read'}]:[]),hasDefaultAction:!!o.hasDefaultAction,t:now(),count:1};
+ const i=S.hist.findIndex(h=>h.id===n.id);
+ if(i>=0)S.hist[i]=n;else{S.hist.unshift(n);if(S.hist.length>C.HIST)S.hist.pop();S.unread++;const b=$('#bell');b.classList.remove('pulse');void b.offsetWidth;if(!S.rm)b.classList.add('pulse')}
+ if(S.banner&&S.banner.id===n.id){Object.assign(S.banner,n);renderBanner();armBanner()}
+ else{
+  const qi=S.q.find(x=>x.id===n.id);
+  if(qi&&i>=0)Object.assign(qi,n);
+  else if(n.u!=='low'&&!S.dnd&&!S.lock&&i<0){
+   if(S.timer&&n.u!=='critical')S.timer.held++;
+   else enqueue({...n});
+  }
+ }
+ refresh();showBanner()}
+function enqueue(n){const c=(S.banner&&S.banner.app===n.app&&now()-S.banner.t<C.GROUP&&S.banner)||S.q.find(x=>x.app===n.app&&now()-x.t<C.GROUP);
+ if(c){c.count++;c.title=c.count+' from '+c.app;c.body=n.body;c.t=now();if(c===S.banner){renderBanner();armBanner()}}
+ else if(S.q.length>=C.QMAX)S.more++;else S.q.push(n)}
+function showBanner(){if(S.banner||S.panel||S.lock)return;if(!S.q.length&&S.more){S.q.push({id:'more',app:'Notifications',title:'and '+S.more+' more',body:'Open the notification center to see them.',u:'normal',acts:[],t:now(),count:1,more:1});S.more=0}
+ if(!S.q.length)return;S.banner=S.q.shift();renderBanner(1);$('#ban').classList.add('on');reveal();flash();armBanner();refresh()}
+function renderBanner(fresh){const b=S.banner;if(!b)return;const old=$('#banc .bn'),exp=old&&old.classList.contains('exp');
+ $('#banc').innerHTML=`<div class="bn ${b.u==='critical'?'crit':''} ${exp?'exp':''} ${fresh?'':'nf'}"><button class="ib" data-a="bx" aria-label="Dismiss" style="position:absolute;top:0;right:10px">${ic('x',14)}</button>${b.u==='critical'?'':'<i class="tbar"></i>'}${av(b.app)}<div class="rc"><div class="dim">${esc(b.app)}</div><b class="el">${esc(b.title)}</b><div class="bd">${S.share?'1 new notification':esc(b.body)}</div>${S.share||!b.acts.length?'':`<div class="acts">${b.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`}</div></div>`;wireBanner();sizeTbar()}
+function armBanner(){clearTimeout(banT);if(S.banner&&S.banner.u!=='critical')banT=setTimeout(dismissBanner,C.BANNER)}
+function dismissBanner(next=true){clearTimeout(banT);if(!S.banner)return;S.banner=null;$('#ban').classList.remove('on');setTimeout(()=>{if(!S.banner)$('#banc').innerHTML=''},T.banD);refresh();if(next)setTimeout(showBanner,520)}
+/* the countdown line spans exactly the notification title (canvas-measured, so
+   transform animations on the banner cannot skew it) */
+function sizeTbar(){const bn=document.querySelector('#banc .bn'),tb=bn&&bn.querySelector('.tbar'),el=bn&&bn.querySelector('.el');if(!tb||!el||!el.textContent)return;const x=bn.querySelector('[data-a=bx]'),xLeft=x?x.offsetLeft:bn.clientWidth-34;tb.style.left=el.offsetLeft+'px';tb.style.right='auto';tb.style.width=Math.max(24,Math.round(xLeft-el.offsetLeft-3))+'px'}
+function wireBanner(){const bn=$('#banc .bn');if(!bn)return;let y0=null,dy=0;
+ const tb=bn.querySelector('.tbar'),rs=()=>{if(tb){tb.style.animation='none';void tb.offsetWidth;tb.style.animation=''}};
+ const resetDrag=()=>{y0=null;dy=0;bn.style.transition='transform .35s var(--sp),opacity .3s';bn.style.transform='';bn.style.opacity=''};
+ bn.onpointerenter=()=>{clearTimeout(banT);bn.classList.add('exp');if(tb)tb.style.animation='none'};bn.onpointerleave=()=>{rs();armBanner()};/* restart from full; never collapses */
+ bn.onpointerdown=e=>{if(e.button!==0||e.target.closest('[data-a]'))return;y0=e.clientY;try{bn.setPointerCapture(e.pointerId)}catch(_){}};
+ bn.onpointermove=e=>{if(y0==null)return;dy=e.clientY-y0;bn.style.transition='none';bn.style.transform=`translateY(${dy}px)`;bn.style.opacity=1-Math.min(1,Math.abs(dy)/80)};
+ bn.onpointercancel=resetDrag;
+ bn.onpointerup=e=>{if(y0==null)return;const d=Math.abs(dy);resetDrag();
+  if(d>30)dismissBanner();else if(d<5){const b=S.banner;if(b.more){dismissBanner(false);togglePanel('notif')}else{log('default action: focus '+b.app);if(b.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(b.id,'default');dismissBanner()}}}}
+function clearAll(){if(window.shiru&&window.shiru.notifyClearAll)window.shiru.notifyClearAll();undoSnap={h:S.hist.slice(),u:S.unread};S.hist=[];S.unread=0;S.q=[];S.more=0;dismissBanner(false);refresh();toast('Notifications cleared',1)}
+/* ===== PANELS ===== */
+const PT={sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers'};
+function togglePanel(n){if(S.panel===n)return closePanel();if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
+ clearTimeout(unreadT);if(n==='notif')unreadT=setTimeout(()=>{if(S.panel==='notif'){S.unread=0;refresh()}},C.UNREAD);refresh();
+ setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({focusVisible:true})},50)}
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();setTimeout(showBanner,520)}
+const stag=i=>`style="animation-delay:${Math.min(i,5)*55}ms"`;
+function body(){const p=S.panel;if(p==='sto')return stoBody();const E=m=>`<div class="empty">${m}</div>`;
+ if(p==='notif')return{x:(S.dnd?'':`<button class="tb" data-a="mmenu" aria-expanded="${S.muteMenu}">${ic('moon',12)} Mute</button>`)+(S.hist.length?'<button class="tb" data-a="clear">Clear all</button>':''),b:muteBar()+(S.hist.length?S.hist.map((n,i)=>`<div class="card row ${n.u==='critical'?'crit':''}" ${stag(i)} data-id="${n.id}">${av(n.app)}<div class="rc" data-a="nrow" data-id="${n.id}" tabindex="0" style="cursor:pointer"><div class="dim">${esc(n.app)} · ${rel(n.t)}</div><b class="el">${esc(n.title)}</b><div class="bd">${esc(n.body)}</div>${n.acts.length?`<div class="acts">${n.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`:''}</div><button class="ib" data-a="ndis" data-id="${n.id}" aria-label="Dismiss">${ic('x',14)}</button></div>`).join(''):E("No notifications. You're all caught up."))};
+ if(p==='bt'){const d=S.bt.dev;return{b:!S.bt.on?E('Bluetooth off'):d.length?d.map(devRow).join(''):E('No connected devices.')}}
+ if(p==='priv'){const titles={mic:'Microphone',cam:'Camera',scr:'Screen sharing'},r=['mic','cam','scr'].filter(k=>S.pv[k]);return{b:r.length?r.map((k,i)=>`<div class="card" ${stag(i)}>${ic(k,18,'#38BDF8')}<div style="flex:1"><b>${titles[k]}</b><div class="dim">${esc((S.pvSrc&&S.pvSrc[k])||'Unknown')}</div></div><span class="dim">Started ${rel(S.pv[k])}</span></div>`).join(''):E('No active privacy sources.')}}
+ if(p==='xf'){const ov=S.over.filter(o=>!/^x/.test(o.k));return{b:(S.over.length?'<div class="dim" style="text-align:center">…</div>':'')+ov.map(o=>`<div class="card" ${stag(0)}><span style="flex:1">${o.h.replace(/<button.*?<\/button>/g,'')}</span></div>`).join('')+(S.xf.length?S.xf.map((x,i)=>`<div class="card" ${stag(i)} data-id="${x.id}">${ic(x.kind==='dl'?'down':'folder',18,'#38BDF8')}<div style="flex:1;min-width:0"><b class="el" style="font-size:13px">${esc(mid(x.name,26))}</b><div class="dim" data-pct="${x.id}">${x.st==='fail'?'Failed':x.st==='done'?'Complete':x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'}</div></div>${x.st==='run'?`<button class="pb2" data-a="cancel" data-id="${x.id}">Cancel</button>`:x.st==='done'?`<button class="pb2" data-a="open" data-id="${x.id}">Open</button>`:''}</div>`).join(''):ov.length?'':E('No active transfers.'))}}
+ if(p==='sys'){const y=S.sys;return{b:`<div class="card" ${stag(0)}>${y.hasBattery?ic('bat',20,y.chg?'#00D100':y.bat<=15?'#EF4444':'#FFFFFF'):ic('bat',20,'#FFFFFF')}<div style="flex:1"><b>${y.hasBattery?`${y.bat}% · ${y.chg?'Charging':'On battery'}`:'AC power'}</b><div class="dim">${y.hasBattery?(y.chg?'Charging':(y.bat*3.4/60|0)+'h '+((y.bat*3.4|0)%60)+'m left'):'No laptop battery detected'}</div></div></div><div class="card" ${stag(1)}>${ic(y.wifiConnected?'wifi':'wifix',20,y.wifiConnected?'#38BDF8':'#EF4444')}<div style="flex:1"><b>${y.wifiConnected?esc(y.wifiSsid):'Wi-Fi disconnected'}</b><div class="dim">${y.wifiConnected?'Signal '+y.wifiSignal+'%'+(y.vpnConnected?' · VPN: '+esc(y.vpnName):''):'Offline'}</div></div></div>`}}
+ const m=S.media;if(!m)return{b:''};
+ return{b:`<div class="card" style="align-items:flex-start;gap:12px"><span class="alb ${m.playing?'on':''}" style="width:64px;height:64px;flex:none;background:${hc(m.title)};--g:${hc(m.title)}"></span><div style="min-width:0;flex:1"><b class="el">${esc(m.title)}</b><div style="color:var(--t2)">${esc(m.artist)}</div>${m.dur?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="dim" id="mpos">${mmss(m.pos/1000)}</span><div class="prog" data-a="seek" role="slider" tabindex="0" aria-label="Seek"><i id="mbar" style="width:${m.pos/m.dur*100}%"></i></div><span class="dim">${mmss(m.dur/1000)}</span></div>`:'<div style="margin-top:12px"><span class="live">LIVE</span></div>'}</div></div><div class="mc"><button class="ib" data-a="prev" aria-label="Previous">${ic('prev',18)}</button><button class="ib" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',18)}</button><button class="ib" data-a="next" aria-label="Next">${ic('next',18)}</button></div>`}}
+/* MUTE: timed or indefinite; banners suppressed, history + badge still update */
+const mleft=()=>{if(!S.muteUntil)return'until you unmute';const m=Math.max(1,Math.ceil((S.muteUntil-now())/6e4));return(m>=60?(m/60|0)+'h '+m%60+'m':m+'m')+' left'};
+const muteBar=()=>S.dnd?`<div class="mute"><span>${ic('moon',14,'#38BDF8')} Muted · <span id="mleft">${mleft()}</span></span><button class="tb" data-a="unmute">Unmute</button></div>`:S.muteMenu?`<div class="mute chips">${[[15,'15 min'],[60,'1 hour'],[480,'8 hours'],[0,'Until I turn it off']].map(o=>`<button class="tb" data-a="mute" data-id="${o[0]}">${o[1]}</button>`).join('')}</div>`:'';
+function setMute(m){S.dnd=true;S.muteUntil=m?now()+m*6e4:0;S.muteMenu=false;S.q=[];S.more=0;dismissBanner(false);toast(m?'Muted for '+(m>=60?m/60+' h':m+' min'):'Muted until you turn it off');refresh()}
+function unmute(){S.dnd=false;S.muteUntil=0;S.muteMenu=false;toast('Notifications unmuted');refresh()}
+/* ===== STORAGE + BLUETOOTH INSIGHT + LIVE SIM ===== */
+const fmtGB=v=>v>=1000?(v/1000).toFixed(2)+' TB':v.toFixed(1)+' GB';
+const drCol=p=>p>90?'#EF4444':'#38BDF8';
+function ringUpdate(){const o=S.dr.filter(x=>x.on),g=$('#rg'),sw=$('#stw');if(!o.length){g.style.strokeDashoffset=50.27;g.style.stroke='#38BDF8';sw.classList.remove('io');sw.title='Storage';return}const t=o.reduce((a,x)=>a+x.tot,0),u=o.reduce((a,x)=>a+x.used,0),worst=Math.max(...o.map(x=>x.pct!==undefined?x.pct:(x.used/x.tot*100)));g.style.strokeDashoffset=50.27*(1-worst/100);g.style.stroke=worst>90?'#EF4444':'#38BDF8';sw.classList.toggle('io',o.some(x=>x.act));sw.title='Storage '+(u/t*100|0)+'% used'}
+function stoBody(){return{x:'<span class="dim" id="stot"></span>',b:S.dr.filter(x=>x.on).map((x,i)=>`<div class="card dr" ${stag(i)}>${ic('drive',20,'#FFFFFF')}<div style="flex:1;min-width:0"><div class="drh"><b class="el" style="font-size:13px">${esc(x.n)}<i class="act" data-sk="${x.id}|a"></i></b><span class="dim" data-sk="${x.id}|f"></span></div><div class="dsk"><i data-sk="${x.id}|bar" style="width:0"></i></div><div class="drh"><span class="dim">${esc(x.m)} · ${x.t}${x.dev?' · '+esc(x.dev):''}</span><span class="dim" data-sk="${x.id}|u"></span></div></div></div>`).join('')}}
+function patchStorage(){const o=S.dr.filter(x=>x.on);o.forEach(x=>{const q=k=>document.querySelector(`#pnc [data-sk="${x.id}|${k}"]`),p=x.pct!==undefined?x.pct:(x.used/x.tot*100),b=q('bar');if(!b)return;b.style.width=p+'%';b.style.background=drCol(p);q('f').textContent=fmtGB(x.tot-x.used)+' free';q('u').textContent=fmtGB(x.used)+' / '+fmtGB(x.tot)+' · '+Math.round(p)+'%';q('a').classList.toggle('on',!!x.act)});const t=o.reduce((a,x)=>a+x.tot,0),u=o.reduce((a,x)=>a+x.used,0),e=$('#stot');if(e)e.textContent=fmtGB(t-u)+' free of '+fmtGB(t)}
+let lt=0;
+function liveTick(){if(window.shiru&&window.shiru.onStorageState)return;lt++;S.dr.forEach(x=>{if(!x.on)return;if(lt%5===0)x.act=Math.random()<.4;if(x.id==='home'&&S.xf.some(f=>f.st==='run'))x.act=true;if(x.act)x.used=Math.min(x.tot,x.used+Math.random()*.18);if(!x.w&&x.tot-x.used<x.tot*.1){x.w=1;addTr('sto','drive','Storage low: '+x.n+' '+((x.tot-x.used)/x.tot*100|0)+'% free','#EF4444',6000)}})}
+/* insight: the one thing worth knowing. low battery > weak signal > earbud imbalance > all good */
+const ETA={earbuds:6,headphones:30,mouse:70,keyboard:120,speaker:12,gamepad:8},lowb=v=>v.t==='earbuds'?Math.min(v.l,v.r):v.b;
+const eta=v=>{const h=Math.max(.2,lowb(v)/100*(ETA[v.t]||10));return h<1?(h*60|0)+' min':(h|0)+'h '+((h%1)*60|0)+'m'};
+function insChip(v){const m=lowb(v),hr=v.rssi<0,[t,c]=m<=20?['Charge soon: '+(v.t==='earbuds'?(v.l<v.r?'left bud ':'right bud ')+'at ':'')+m+'%','#EF4444']:hr&&v.rssi<=-72?['Weak signal: move closer to avoid dropouts','#38BDF8']:v.t==='earbuds'&&v.l>=0&&v.r>=0&&Math.abs(v.l-v.r)>=15?['One bud is draining faster than the other','#38BDF8']:hr?['All good: stable connection','#38BDF8']:['Connected · battery '+m+'%','#38BDF8'];return `<div class="in" style="--c:${c}">${t}</div>`}
+S.dr=(window.shiru&&window.shiru.onStorageState)?[]:[{id:'root',n:'System',m:'/',t:'NVMe',tot:512,used:318,on:1},{id:'home',n:'Home',m:'/home',t:'NVMe',tot:1000,used:742,on:1},{id:'games',n:'Games',m:'/mnt/games',t:'SATA SSD',tot:2000,used:1290,on:1},{id:'usb',n:'USB Drive',m:'/run/media/usb',t:'USB 3.0',tot:128,used:96,on:0}];
+let psig='';
+function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?$('#pnc .pb'):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fk=f&&f.dataset&&f.dataset.a?f.dataset.a+'|'+f.dataset.id:null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:PT[S.panel]||'Transfers';
+ const h0=$('#pill').offsetHeight;
+ $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b>${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
+ if(!first&&sc){const nb=$('#pnc .pb');if(nb)nb.scrollTop=sc}
+ /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows) */
+ if(!S.rm&&(sw||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4)$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:340,easing:'cubic-bezier(.32,.72,.24,1)'})}
+ if(!first&&fk){const[a,id]=fk.split('|');const n=$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
+const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st]),S.over.map(o=>o.k+(o.tx||'')),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id)]);
+function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.panel==='sto')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));
+ S.xf.forEach(x=>{const e=$(`#pnc [data-pct="${x.id}"]`);if(e&&x.st==='run')e.textContent=x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'});
+ if(S.media&&S.media.dur&&S.panel==='media'){$('#mpos').textContent=mmss(S.media.pos/1000);$('#mbar').style.width=S.media.pos/S.media.dur*100+'%'}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePanel();else if(S.banner)dismissBanner();return}if(!S.panel)return;
+ const ae=document.activeElement,k=ae&&ae.dataset&&ae.dataset.a;
+ if((e.key==='Enter'||e.key===' ')&&(k==='dvt'||k==='nrow')){e.preventDefault();return ae.click()}
+ if(k==='seek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;if(S.media){S.media.pos=Math.max(0,Math.min(S.media.dur,S.media.pos+d*5));paintSeek()}return}
+ const f=[...$('#pnc').querySelectorAll('button,[tabindex="0"]')];if(!f.length)return;const i=f.indexOf(document.activeElement);
+ if(e.key==='Tab'){e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus({focusVisible:true})}
+ else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
+/* ===== ACTIONS (delegated) ===== */
+isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=b&&b.dataset.id;
+ if(a){e.stopPropagation();({bell:()=>togglePanel('notif'),bt:()=>togglePanel('bt'),priv:()=>togglePanel('priv'),more:()=>togglePanel('xf'),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
+  mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('sto'),sys:()=>togglePanel('sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
+  nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app))},
+  ndis:()=>{const r=b.closest('.card');r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)},
+  disc:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'disconnect',id:id});else rmDev(+id)},cancel:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'cancel',id:+id});else{S.xf=S.xf.filter(x=>x.id!=id);refresh()}},open:()=>log('open file')}[a]||(()=>0))();return}
+ const p=e.target.closest('.pl[data-k]');if(p&&S.map[p.dataset.k]&&S.map[p.dataset.k].click)S.map[p.dataset.k].click()});
+$('#bell').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+$('#bell').addEventListener('auxclick',e=>{if(e.button===1)S.dnd?unmute():setMute(0)});
+const TOAST_MS=3000;
+/* layout bottom (unaffected by the hidden translate/scale) — the toast sits
+   below the island and follows panel/pill growth live instead of ever covering it */
+const islBottom=()=>{const cs=getComputedStyle(isl);return (parseFloat(cs.top)||10)+isl.offsetHeight};
+function anchorToasts(){const top=Math.round(islBottom()+8)+'px';document.querySelectorAll('#toast').forEach(t=>{t.style.top=top})}
+const toastRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(anchorToasts):null;
+if(toastRO)toastRO.observe(isl);
+function toast(m,undo){
+ document.querySelectorAll('#toast').forEach(t=>t.remove());
+ const t=document.createElement('div');t.id='toast';
+ t.innerHTML=`<span>${esc(m)}</span>${undo?'<button class="tb" id="undo">Undo</button>':''}`;
+ t.style.top=Math.round(islBottom()+8)+'px';
+ /* straight timing line under the toast content, drains over the 3s lifetime */
+ t.insertAdjacentHTML('afterbegin','<i class="tline" aria-hidden="true"></i>');
+ document.body.appendChild(t);
+ if(undo)$('#undo').onclick=()=>{S.hist=undoSnap.h;S.unread=undoSnap.u;t.remove();refresh()};
+ setTimeout(()=>t.remove(),TOAST_MS);
+ anchorToasts();
+}
+/* ===== EVENT SIMULATOR ===== */
+let ti=-1;const TRK=[['Midnight City','M83',245],['Open Eyes','Daft Punk',215],['Lo-fi Radio','Live stream',0],['Nights','Frank Ocean',307]];
+function setTrack(){if(ti<0)ti=0;const t=TRK[ti];S.media={title:t[0],artist:t[1],dur:t[2],pos:0,playing:true,ps:0};refresh()}
+function nextTrack(d){if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand(d>0?'next':'prev');return}ti=(ti+d+TRK.length)%TRK.length;setTrack()}
+/* next/prev: directional micro-transition so the track change reads as motion, not a text swap */
+const _nt = nextTrack;
+nextTrack = function (d) {
+  _nt(d);
+  if (S.rm) return;
+  const dir = d >= 0 ? 1 : -1, ease = 'cubic-bezier(.34,1.3,.64,1)';
+  const anim = (el, kf, dur) => { if (el) el.animate(kf, { duration: dur, easing: ease }); };
+  anim(document.querySelector('.pl[data-k="media"] .tx'), [{ transform: `translateX(${dir * 16}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 320);
+  anim(document.querySelector('.pl[data-k="media"] .art'), [{ transform: `translateX(${dir * 10}px) scale(.75)`, opacity: .4 }, { transform: 'none', opacity: 1 }], 340);
+  anim(document.querySelector('#pnc .card'), [{ transform: `translateX(${dir * 14}px)`, opacity: .4 }, { transform: 'none', opacity: 1 }], 340);
+  anim(document.querySelector('#pnc .alb'), [{ transform: `rotate(${dir * -10}deg) scale(.82)` }, { transform: 'none' }], 380);
+};
+function togglePlay(){const m=S.media;if(!m)return;if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand('playpause');return}m.playing=!m.playing;m.ps=now();refresh()}
+function stopMedia(){if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand('stop');return}S.media=null;if(S.panel==='media')closePanel();else refresh()}
+function pauseWait(){if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand('pause');return}nextTrack(1);S.media.playing=false;S.media.ps=now();refresh()}
+let xid=0;const FN=['quarterly_report_final_v2_reviewed.pdf','ubuntu-24.04-desktop-amd64.iso','holiday_photos_backup_2026.zip','demo_recording.mp4'];
+function xfer(kind,mode){if(window.shiru&&window.shiru.onTransfersState)return;S.xf.push({id:++xid,kind,name:pick(FN),pct:0,st:'run',mode});refresh()}
+function fin(x,ms){setTimeout(()=>{S.xf=S.xf.filter(y=>y!==x);refresh()},ms)}
+setInterval(()=>{if(window.shiru&&window.shiru.onTransfersState)return;let ch=0;S.xf.forEach(x=>{if(x.st!=='run')return;ch=1;x.pct+=100/(C.XFER/200);
+ if(x.mode==='fail'&&x.pct>=60){x.pct=60;x.st='fail';fin(x,2000)}else if(x.pct>=100){x.pct=100;x.st='done';fin(x,1000)}});if(ch)refresh()},200);
+const DEV=[['AirPods Pro','earbuds','AAC','7E93'],['MX Master 3','mouse','','RBM15'],['WH-1000XM5','headphones','LDAC','2.1.0'],['Keychron K2','keyboard','','V1.4'],['JBL Flip 6','speaker','SBC','4.2.1'],['DualSense','gamepad','','0x0506']];let did=0;const RN=(a,b)=>a+Math.random()*(b-a)|0;
+function btAdd(){const f=DEV.filter(d=>!S.bt.dev.some(v=>v.n===d[0]));if(!f.length)return;const d=f[0],v={id:++did,n:d[0],t:d[1],codec:d[2],fw:d[3],rssi:-RN(42,78),since:now(),mac:'F4:'+[1,2,3].map(()=>RN(16,255).toString(16).toUpperCase()).join(':')+':A2'};
+ if(v.t==='earbuds'){v.l=RN(30,100);v.r=RN(30,100);v.c=RN(20,100);v.b=Math.min(v.l,v.r)}else v.b=RN(15,100);
+ S.bt.on=true;S.bt.dev.push(v);addTr('btc','bt',v.n+' connected','#38BDF8',3500);refresh()}
+function rmDev(id){const r=$(`#pnc .card[data-id="${id}"]`);const go=()=>{if(S.btOpen===id)S.btOpen=0;S.bt.dev=S.bt.dev.filter(d=>d.id!==id);refresh()};if(r&&S.panel==='bt'){r.classList.add('out');setTimeout(go,200)}else go()}
+function addTr(k,i,label,col,ttl,dis,pct){S.tr=S.tr.filter(t=>t.k!==k);S.tr.push({k,ic:i,label,col,dis,pct});clearTimeout(S.trT[k]);if(ttl)S.trT[k]=setTimeout(()=>rmTr(k),ttl);refresh()}
+function rmTr(k){clearTimeout(S.trT[k]);S.tr=S.tr.filter(t=>t.k!==k);refresh()}
+function updTrig(nw){if(window.shiru&&window.shiru.onUpdatesState)return;if(nw)S.upd.set++;if(S.upd.snoozed===S.upd.set)return log('update check: same set snoozed, ignored');S.upd.show=true;S.upd.pending=true;clearTimeout(S.updT);S.updT=setTimeout(()=>{S.upd.show=false;refresh()},C.UPD);refresh()}
+function snooze(){if(window.shiru&&window.shiru.onUpdatesState){S.upd.snoozed=S.upd.hash||'';S.upd.show=false;S.upd.pending=false;refresh();return}S.upd.snoozed=S.upd.set;S.upd.show=false;S.upd.pending=false;refresh()}
+const pvT=k=>{if(window.shiru&&window.shiru.onPrivacyState)return;S.pv[k]=S.pv[k]?0:now()-(1+Math.random()*5|0)*6e4;if(anyPv())reveal();refresh();if(!anyPv()&&S.panel==='priv')closePanel()};
+let audI=0;const AUD=[['head','Headphones'],['spk','Speakers'],['bt','Bluetooth audio']];
+const tg=k=>{if(k==='lock'&&window.shiru&&window.shiru.onLockState)return;S[k]=!S[k];if(k==='dnd'){S.muteUntil=0;S.muteMenu=false}if(k==='lock'){
+  /* lock is a screen lock: the island goes away, so open surfaces must not stay active
+     behind it (their overlays would keep capturing clicks over a hidden island) */
+  if(S.lock){clearTimeout(banT);if(S.panel)closePanel();if(S.banner)dismissBanner(false)}else showBanner()}
+ if(k==='share'&&S.banner)renderBanner();if(k==='rm')document.body.classList.toggle('rm',S.rm);if(k==='dbgStrip')$('#strip').classList.toggle('dbg',S.dbgStrip);refresh()};
+/* ===== NEW: system status, device detail, seek/volume drag, focus ===== */
+const batSvg=()=>{const y=S.sys;if(!y.hasBattery)return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x=".7" y=".7" width="18" height="10.6" rx="3" fill="none" stroke="#FFFFFF" stroke-opacity=".6"/><rect x="2.5" y="2.5" width="14" height="7" rx="1.5" fill="#FFFFFF" style="opacity:.85"/><path d="M20.5 4v4" stroke="#FFFFFF" stroke-opacity=".6" stroke-linecap="round"/><path d="M10.5 2.5L7.5 6.5h2.5l-.5 3 3-4H10z" fill="#111827"/></svg>`;const c=y.chg?'#00D100':y.bat<=15?'#EF4444':'#FFFFFF',w=Math.round(y.bat/100*14);return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x=".7" y=".7" width="18" height="10.6" rx="3" fill="none" stroke="${c}" stroke-opacity=".6"/><rect x="2.5" y="2.5" width="${w}" height="7" rx="1.5" fill="${c}" style="transition:width .6s"/><path d="M20.5 4v4" stroke="${c}" stroke-opacity=".6" stroke-linecap="round"/>${y.chg?'<path d="M10.5 2.5L7.5 6.5h2.5l-.5 3 3-4H10z" fill="#111827"/>':''}</svg><span>${y.bat}%</span>`};
+setInterval(()=>{if(window.shiru&&window.shiru.onSysState)return;const y=S.sys;y.bat=Math.max(3,Math.min(100,y.bat+(y.chg?1:-1)));chrome();patchPanel()},10000);
+function startFocus(sec){S.timer={end:now()+sec*1e3,tot:sec*1e3,held:0};refresh()}
+/* Focus mode: banners are held (critical still breaks through); a summary notification fires at the end */
+function focusTick(){if(!S.timer)return;if(now()>=S.timer.end){const h=S.timer.held;S.timer=null;N({app:'Focus',title:'Focus session complete',body:h?h+' notification'+(h>1?'s were':' was')+' held while you focused.':'Nice work. Take a short break.'})}else sync()}
+const bc=x=>x<=20?'#EF4444':x<=50?'#38BDF8':'#00D100',TI={earbuds:'ear',headphones:'head',mouse:'mouse',keyboard:'kbd',speaker:'spk',gamepad:'pad'};
+const bar=(x,l)=>`<div class="bt1"><b>${x}%</b><div class="prog"><i style="width:${x}%;background:${bc(x)}"></i></div><span class="dim">${l}</span></div>`;
+const ago=t=>{const m=(now()-t)/6e4|0;return m<1?'just now':m<60?m+' min':(m/60|0)+'h '+m%60+'m'};
+function devRow(v,i){const o=S.btOpen===v.id,hr=v.rssi<0,sg=!hr?0:v.rssi>-55?4:v.rssi>-65?3:v.rssi>-72?2:1,sub=v.t==='earbuds'?`L ${v.l}% · R ${v.r}% · Case ${v.c}%`:`${v.t[0].toUpperCase()+v.t.slice(1)} · ${v.b}%`;
+ return `<div class="card dv ${o?'open':''}" ${stag(i)} data-id="${v.id}"><div class="dh" data-a="dvt" data-id="${v.id}" tabindex="0" role="button" aria-expanded="${o}">${ic(TI[v.t],18,'#38BDF8')}<div style="flex:1;min-width:0"><b class="el" style="font-size:13px">${esc(v.n)}</b><div class="dim" style="${v.b<=20?'color:#EF4444':''}">${sub}</div></div><span class="chev">${ic('chev',14)}</span><button class="pb2" data-a="disc" data-id="${v.id}">Disconnect</button></div>${o?`<div class="dd">${v.t==='earbuds'?`<div class="bt3">${bar(v.l,'Left')}${bar(v.r,'Right')}${bar(v.c,'Case')}</div>`:bar(v.b,'Battery')}${insChip(v)}<div class="kv"><span>Est. left</span><span>~${eta(v)}</span><span>Signal</span><span>${hr?'▂▄▆█'.slice(0,sg)+' '+v.rssi+' dBm':'unavailable'}</span>${v.codec?`<span>Codec</span><span>${v.codec}</span>`:''}<span>Connected</span><span data-since="${v.since}">${ago(v.since)}</span>${v.fw?`<span>Firmware</span><span>${v.fw}</span>`:''}<span>Address</span><span>${v.mac}</span></div></div>`:''}</div>`}
+/* click-and-drag scrubbing for the media timeline and the volume slider (QML: MouseArea + drag.target) */
+let sk=null;
+const paintSeek=()=>{const m=S.media;if(m&&m.dur&&$('#mpos')){$('#mpos').textContent=mmss(m.pos/1000);$('#mbar').style.width=m.pos/m.dur*100+'%'}};
+function seekAt(e,p){if(!p)return;const r=p.getBoundingClientRect();if(!r.width)return;const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));if(S.media&&S.media.dur){S.media.pos=Math.round(f*S.media.dur);paintSeek()}}
+$('#pnc').addEventListener('pointerdown',e=>{if(e.button!==0)return;const p=e.target.closest('.prog[data-a=seek]');if(!p)return;sk=p;try{p.setPointerCapture(e.pointerId)}catch(_){}p.classList.add('drag');seekAt(e,p)});
+$('#pnc').addEventListener('pointermove',e=>{if(!sk)return;if(!sk.isConnected){sk=null;return}seekAt(e,sk)});
+$('#pnc').addEventListener('pointerup',()=>{if(!sk)return;sk.classList.remove('drag');if(sk.dataset.a==='seek'&&S.media){log('seek to '+mmss(S.media.pos/1000));if(S.media.dur&&window.shiru&&window.shiru.mediaCommand)window.shiru.mediaCommand('seek',S.media.pos)}sk=null});
+/* safety net: a slider drag whose pointerup was missed (released outside the window,
+   panel re-render mid-drag, …) used to leave the pointer captured and the island in a
+   stuck drag state. Any release anywhere clears it. */
+['pointerup','pointercancel'].forEach(evn=>window.addEventListener(evn,()=>{if(sk){sk.classList.remove('drag');sk=null}},false));
+/* seed history so the center is not empty - mock mode only: with the real
+   notification daemon the history starts empty (real ids would collide) */
+if(!(window.shiru&&window.shiru.onNotify))S.hist=[{id:++nid,app:'Mail',title:'Welcome back',body:'Your weekly digest is ready.',u:'normal',acts:[],t:now()-36e5,count:1},{id:++nid,app:'GitHub',title:'Release v2.4 published',body:'Changelog and binaries are available.',u:'normal',acts:[],t:now()-9e7,count:1}];
+refresh();setTimeout(()=>{S.vis=true;refresh()},400);
+
+/* ===== v6: motion layer (additive; wraps existing functions) ===== */
+const pill=$('#pill');
+/* jelly squash when the island changes shape (uses the independent 'scale' property so snap() is unaffected) */
+const _chrome=chrome;
+chrome=function(){_chrome();isl.classList.toggle('crit',!!(S.banner&&S.banner.u==='critical'));
+ const k=[S.vis&&!S.lock,!!S.panel,!!S.banner,!!(list0()||anyPv()),S.longDate].join();
+ if(S._sq===undefined){S._sq=k;return}
+ if(k!==S._sq){const was=S._sq.startsWith('true');S._sq=k;if(was&&S.vis&&!S.rm&&pill.animate)pill.animate([{scale:'1 1'},{scale:'1.03 .965',offset:.3},{scale:'.992 1.014',offset:.62},{scale:'1 1'}],{duration:560,easing:'ease-out'})}};
+/* shockwave ring on each arrival */
+const _flash=flash;
+flash=function(){_flash();if(S.rm)return;const w=document.createElement('s');w.className='wave';isl.appendChild(w);setTimeout(()=>w.remove(),950)};
+/* press ripple on buttons and pills */
+document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('.tb,.pb2,.pl,.mc .ib');if(!t||S.rm)return;const r=t.getBoundingClientRect(),d=Math.max(r.width,r.height)*2.2,s=document.createElement('s');s.className='rp';s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;t.appendChild(s);setTimeout(()=>s.remove(),700)});
+/* live value bubble while scrubbing */
+const _sa=seekAt;
+seekAt=function(e,p){_sa(e,p);const r=p.getBoundingClientRect(),f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));p.style.setProperty('--f',f*100+'%');p.dataset.t=mmss(Math.round(f*(S.media?S.media.dur:0))/1000)};
+chrome();
+
+/* ===== v7: directional panel travel, ghost-out of the old panel ===== */
+const ORD=['notif','sto','media','xf','priv','sys','bt'];
+const _tp=togglePanel;
+togglePanel=function(n){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n)};
+const _rp=renderPanel;
+renderPanel=function(first,sw){const old=sw&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('sw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,sw);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)}};
+chrome();
+
+/* ===== 4E-1.9-PRE B4: #isl width morph runs on the compositor (transform, no width transition) ===== */
+const wm = (() => {
+  const M = { active: false, ready: false, to: 0, target: 0, anims: [], timer: 0 };
+  const $id = id => document.getElementById(id);
+  const stateWidth = () => isl.classList.contains('pn') || isl.classList.contains('bnr') ? 440 : isl.classList.contains('two') ? 416 : isl.classList.contains('ld') ? 400 : 340;
+  const stateRadius = () => isl.classList.contains('pn') || isl.classList.contains('bnr') || isl.classList.contains('two') ? 26 : 22;
+  function cancelAll() {
+    clearTimeout(M.timer); M.timer = 0;
+    for (const a of M.anims) { try { a.cancel(); } catch (e) {} }
+    M.anims = [];
+  }
+  let hitFixT = 0;
+  /* Chromium 130 bug (4E-1.10): cancelling the compositor `translate` animation on #btw
+     at the end of the morph can leave the whole right-icon row (#btw/#sysb/#btb) out of
+     the hit-test tree — elementFromPoint returns #bot everywhere in the row and real
+     clicks miss until #btw's style is invalidated. Force that invalidation after the
+     cancel: an identity translate for a few frames, then cleared (no visual change). */
+  function invalidateRightRow() {
+    const rb = $id('btw');
+    if (!rb) return;
+    clearTimeout(hitFixT);
+    rb.style.translate = '0px 0px';
+    hitFixT = setTimeout(() => { rb.style.translate = ''; }, 120);
+  }
+  function clear() {
+    cancelAll();
+    isl.style.width = '';
+    isl.classList.remove('wm');
+    pill.style.transition = '';
+    M.active = false;
+    invalidateRightRow();
+  }
+  function finish() {
+    if (!M.active) return;
+    clear();
+    M.target = M.to;
+    /* drop Chromium's stale scrollable-overflow cache after the transformed inner layer is removed */
+    const pb = document.querySelector('#pnc .pb');
+    if (pb && pb.scrollHeight > pb.clientHeight) { const o = pb.style.overflow; pb.style.overflow = 'hidden'; void pb.offsetHeight; pb.style.overflow = o; }
+    snap();
+  }
+  function start(from, to, oldTwo, newTwo, oldR, newR) {
+    const spr = getComputedStyle(document.documentElement).getPropertyValue('--spr').trim() || 'cubic-bezier(.34,1.3,.64,1)';
+    /* opening may overshoot (springy), closing must settle cleanly: the spring's
+       undershoot on the way down made the island look like it wobbled back */
+    const closing = to < from;
+    const ease = closing ? 'cubic-bezier(.32,.72,.24,1)' : spr;
+    /* the panel height finishes collapsing ~240ms in; a 460ms width tail left
+       ~200ms where nothing visible changed, which read as mush */
+    const dur = closing ? 340 : 460;
+    cancelAll();
+    if (Math.abs(from - to) < 0.5) { clear(); M.target = to; return; }
+    { const rb = $id('btw'); if (rb) { clearTimeout(hitFixT); rb.style.translate = ''; } }
+    /* Lay out at the wider endpoint and clip/scale the pill glass down to the narrower window;
+       #inner counter-scales so text stays 1:1, edge-anchored controls follow the visible frame. */
+    const L = Math.max(from, to);
+    isl.classList.add('wm');
+    isl.style.width = L + 'px';
+    const k0 = from / L, k1 = to / L, i0 = 1 / k0, i1 = 1 / k1;
+    const s0 = (L - from) / 2, s1 = (L - to) / 2;
+    M.active = true; M.to = to;
+    /* the pill radius is animated below; its CSS transition would outrank the animation */
+    pill.style.transition = 'transform .3s var(--ez),--mx .35s ease-out,--my .35s ease-out';
+    const opt = { duration: dur, easing: ease, fill: 'forwards' };
+    const add = (el, prop, a, b) => { if (el) M.anims.push(el.animate([{ [prop]: a }, { [prop]: b }], opt)); };
+    add(pill, 'transform', `scaleX(${k0})`, `scaleX(${k1})`);
+    /* Compensate the anisotropic corner radius. #pill is squeezed by scaleX(k), so a single
+       radius value turns the corners into tall ellipses and snaps back to circular when the
+       scale is removed at the end (the panel-close corner wobble). Animate the elliptical
+       radius explicitly as R/k horizontally and R vertically: the visual radius stays R(t)
+       (22px <-> 26px) at every frame and matches the unscaled CSS radius at the endpoint. */
+    const rk = [];
+    for (let i = 0; i <= 4; i++) {
+      const p = i / 4, k = k0 + (k1 - k0) * p, R = oldR + (newR - oldR) * p;
+      rk.push({ offset: p, borderRadius: `${(R / k).toFixed(3)}px / ${R.toFixed(3)}px` });
+    }
+    M.anims.push(pill.animate(rk, opt));
+    add($id('inner'), 'transform', `scaleX(${i0})`, `scaleX(${i1})`);
+    add($id('bell'), 'translate', `${s0}px 0`, `${s1}px 0`);
+    add($id('stw'), 'translate', `${s0}px 0`, `${s1}px 0`);
+    add($id('btw'), 'translate', `${-s0}px 0`, `${-s1}px 0`);
+    add($id('top'), 'translate', `${s0}px 0`, `${s1}px 0`);
+    add($id('priv'), 'translate', `${-2 * s0}px 0`, `${-2 * s1}px 0`);
+    /* The glow lives behind the glass and is 10px wider than the pill on each side. Scale it
+       with the pill so it stays compositor-only, but use (width+20)/(L+20) so its visual box
+       lands exactly on the final CSS box when the scale is cleared (no width snap), and
+       compensate its corner radius elliptically so the blurred corners keep a circular shape. */
+    const glow = document.querySelector('#isl > .glow');
+    if (glow) {
+      const g0 = (from + 20) / (L + 20), g1 = (to + 20) / (L + 20);
+      add(glow, 'scale', `${g0} 1`, `${g1} 1`);
+      const grk = [];
+      for (let i = 0; i <= 4; i++) {
+        const p = i / 4, g = g0 + (g1 - g0) * p;
+        grk.push({ offset: p, borderRadius: `${(30 / g).toFixed(3)}px / 30px` });
+      }
+      M.anims.push(glow.animate(grk, opt));
+    }
+    if (oldTwo && newTwo) add($id('clock'), 'translate', `${s0}px 0`, `${s1}px 0`);
+    M.timer = setTimeout(finish, dur + 20);
+  }
+  const _chromeB4 = chrome;
+  chrome = function () {
+    const active = M.active;
+    let fromW, oldTwo, oldR;
+    if (active) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(pill).transform);
+      fromW = pill.offsetWidth * m.a;
+      const br = getComputedStyle(pill).borderTopLeftRadius.trim().split(/\s+/);
+      oldR = parseFloat(br[1] || br[0]) || 22;
+    } else {
+      fromW = M.target || isl.offsetWidth;
+      oldR = stateRadius();
+    }
+    oldTwo = isl.classList.contains('two');
+    _chromeB4();
+    const newW = stateWidth();
+    if (!M.ready) { M.ready = true; M.target = newW; return; }
+    if (isl.classList.contains('hid')) {
+      if (active) clear();
+      M.active = false; M.target = newW; return;
+    }
+    /* reduced-motion mode: skip the compositor morph entirely and let the CSS width change land instantly */
+    if (S.rm) {
+      if (active) clear();
+      M.active = false; M.target = newW; return;
+    }
+    if (active) {
+      if (Math.abs(newW - M.to) < 0.5) return;
+    } else if (Math.abs(newW - M.target) < 0.5) return;
+    start(fromW, newW, oldTwo, isl.classList.contains('two'), oldR, stateRadius());
+  };
+  M.ready = true; M.target = stateWidth();
+  return M;
+})();
+/* ===== 4E-1.9-PRE: hint line <-> island hide/reveal choreography ===== */
+let stripFxT = 0;
+const _cStripFx = chrome;
+chrome = function () {
+  const wasHid = isl.classList.contains('hid');
+  _cStripFx();
+  const isHid = isl.classList.contains('hid');
+  if (isHid === wasHid) return;
+  const strip = $('#strip');
+  if (isHid) {
+    /* the line is the island's destination: match the collapse target to the live width */
+    const W = isl.offsetWidth || 340;
+    isl.style.setProperty('--wk', Math.min(1, 140 / W).toFixed(4));
+  }
+  strip.classList.remove('land', 'launch');
+  void strip.offsetWidth; /* restart the keyframes */
+  strip.classList.add(isHid ? 'land' : 'launch');
+  clearTimeout(stripFxT);
+  stripFxT = setTimeout(() => strip.classList.remove('land', 'launch'), isHid ? 780 : 500);
+};
+/* ── Click-through bounds reporter (Phase 4E-1.7) ────────────────────────────
+   Computes the window-local rects inside which the window should capture clicks
+   (island pill when visible, strip when hidden, toast). Sends to main via IPC
+   whenever the rounded rects change. Main polls cursor position and toggles
+   setIgnoreMouseEvents. Rects are viewport-relative == window-local here
+   (frameless window, renderer fills it; main adds win.getBounds() offset). */
+(function shiruClickBoundsReporter() {
+  const isl = document.getElementById('isl');
+  const strip = document.getElementById('strip');
+
+  function rectOf(el, pad = 0) {
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    return { x: r.left - pad, y: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 };
+  }
+
+  /* Layout box of an element, in window-local coords. getBoundingClientRect() is the
+     visually transformed box; during morphs (scale on #pill) it is smaller than the
+     layout box that actually receives clicks. Both #isl and #pill use a top-center
+     transform origin, so the layout box shares the visual top edge and is centered
+     horizontally. Over-capturing is harmless; under-capturing makes controls dead. */
+  function layoutRectOf(el, pad = 0) {
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+    const r = el.getBoundingClientRect();
+    const w = el.offsetWidth || r.width, h = el.offsetHeight || r.height;
+    if (w <= 0 || h <= 0) return null;
+    const x = r.left - (w - r.width) / 2, y = r.top;
+    return { x: x - pad, y: y - pad, width: w + pad * 2, height: h + pad * 2 };
+  }
+
+  let lastStr = '';
+  let wasHid = isl.classList.contains('hid'), hidAt = 0;
+  function currentCapturableRects() {
+    const hid = isl.classList.contains('hid');
+    if (hid !== wasHid) { wasHid = hid; hidAt = performance.now(); }
+    const rects = [];
+    if (hid) {
+      // Hidden: only the padded hint line captures. (Keeping the old island
+      // box captured during the hide fade swallowed desktop clicks in that
+      // band while .hid made the DOM ignore pointer events.)
+      const sz = stripZone();
+      if (sz) rects.push(sz);
+    } else {
+      // Visible: one generous zone — includes the hint line above the pill
+      // (y=0) and margins so grazing the right-side icons never drops capture.
+      const iz = islZone();
+      if (iz) rects.push(iz);
+    }
+    // Only the Undo button needs to capture; the bubble itself must never
+    // block clicks around it.
+    const u = document.querySelector('#toast #undo');
+    const t = u ? rectOf(u, 2) : null;
+    if (t) rects.push(t);
+    return rects;
+  }
+
+  function report() {
+    // Round to ints so we don't spam IPC on sub-pixel jitter
+    const rects = currentCapturableRects().map(b => ({
+      x: Math.round(b.x), y: Math.round(b.y),
+      width: Math.round(b.width), height: Math.round(b.height)
+    }));
+    const s = JSON.stringify(rects);
+    if (s === lastStr) return;
+    lastStr = s;
+    if (window.shiru && window.shiru.reportClickBounds) {
+      window.shiru.reportClickBounds({ rects });
+    }
+  }
+
+  /* Coalesce to one report per frame: a panel render fires dozens of DOM
+     mutations in a single task, and each synchronous report would force a
+     fresh layout read. */
+  let repQueued = 0;
+  function scheduleReport() {
+    if (repQueued) return;
+    repQueued = requestAnimationFrame(() => { repQueued = 0; report(); });
+  }
+
+  // Observe state changes on the island (class changes, child additions)
+  new MutationObserver(scheduleReport).observe(isl, { attributes: true, attributeFilter: ['class', 'style'], childList: true, subtree: true });
+  // And on strip (hidden/visible toggle not needed but cheap)
+  new MutationObserver(scheduleReport).observe(strip, { attributes: true, attributeFilter: ['class', 'style'] });
+  // Poll every 200ms as a safety net (resizes, animations that don't flip class)
+  setInterval(scheduleReport, 200);
+  // Fire once on load
+  scheduleReport();
+})();
+
+/* ── Panel/banner state reporter (Phase 4E-1.9) ───────────────────────────
+   When a panel or banner is open, the window resizes to full-screen and forces
+   capture (so outside clicks reach the document handler and close it).
+   Main listens for 'shiru:panel-state'. */
+(function shiruPanelStateReporter() {
+  let lastAny = null;
+  function send() {
+    const panelOpen = document.querySelector('#pnl')?.classList.contains('on') || false;
+    const bannerOpen = document.querySelector('#ban')?.classList.contains('on') || false;
+    const any = panelOpen || bannerOpen;
+    // Dedupe: main arms a 450ms shrink timer on `false`; re-sending false every
+    // 250ms would perpetually clear/re-arm it and never shrink (starvation bug).
+    if (any === lastAny) return;
+    lastAny = any;
+    if (window.shiru && window.shiru.reportPanelState) {
+      window.shiru.reportPanelState(any);
+    }
+  }
+  const pnl = document.querySelector('#pnl');
+  const ban = document.querySelector('#ban');
+  if (pnl) new MutationObserver(send).observe(pnl, { attributes: true, attributeFilter: ['class'] });
+  if (ban) new MutationObserver(send).observe(ban, { attributes: true, attributeFilter: ['class'] });
+  // Poll fallback every 250ms
+  setInterval(send, 250);
+  send();
+})();
+
+// ── Real daemons (Phase 4E-2a/2b): notification + media IPC ────────────────
+if (window.shiru && window.shiru.onNotify) {
+    window.shiru.onNotify((n) => {
+        N({ id: n.dbusId, app: n.app, title: n.title, body: n.body, u: n.u, actions: n.actions, hasDefaultAction: n.hasDefaultAction });
+    });
+    window.shiru.onNotifyClose((msg) => {
+        const { dbusId, reason } = msg;
+        if (reason === 1) {
+            // expired - keep in history, dismiss banner if showing
+            if (S.banner && S.banner.id === dbusId) dismissBanner();
+            S.q = S.q.filter(x => x.id !== dbusId);
+            refresh();
+        } else {
+            // app-closed or dismissed - remove from history
+            const had = S.hist.some(h => h.id === dbusId);
+            S.hist = S.hist.filter(h => h.id !== dbusId);
+            S.unread = Math.min(S.unread, S.hist.length);
+            if (S.banner && S.banner.id === dbusId) dismissBanner();
+            S.q = S.q.filter(x => x.id !== dbusId);
+            if (had) refresh();
+        }
+    });
+}
+if (window.shiru && window.shiru.onMediaState) {
+    window.shiru.onMediaState((state) => {
+        if (!state || !state.title) {
+            if (S.media) { S.media = null; if (S.panel === 'media') closePanel(); else refresh(); }
+            return;
+        }
+        const m = S.media || { title: '', artist: '', dur: 0, pos: 0, playing: false, ps: 0 };
+        m.title = state.title;
+        m.artist = state.artist || '';
+        m.dur = state.dur || 0;
+        m.playing = !!state.playing;
+        if (!sk) m.pos = state.pos || 0;   // don't override position while scrubbing
+        if (state.playing) m.ps = now();
+        S.media = m;
+        refresh();
+        if (S.panel === 'media') renderPanel(false);
+    });
+}
+
+// ── Bluetooth / storage / system state (Phase 4E-2c) ──────────────────────
+if (window.shiru && window.shiru.onBtState) {
+    window.shiru.onBtState((state) => {
+        const prev = (S.bt && S.bt.dev) || [];
+        S.bt = { on: !!state.adapterOn, dev: (state.devices || []).filter(d => d.connected) };
+        for (const d of S.bt.dev) {
+            if (!prev.some(p => p.mac === d.mac)) addTr('btc', 'bt', d.n + ' connected', '#38BDF8', 3500);
+        }
+        for (const d of S.bt.dev) {
+            const prevDev = prev.find(p => p.mac === d.mac);
+            const nowLow = d.b > 0 && d.b <= 20;
+            const wasLow = prevDev && prevDev.b > 0 && prevDev.b <= 20;
+            if (nowLow && !wasLow) addTr('btl', 'bt', d.n + ' battery ' + d.b + '%', '#EF4444', 5000);
+        }
+        refresh();
+        if (S.panel === 'bt') renderPanel(false);
+    });
+}
+if (window.shiru && window.shiru.onStorageState) {
+    window.shiru.onStorageState((state) => {
+        const prevIds = new Set((S.dr || []).map(v => v.id));
+        const next = state.volumes || [];
+        const newIds = new Set(next.map(v => v.id));
+        for (const v of next) if (!prevIds.has(v.id)) addTr('usb', 'drive', v.n + ' mounted', '#38BDF8', 4000);
+        for (const v of S.dr || []) if (!newIds.has(v.id)) addTr('usb', 'drive', v.n + ' unmounted', '#38BDF8', 3000);
+        for (const v of next) {
+            if (!v.tot) continue;
+            const pct = v.used / v.tot * 100;
+            const prevV = (S.dr || []).find(x => x.id === v.id);
+            const prevPct = prevV && prevV.tot ? prevV.used / prevV.tot * 100 : 0;
+            if (pct >= 90 && prevPct < 90) addTr('sto', 'drive', 'Storage low: ' + v.n + ' ' + Math.round(100 - pct) + '% free', '#EF4444', 6000);
+        }
+        S.dr = next;
+        refresh();
+        if (S.panel === 'sto') renderPanel(false);
+    });
+}
+if (window.shiru && window.shiru.onSysState) {
+    let prevSys = null;
+    window.shiru.onSysState((state) => {
+        const y = S.sys;
+        const prev = prevSys || {};
+        if (state.hasBattery && prev.hasBattery && state.charging !== prev.charging) {
+            addTr('power', 'bat', (state.charging ? 'Charging — ' : 'On battery — ') + Math.round(state.batteryPercentage) + '%', state.charging ? '#00D100' : '#38BDF8', 5000);
+        }
+        if (state.hasBattery) {
+            const p = Math.round(state.batteryPercentage);
+            const prevP = prev.batteryPercentage ? Math.round(prev.batteryPercentage) : 100;
+            if (p <= 5 && prevP > 5) addTr('power', 'bat', 'Battery critical — ' + p + '%', '#EF4444', 0, 1);
+            else if (p <= 15 && prevP > 15 && p > 5) addTr('power', 'bat', 'Low battery — ' + p + '%', '#38BDF8', 5000);
+        }
+        if (prev.wifiConnected !== undefined && state.wifiConnected !== prev.wifiConnected) {
+            if (state.wifiConnected) addTr('net', 'wifi', 'Reconnected to ' + state.wifiSsid, '#38BDF8', 4000);
+            else addTr('net', 'wifix', 'Wi-Fi disconnected', '#EF4444', 4000);
+        }
+        if (prev.vpnConnected !== undefined && state.vpnConnected !== prev.vpnConnected) {
+            addTr('net', 'vpn', state.vpnConnected ? 'VPN connected' : 'VPN disconnected', state.vpnConnected ? '#38BDF8' : '#EF4444', 4000);
+        }
+        y.hasBattery = state.hasBattery;
+        y.bat = state.hasBattery ? Math.round(state.batteryPercentage) : 0;
+        y.chg = state.charging;
+        y.wifiConnected = state.wifiConnected;
+        y.wifiSsid = state.wifiSsid;
+        y.wifiSignal = state.wifiSignal;
+        y.vpnConnected = state.vpnConnected;
+        y.vpnName = state.vpnName;
+        prevSys = state;
+        refresh();
+        if (S.panel === 'sys') renderPanel(false);
+    });
+}
+
+// ── Transfers / updates / privacy / lock state (Phase 4E-2d) ──────────────
+if (window.shiru && window.shiru.onTransfersState) {
+    window.shiru.onTransfersState((state) => {
+        S.xf = (state.jobs || []).map(j => ({ id: j.id, kind: j.kind, name: j.name, pct: j.pct, st: j.st, sizeMB: j.sizeMB }));
+        refresh();
+        if (S.panel === 'xf') renderPanel(false);
+    });
+}
+if (window.shiru && window.shiru.onUpdatesState) {
+    window.shiru.onUpdatesState((state) => {
+        const count = state.count || 0;
+        const hash = state.hash || '';
+        S.upd.hash = hash;
+        if (count > 0 && hash !== S.upd.snoozed) {
+            S.upd.pending = true;
+            if (hash !== S.upd.seen) {
+                S.upd.seen = hash;
+                S.upd.show = true;
+                clearTimeout(S.updT);
+                S.updT = setTimeout(() => { S.upd.show = false; refresh(); }, C.UPD || 10000);
+            }
+        } else {
+            S.upd.pending = false;
+            S.upd.show = false;
+        }
+        refresh();
+    });
+}
+if (window.shiru && window.shiru.onPrivacyState) {
+    window.shiru.onPrivacyState((state) => {
+        for (const k of ['mic', 'cam', 'scr']) {
+            const v = state[k] || { active: false };
+            if (v.active) {
+                if (!S.pv[k]) S.pv[k] = v.since || now();
+                S.pvSrc[k] = v.source || '';
+            } else {
+                S.pv[k] = 0;
+                delete S.pvSrc[k];
+            }
+        }
+        refresh();
+        if (S.panel === 'priv') renderPanel(false);
+    });
+}
+if (window.shiru && window.shiru.onLockState) {
+    window.shiru.onLockState((state) => {
+        S.lock = !!state.locked;
+        if (S.lock) {
+            clearTimeout(banT);
+        } else {
+            if (S.banner) armBanner(); else showBanner();
+        }
+        refresh();
+    });
+}
+
+// ── IPC bridge placeholder (next phase) ──
+window.__shiru_ipc__ = null;
+if (window.shiru) {
+    console.log('[renderer] shiru bridge present');
+}
+</script></body></html>

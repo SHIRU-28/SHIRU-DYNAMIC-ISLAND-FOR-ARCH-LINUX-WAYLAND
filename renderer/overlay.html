@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shiru overlay click-catcher</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+#catcher{position:fixed;inset:0;background:transparent}
+</style></head><body>
+<div id="catcher"></div>
+<script>
+/* Pure modal click-catcher: no island UI, no simulation, no timers.
+   A pointerdown anywhere forwards a close request to the primary renderer
+   (main verifies the sender is one of its overlay windows). */
+document.getElementById('catcher').addEventListener('pointerdown', () => {
+  if (window.shiru && window.shiru.reportOverlayClick) window.shiru.reportOverlayClick();
+}, true);
+</script>
+</body></html>

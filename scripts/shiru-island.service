@@ -1,0 +1,16 @@
+[Unit]
+Description=Shiru Dynamic Island
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/SHIRU_28/Documents/Default Project/shiru-island-electron
+ExecStart="/home/SHIRU_28/Documents/Default Project/shiru-island-electron/node_modules/electron/dist/electron" --ozone-platform-hint=x11 .
+Restart=always
+RestartSec=3
+# Electron's own child processes (zygote/gpu) shouldn't be killed on restart
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target

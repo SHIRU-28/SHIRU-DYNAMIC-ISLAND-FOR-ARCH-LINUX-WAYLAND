@@ -1,0 +1,8 @@
+node_modules/
+src/
+pkg/
+*.pkg.tar.zst
+*.pre-*backup
+*.dev-bak
+*.log
+cursorpos

@@ -1,0 +1,24 @@
+pkgbase = shiru-island-git
+	pkgdesc = Custom top-center Dynamic Island widget for KDE Plasma Wayland
+	pkgver = r1.a7e9830
+	pkgrel = 1
+	url = https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND
+	arch = x86_64
+	license = MIT
+	makedepends = git
+	makedepends = npm
+	makedepends = nodejs
+	makedepends = gcc
+	depends = electron
+	depends = pacman-contrib
+	depends = networkmanager
+	depends = bluez
+	depends = bluez-utils
+	depends = upower
+	provides = shiru-island
+	conflicts = shiru-island
+	options = !debug
+	source = shiru-island-git::git+https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND.git
+	sha256sums = SKIP
+
+pkgname = shiru-island-git

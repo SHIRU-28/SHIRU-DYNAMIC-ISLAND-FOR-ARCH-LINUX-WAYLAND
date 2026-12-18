@@ -1,0 +1,69 @@
+#!/bin/bash
+# One-time per-user setup for the packaged Shiru Dynamic Island.
+# Runs as the user (never sudo): enables the user service and installs the
+# KWin window rule. Notification ownership instructions are printed only.
+set -e
+
+echo "Shiru Dynamic Island — setup"
+echo "============================"
+echo
+
+# Shadowed user unit check
+if [ -f "$HOME/.config/systemd/user/shiru-island.service" ]; then
+    echo "⚠ A user-level unit exists at ~/.config/systemd/user/shiru-island.service"
+    echo "   (from a prior manual install). It shadows the package unit."
+    answer=""
+    read -p "Remove the old user unit? [y/N] " answer || true
+    if [[ "$answer" == [yY] ]]; then
+        systemctl --user disable --now shiru-island 2>/dev/null || true
+        rm -f "$HOME/.config/systemd/user/shiru-island.service"
+        systemctl --user daemon-reload
+    fi
+fi
+
+echo "[1/3] Enabling systemd user service..."
+systemctl --user daemon-reload
+systemctl --user enable --now shiru-island.service
+echo "  Service active: $(systemctl --user is-active shiru-island.service)"
+echo
+
+echo "[2/3] Installing KWin window rule..."
+if kreadconfig6 --file kwinrulesrc --group shiru-island --key wmclass 2>/dev/null | grep -q shiru; then
+    echo "  Rule already exists."
+else
+    COUNT=$(kreadconfig6 --file kwinrulesrc --group General --key count 2>/dev/null || echo 0)
+    kwriteconfig6 --file kwinrulesrc --group General --key count "$((COUNT + 1))"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key Description "Shiru Island"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key wmclass "shiru-island-electron"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key wmclasscomplete "false"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key wmclassmatch "1"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key types "1"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key above "true"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key aboverule "2"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key noborder "true"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key noborderrule "2"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key skippager "true"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key skippagerrule "2"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key skiptaskbar "true"
+    kwriteconfig6 --file kwinrulesrc --group shiru-island --key skiptaskbarrule "2"
+    echo "  Rule written."
+fi
+qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+echo "  KWin reloaded."
+echo
+
+echo "[3/3] Notification takeover (optional)"
+echo
+echo "The island is running and owns org.freedesktop.Notifications — this"
+echo "replaces Plasma's own notification popups."
+echo
+echo "  ✓ Notifications appear in the island"
+echo "  ✗ Plasma's notification popups are silent"
+echo
+echo "To revert:  systemctl --user stop shiru-island && systemctl --user restart plasma-plasmashell"
+echo
+echo "If Plasma reclaims the name after a Plasma restart, disable its notification"
+echo "service in:  System Settings → Notifications → Configure → uncheck 'Show notifications'"
+echo
+echo "Done. Status: systemctl --user status shiru-island"
+echo "Logs:   journalctl --user -u shiru-island -f"

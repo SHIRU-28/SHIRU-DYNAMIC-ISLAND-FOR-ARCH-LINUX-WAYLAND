@@ -1,0 +1,81 @@
+# Shiru Dynamic Island
+
+A custom top-center Dynamic Island for **Arch Linux + KDE Plasma 6 + Wayland**.
+Notifications, media, Bluetooth, storage, system status, updates, privacy
+indicators and a focus timer — all in one solid dark pill with a breathing neon-green outline.
+
+![Peek](docs/screenshots/peek.png)
+
+## Features
+
+- 🔔 **Notification daemon** — owns `org.freedesktop.Notifications`; replaces Plasma popups with a banner + history panel, grouping, critical urgency, actions, per-row dismiss
+- 🎵 **Media** — MPRIS pill: artwork color, timeline, seek, play/pause, prev/next
+- 🔵 **Bluetooth** — connected devices, battery, connect/disconnect
+- 💾 **Storage** — live `df`-accurate usage, per-volume bars, low-space warnings
+- ⚡ **System** — battery/AC (UPower), Wi-Fi/VPN (NetworkManager) — no volume UI (KDE's OSD handles that)
+- 📥 **Transfers** — `~/Downloads` watcher for partial downloads
+- 🆕 **Updates** — `checkupdates` pill with snooze
+- 🎙️ **Privacy** — mic (PipeWire), camera (fd scan), screen-share heuristic
+- 🔒 **Lock** — hides on logind lock, resumes on unlock
+- ⏱️ **Focus timer** — countdown pill, held notifications
+- 🖥️ **Click-through** — only the visible pill captures clicks; everything else passes through
+- 🚀 **Autostart** — systemd user service with `Restart=always`
+
+## Screenshots
+
+| Peek | Two-row | Panel | Critical banner |
+|---|---|---|---|
+| ![](docs/screenshots/peek.png) | ![](docs/screenshots/two-row.png) | ![](docs/screenshots/panel.png) | ![](docs/screenshots/banner-critical.png) |
+
+## Installation (AUR)
+
+    yay -S shiru-island-git
+
+Then once:
+
+    shiru-island-setup
+
+- Status: `systemctl --user status shiru-island`
+- Logs: `journalctl --user -u shiru-island -f`
+- Restart: `systemctl --user restart shiru-island`
+- Revert notifications to Plasma: `systemctl --user stop shiru-island && systemctl --user restart plasma-plasmashell`
+- Uninstall: `systemctl --user disable --now shiru-island && sudo pacman -Rns shiru-island-git`
+
+## Manual install from source
+
+    git clone https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND.git
+    cd SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND
+    npm install
+    npm start
+
+## Architecture
+
+- **Electron** shell — transparent frameless window, click-through via cursor polling + `XQueryPointer` helper (`cursorpos`)
+- **Renderer** — single HTML file ported from a browser prototype (CSS animations, states, panels, banners)
+- **Daemons** (`daemon/`) — Node.js + `dbus-next`:
+  - `notifications.js` — Freedesktop Notification server
+  - `mpris.js` — media player tracker
+  - `bluetooth.js` — BlueZ ObjectManager
+  - `storage.js` — `df` parser
+  - `system.js` — UPower + NetworkManager signals
+  - `transfers.js` — `~/Downloads` watcher
+  - `updates.js` — `checkupdates` poll
+  - `privacy.js` — mic/cam/screen-share probes
+  - `lock.js` — logind `LockedHint`
+
+## Known limitations
+
+- Transfers: `org.kde.kuiserver` is defunct on current Plasma — only the `~/Downloads` watcher works
+- Screen-share privacy detection is heuristic (untested live)
+- USB mount transient is implemented but untested (no USB drive at test time)
+- Electron 44 on the test machine ran software rendering; `electron39` keeps GPU compositing if animations feel choppy
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Credits
+
+Research started with Quickshell, pivoted to Electron. Built with
+[dbus-next](https://github.com/dbusjs/node-dbus-next) around a browser prototype that was
+ported to QML first, then to Electron.

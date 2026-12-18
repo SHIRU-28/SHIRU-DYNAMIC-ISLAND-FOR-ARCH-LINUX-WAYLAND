@@ -1,0 +1,31 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('shiru', {
+    // Click-through bounds (Phase 4E-1.7): renderer reports its capturable rect
+    reportClickBounds: (bounds) => ipcRenderer.send('shiru:click-bounds', bounds),
+    // Panel/banner open state (Phase 4E-1.9): overlay windows + forced capture
+    reportPanelState: (open) => ipcRenderer.send('shiru:panel-state', open),
+    // Overlay windows (non-primary displays) forward clicks here (4E-1.9 revised)
+    reportOverlayClick: () => ipcRenderer.send('shiru:overlay-click'),
+    // Notifications (Phase 4E-2a): daemon pushes, renderer commands
+    onNotify: (cb) => ipcRenderer.on('shiru:notify', (_e, n) => cb(n)),
+    onNotifyClose: (cb) => ipcRenderer.on('shiru:notify-close', (_e, msg) => cb(msg)),
+    notifyDismiss: (dbusId) => ipcRenderer.send('shiru:notify-dismiss', dbusId),
+    notifyAction: (dbusId, actionId) => ipcRenderer.send('shiru:notify-action', { dbusId, actionId }),
+    notifyClearAll: () => ipcRenderer.send('shiru:notify-clear-all'),
+    // Media (Phase 4E-2b): MPRIS state pushes + transport commands
+    onMediaState: (cb) => ipcRenderer.on('shiru:media-state', (_e, state) => cb(state)),
+    mediaCommand: (cmd, value) => ipcRenderer.send('shiru:media-command', { cmd, value }),
+    // Bluetooth / storage / system (Phase 4E-2c)
+    onBtState: (cb) => ipcRenderer.on('shiru:bt-state', (_e, state) => cb(state)),
+    btCommand: (cmd) => ipcRenderer.send('shiru:bt-command', cmd),
+    onStorageState: (cb) => ipcRenderer.on('shiru:storage-state', (_e, state) => cb(state)),
+    onSysState: (cb) => ipcRenderer.on('shiru:sys-state', (_e, state) => cb(state)),
+    // Transfers / updates / privacy / lock (Phase 4E-2d)
+    onTransfersState: (cb) => ipcRenderer.on('shiru:transfers-state', (_e, s) => cb(s)),
+    transferCommand: (cmd) => ipcRenderer.send('shiru:transfer-command', cmd),
+    onUpdatesState: (cb) => ipcRenderer.on('shiru:updates-state', (_e, s) => cb(s)),
+    onPrivacyState: (cb) => ipcRenderer.on('shiru:privacy-state', (_e, s) => cb(s)),
+    onLockState: (cb) => ipcRenderer.on('shiru:lock-state', (_e, s) => cb(s)),
+    _mock_ping: () => ipcRenderer.invoke('shiru:ping'),
+});
