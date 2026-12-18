@@ -1,6 +1,16 @@
 const { app, BrowserWindow, screen, ipcMain } = require('electron');
 const path = require('path');
 
+/* Phase 7: log-only global guards. A rejected D-Bus/subprocess/async call or a
+   stray exception must never take down the island (or hide the reason in a
+   silently dead process). Do not exit/recover here — just make it visible. */
+process.on('unhandledRejection', (reason) => {
+    console.error('[main] unhandledRejection:', reason && reason.stack ? reason.stack : reason);
+});
+process.on('uncaughtException', (err) => {
+    console.error('[main] uncaughtException:', err && err.stack ? err.stack : err);
+});
+
 // Wayland-hostile APIs (setPosition, setAlwaysOnTop, setIgnoreMouseEvents) need XWayland.
 // package.json "start" script already passes --ozone-platform-hint=x11.
 // If running on native Wayland (--ozone-platform=wayland), some of these will be no-ops.
@@ -82,8 +92,101 @@ app.whenReady().then(() => {
     currentDisplayId = display.id;
     currentDisplay = display;
 
+    const fs = require('fs');
+    const { spawn, execFile, spawnSync } = require('child_process');
     const W = 900, H = 700;
     const [winX, winY] = positionTopCenter(display, W);
+
+    /* Phase 7: X11 input-shape control (Linux/XWayland). The X server only
+       updates XQueryPointer / delivers pointer events while the pointer is over
+       a real X11 input region; when the island window is click-through and the
+       desktop below is native Wayland, XQueryPointer freezes and hovering the
+       hidden strip stops working. Instead, keep the full window bounding box
+       for rendering, and set only ShapeInput to the union of the renderer's
+       reported capturable rects (strip when hidden, island zone when visible,
+       full window while a panel/banner is open). Outside those rects clicks and
+       hover pass through natively, without cursor polling. */
+    const shapeHelperBin = path.join(__dirname, 'xinputregion');
+    let shapeMode = fs.existsSync(shapeHelperBin);
+    let appClosing = false;
+    let inputShapeBusy = false;
+    let inputShapePending = null;
+    let capturableRects = [];      // [{ x, y, width, height }] in WINDOW-LOCAL coordinates
+    let isCapturing = false;       // current state of setIgnoreMouseEvents (cursor-poll fallback only)
+    let panelOpen = false;         // panel/banner open -> full-window shape/capture + overlays
+
+    function nativeXid() {
+        if (!win || win.isDestroyed()) return null;
+        try {
+            const h = win.getNativeWindowHandle();
+            if (!h || h.length < 4) return null;
+            const xid = h.readUInt32LE(0);
+            return xid || null;
+        } catch (e) { return null; }
+    }
+    function shapeArgs(rects) {
+        const xid = nativeXid();
+        if (!xid) return null;
+        const args = [String(xid)];
+        for (const r of (Array.isArray(rects) ? rects : [])) {
+            if (!r) continue;
+            const x = Math.round(Number(r.x) || 0);
+            const y = Math.round(Number(r.y) || 0);
+            const w = Math.min(65535, Math.round(Number(r.width) || 0));
+            const h = Math.min(65535, Math.round(Number(r.height) || 0));
+            if (w <= 0 || h <= 0) continue;
+            args.push(String(x), String(y), String(w), String(h));
+        }
+        return args;
+    }
+    function applyInputShapeSync(rects) {
+        const args = shapeArgs(rects);
+        if (!args) return false;
+        try {
+            const r = spawnSync(shapeHelperBin, args, { timeout: 1500, stdio: 'ignore' });
+            if (r.error) { console.log('[main] input-shape helper error:', r.error.message); return false; }
+            if (r.status !== 0) { console.log('[main] input-shape helper exit', r.status); return false; }
+            return true;
+        } catch (e) {
+            console.log('[main] input-shape helper failed:', e.message);
+            return false;
+        }
+    }
+    function pumpInputShape() {
+        if (!shapeMode || inputShapeBusy || inputShapePending === null) return;
+        const rects = inputShapePending;
+        inputShapePending = null;
+        const args = shapeArgs(rects);
+        if (!args) return;
+        inputShapeBusy = true;
+        execFile(shapeHelperBin, args, { timeout: 2000 }, (err) => {
+            inputShapeBusy = false;
+            if (err && shapeMode && !appClosing && win && !win.isDestroyed()) {
+                console.log('[main] input-shape helper failed:', err.message);
+                fallbackToCursorPolling();
+                return;
+            }
+            pumpInputShape();
+        });
+    }
+    function applyInputShape(rects) {
+        if (!shapeMode) return;
+        inputShapePending = Array.isArray(rects)
+            ? rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height }))
+            : [];
+        pumpInputShape();
+    }
+    function fallbackToCursorPolling() {
+        if (!shapeMode) return;
+        shapeMode = false;
+        inputShapePending = null;
+        console.log('[main] input-shape helper unavailable — falling back to cursor polling');
+        try { if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(true, { forward: false }); } catch (e) {}
+        isCapturing = false;
+        startCursorHelper();
+        startCursorPoll();
+        pollCursor();
+    }
 
     win = new BrowserWindow({
         x: winX, y: winY,
@@ -113,10 +216,18 @@ app.whenReady().then(() => {
         win.setSkipTaskbar(true);
         win.setAlwaysOnTop(true, 'screen-saver');
         try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) { console.log('[main] setVisibleOnAllWorkspaces failed:', e.message); }
+        /* Apply the initial input region BEFORE showing: nothing but the
+           renderer's first reported hover/capturable rects may ever capture. */
+        if (shapeMode && !applyInputShapeSync(capturableRects)) {
+            fallbackToCursorPolling();
+        }
+        if (!shapeMode) {
+            try { win.setIgnoreMouseEvents(true, { forward: false }); } catch (e) {}
+        }
         /* show without taking keyboard focus: the island is a widget, not an app.
            Clicking it still focuses it (focusable stays true for panels/Escape). */
         win.showInactive();
-        console.log('[main] window ready: skipTaskbar re-applied, shown inactive');
+        console.log('[main] window ready: skipTaskbar re-applied, shown inactive, input mode:', shapeMode ? 'x11-shape' : 'cursor-poll');
     });
 
     win.webContents.on('did-fail-load', (e, code, desc) => {
@@ -135,40 +246,36 @@ app.whenReady().then(() => {
     // init() is idempotent: a renderer reload only refreshes the target
     // webContents, it never re-registers ipcMain handlers.
     win.webContents.on('did-finish-load', () => {
-        require('./daemon/notifications').init(win.webContents);
-        require('./daemon/mpris').init(win.webContents);
-        require('./daemon/bluetooth').init(win.webContents);
-        require('./daemon/storage').init(win.webContents);
-        require('./daemon/system').init(win.webContents);
-        require('./daemon/transfers').init(win.webContents);
-        require('./daemon/updates').init(win.webContents);
-        require('./daemon/privacy').init(win.webContents);
-        require('./daemon/lock').init(win.webContents);
+        const daemons = ['notifications', 'mpris', 'bluetooth', 'storage', 'system', 'transfers', 'updates', 'privacy', 'lock'];
+        for (const name of daemons) {
+            try { require('./daemon/' + name).init(win.webContents); }
+            catch (e) { console.error('[main] daemon init failed:', name, '-', e && e.stack ? e.stack : e); }
+        }
     });
 
-    // ── Click-through (Phase 4E-1.7) ──────────────────────────────────────────
+    // ── Click-through (Phase 4E-1.7, input-shape fix in Phase 7) ─────────────
     // The 900x700 transparent window must only capture clicks inside the island
     // pill (visible) or the hover strip (hidden). Everything else passes through
-    // to apps behind. Renderer reports the capturable rect over IPC; main polls
-    // the physical cursor (50ms) and toggles setIgnoreMouseEvents. Note:
+    // to apps behind. Preferred path: ShapeInput is restricted to the renderer's
+    // capturable rects via the xinputregion helper (also keeps hover working
+    // when the desktop below is native Wayland). Fallback: poll the physical
+    // cursor and toggle setIgnoreMouseEvents (cursorpos helper, XQueryPointer).
     // `forward: true` is a no-op on Linux and is not relied on.
     // Tradeoff: click-outside-to-close no longer reaches the island — panels
     // close via the same anchor icon (toggle), the × button, or Escape.
-    win.setIgnoreMouseEvents(true, { forward: false });
+    if (!shapeMode) win.setIgnoreMouseEvents(true, { forward: false });
 
-    // Cursor position source: Electron's screen.getCursorScreenPoint() is FROZEN
-    // on Linux while the window ignores mouse events (it only updates from
-    // pointer events the app itself receives — chicken-and-egg, verified in
-    // Phase 4E-1.7 testing). Poll the live X11 pointer via the cursorpos helper
-    // (XQueryPointer, follows the real cursor through XWayland) instead.
-    // Falls back to the Electron API if the helper is missing/crashes.
-    const { spawn } = require('child_process');
-    const fs = require('fs');
+    // Cursor position source (fallback only): Electron's screen.getCursorScreenPoint()
+    // is FROZEN on Linux while the window ignores mouse events (it only updates
+    // from pointer events the app itself receives — chicken-and-egg). Poll the
+    // live X11 pointer via the cursorpos helper (XQueryPointer) instead. Note
+    // that XQueryPointer itself is stale over native Wayland surfaces when no
+    // X11 input region is under the cursor — which is why input-shaping is the
+    // primary mechanism and this path is only a compatibility fallback.
     let cursorPos = null;
     let cursorPosAt = 0;         // last helper sample timestamp; stale data must never freeze capture
     let cursorHelper = null;
     let cursorRespawnT = null;
-    let appClosing = false;
     const helperBin = path.join(__dirname, 'cursorpos');
     function startCursorHelper() {
         if (cursorHelper || appClosing || !fs.existsSync(helperBin)) return;
@@ -185,6 +292,7 @@ app.whenReady().then(() => {
                     if (m) { cursorPos = { x: parseInt(m[1], 10), y: parseInt(m[2], 10) }; cursorPosAt = Date.now(); }
                 }
             });
+            cursorHelper.on('error', (e) => { console.log('[main] cursorpos helper error:', e.message); });
             cursorHelper.on('exit', () => {
                 console.log('[main] cursorpos helper exited — respawning; screen API meanwhile');
                 cursorHelper = null;
@@ -200,20 +308,21 @@ app.whenReady().then(() => {
             cursorHelper = null;
         }
     }
-    if (fs.existsSync(helperBin)) startCursorHelper();
-    else console.log('[main] cursorpos helper missing — using screen API (cursor poll may stall on Wayland)');
-
-    let capturableRects = [];      // [{ x, y, width, height }] in WINDOW-LOCAL coordinates
-    let isCapturing = false;       // current state of setIgnoreMouseEvents
-    let panelOpen = false;         // panel/banner open -> forced capture + overlays (4E-1.9)
+    if (!shapeMode) {
+        if (fs.existsSync(helperBin)) startCursorHelper();
+        else console.log('[main] cursorpos helper missing — using screen API (cursor poll may stall on Wayland)');
+    } else {
+        console.log('[main] input-shape input region active via xinputregion helper');
+    }
 
     // Listen for bounds from renderer (primary window only — overlays ignored).
-    // Renderer sends { rects: [...] } so the pill and toast can each capture
-    // independently without unioning into a big dead zone.
+    // Renderer sends { rects: [...], hidden } so the pill and toast can each
+    // capture independently without unioning into a big dead zone.
     ipcMain.on('shiru:click-bounds', (event, bounds) => {
         if (event.sender !== win.webContents) return;
         capturableRects = Array.isArray(bounds && bounds.rects) ? bounds.rects : (bounds ? [bounds] : []);
         console.log('[main] click-bounds', JSON.stringify(capturableRects));
+        if (shapeMode && !panelOpen) applyInputShape(capturableRects);
     });
 
     // Poll cursor at the current display's frame interval (120Hz -> 8ms,
@@ -222,13 +331,21 @@ app.whenReady().then(() => {
     // Poll rate follows hotplug/mode changes via restartCursorPoll().
     let cursorPoll = null;
     let outsideSince = 0;
+    function setIgnoreMouse (ignore) {
+        try {
+            if (!win || win.isDestroyed()) return;
+            if (ignore) win.setIgnoreMouseEvents(true, { forward: false });
+            else win.setIgnoreMouseEvents(false);
+        } catch (e) { console.log('[main] setIgnoreMouseEvents failed:', e.message); }
+    }
     function pollCursor() {
+        if (shapeMode) return;   // X11 input region handles click-through + hover
         if (panelOpen) return;   // modal overlay: whole window captures, poll resumes after close
         if (!win || win.isDestroyed()) return;
         if (!capturableRects.length) {
             if (isCapturing) {
                 isCapturing = false;
-                win.setIgnoreMouseEvents(true, { forward: false });
+                setIgnoreMouse(true);
             }
             return;
         }
@@ -263,26 +380,27 @@ app.whenReady().then(() => {
             if (!isCapturing) {
                 isCapturing = true;
                 console.log('[main] cursor inside -> capture ON', JSON.stringify({lx, ly, capturableRects}));
-                win.setIgnoreMouseEvents(false);
+                setIgnoreMouse(false);
             }
         } else {
             if (!outsideSince) outsideSince = Date.now();
             if (isCapturing && Date.now() - outsideSince > 150) {
                 isCapturing = false;
                 console.log('[main] cursor outside -> click-through ON', JSON.stringify({lx, ly, capturableRects}));
-                win.setIgnoreMouseEvents(true, { forward: false });
+                setIgnoreMouse(true);
             }
         }
     }
     function startCursorPoll() {
+        if (shapeMode) return;
         if (cursorPoll) clearInterval(cursorPoll);
         const hz = currentDisplay && currentDisplay.displayFrequency;
         const ms = hz > 0 ? Math.max(4, Math.round(1000 / hz)) : 50;
         cursorPoll = setInterval(pollCursor, ms);
         console.log(`[main] cursor poll every ${ms}ms (display ${hz ? hz.toFixed(2) : '?'}Hz)`);
     }
-    restartCursorPoll = startCursorPoll;
-    startCursorPoll();
+    restartCursorPoll = () => { if (!shapeMode) startCursorPoll(); };
+    if (!shapeMode) startCursorPoll();
 
     // ── Panel/banner open: per-display overlay windows + forced capture (Phase 4E-1.9) ──
     // Revised approach (resize-to-fullscreen caused a ~1s stretched-buffer
@@ -406,12 +524,18 @@ app.whenReady().then(() => {
             clearTimeout(closeTimer); closeTimer = null;
             if (!panelOpen) {
                 panelOpen = true;
-                // Keep the poll's state in sync with the forced capture. Without
-                // this, a panel opened while isCapturing=false would never be
-                // released on close (poll sees false, assumes click-through is
-                // already on, and the whole window keeps eating clicks).
-                isCapturing = true;
-                win.setIgnoreMouseEvents(false);
+                // Full input region while a panel/banner is open: clicks outside
+                // the pill hit the document pointerdown handler (or an overlay).
+                if (shapeMode) {
+                    applyInputShape([{ x: 0, y: 0, width: W, height: H }]);
+                } else {
+                    // Keep the poll's state in sync with the forced capture. Without
+                    // this, a panel opened while isCapturing=false would never be
+                    // released on close (poll sees false, assumes click-through is
+                    // already on, and the whole window keeps eating clicks).
+                    isCapturing = true;
+                    setIgnoreMouse(false);
+                }
                 setOverlaysCapturing(true);
                 console.log('[main] panel-open -> forced capture + overlays on (' + overlayWins.length + ')');
             }
@@ -424,16 +548,25 @@ app.whenReady().then(() => {
                     closeTimer = null;
                     panelOpen = false;
                     setOverlaysCapturing(false);
-                    // Release immediately when the cursor is already outside the
-                    // pill instead of waiting for the next poll tick.
-                    pollCursor();
-                    console.log('[main] panel closed -> overlays off, cursor poll resumes');
+                    if (shapeMode) applyInputShape(capturableRects);
+                    // Fallback: release immediately when the cursor is already
+                    // outside the pill instead of waiting for the next poll tick.
+                    else pollCursor();
+                    console.log('[main] panel closed -> overlays off, input region/cursor poll restored');
                 }, 450);
             }
         }
     });
 
-    win.on('closed', () => { appClosing = true; clearInterval(cursorPoll); clearTimeout(cursorRespawnT); if (cursorHelper) cursorHelper.kill(); destroyOverlays(); });
+    win.on('closed', () => {
+        appClosing = true;
+        clearInterval(cursorPoll); cursorPoll = null;
+        clearTimeout(cursorRespawnT);
+        clearTimeout(closeTimer);
+        inputShapePending = null;
+        if (cursorHelper) { try { cursorHelper.kill(); } catch (e) {} cursorHelper = null; }
+        destroyOverlays();
+    });
 
     win.on('closed', () => { win = null; });
 });

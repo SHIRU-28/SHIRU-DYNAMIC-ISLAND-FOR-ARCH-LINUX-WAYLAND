@@ -23,6 +23,7 @@ let bus = null;
 let ks = null;
 let lastHash = '';
 let nextId = 1;
+let syncTimer = null;
 
 const jobs = new Map();   // "name path" -> { id, kind, name, pct, st, error, name0, path }
 
@@ -38,12 +39,16 @@ function pushState () {
   const h = JSON.stringify(list);
   if (h === lastHash) return;
   lastHash = h;
-  if (wc && !wc.isDestroyed()) wc.send('shiru:transfers-state', { jobs: list });
+  try {
+    if (wc && !wc.isDestroyed()) wc.send('shiru:transfers-state', { jobs: list });
+  } catch (e) {
+    log('send failed:', e.message);
+  }
 }
 
 /* Walk an object tree for JobView paths (Introspectable based, depth-limited). */
 async function walk (name, path, depth = 0, out = []) {
-  if (depth > 6) return out;
+  if (depth > 6 || !bus) return out;
   try {
     const obj = await bus.getProxyObject(name, path);
     const intro = obj.getInterface('org.freedesktop.DBus.Introspectable');
@@ -60,6 +65,7 @@ async function walk (name, path, depth = 0, out = []) {
 
 async function discover () {
   const found = new Map();   // "name path" -> { name, path }
+  if (!ks || !bus) return found;
   try {
     if (typeof ks.jobUrls === 'function') {
       for (const p of await ks.jobUrls()) found.set(KS_NAME + ' ' + String(p), { name: KS_NAME, path: String(p) });
@@ -76,6 +82,7 @@ async function discover () {
 }
 
 async function readJob (name, path) {
+  if (!bus) throw new Error('bus not ready');
   const obj = await bus.getProxyObject(name, path);
   const props = obj.getInterface(PROPS);
   let o = {};
@@ -117,17 +124,21 @@ async function track (name, path) {
     };
     jobs.set(key, rec);
     props.on('PropertiesChanged', (iface, changed) => {
-      const cur = jobs.get(key);
-      if (!cur) return;
-      const get = (k) => changed[k] !== undefined ? unwrap(changed[k]) : undefined;
-      if (get('description') !== undefined) cur.name = String(get('description'));
-      for (const k of ['percent', 'processedAmount', 'totalAmount']) {
-        const v = get(k);
-        if (v !== undefined) cur.meta[k] = v;
+      try {
+        const cur = jobs.get(key);
+        if (!cur || !changed) return;
+        const get = (k) => changed[k] !== undefined ? unwrap(changed[k]) : undefined;
+        if (get('description') !== undefined) cur.name = String(get('description'));
+        for (const k of ['percent', 'processedAmount', 'totalAmount']) {
+          const v = get(k);
+          if (v !== undefined) cur.meta[k] = v;
+        }
+        cur.pct = pctOf(cur.meta);
+        if (get('error') !== undefined) cur.error = get('error');
+        pushState();
+      } catch (e) {
+        log('job signal failed:', e.message);
       }
-      cur.pct = pctOf(cur.meta);
-      if (get('error') !== undefined) cur.error = get('error');
-      pushState();
     });
     log('tracking job', key, desc, rec.pct + '%');
     pushState();
@@ -142,35 +153,54 @@ function finish (key) {
   j.st = (j.error && j.error !== 0) ? 'fail' : 'done';
   j.pct = j.st === 'done' ? 100 : j.pct;
   pushState();
-  setTimeout(() => { jobs.delete(key); pushState(); }, 1000);
+  setTimeout(() => {
+    try { jobs.delete(key); pushState(); } catch (e) { log('finish cleanup failed:', e.message); }
+  }, 1000);
 }
 
 async function sync () {
-  const found = await discover();
+  if (!ks || !bus) return;
+  let found;
+  try {
+    found = await discover();
+  } catch (e) {
+    log('discover failed:', e.message);
+    return;
+  }
   for (const [key, v] of found) {
     if (!jobs.has(key)) await track(v.name, v.path);
   }
   for (const key of [...jobs.keys()]) {
-    if (jobs.get(key).dl) continue;
-    if (!found.has(key) && jobs.get(key).st === 'run') finish(key);
+    const j = jobs.get(key);
+    if (!j || j.dl) continue;
+    if (!found.has(key) && j.st === 'run') finish(key);
   }
 }
 
 async function setup () {
-  bus = dbus.sessionBus();
-  bus.on('error', e => log('bus error:', e.message));
+  try {
+    bus = dbus.sessionBus();
+  } catch (e) {
+    log('session bus unavailable:', e.message);
+    pushState();
+    return;
+  }
+  bus.on('error', e => log('bus error:', e && e.message));
   try {
     const obj = await bus.getProxyObject(KS_NAME, KS_PATH);
     ks = obj.getInterface(KS_IFACE);
   } catch (e) {
     log('kuiserver interface not found -', e.message);
+    ks = null;
     pushState();
     return;
   }
   try { ks.on('jobUrlsChanged', () => sync().catch(e => log('sync failed:', e.message))); } catch (e) {}
   try { ks.on('registeredJobContactsChanged', () => sync().catch(e => log('sync failed:', e.message))); } catch (e) {}
   await sync();
-  setInterval(() => sync().catch(e => log('sync failed:', e.message)), 5000);
+  if (syncTimer) clearInterval(syncTimer);
+  syncTimer = setInterval(() => sync().catch(e => log('sync failed:', e.message)), 5000);
+  if (syncTimer.unref) syncTimer.unref();
   log('kuiserver wired');
 }
 
@@ -178,6 +208,7 @@ async function cancel (id) {
   const entry = [...jobs.entries()].find(([, j]) => j.id === id);
   if (!entry) return;
   const [key, j] = entry;
+  if (!bus) return log('cancel ignored, bus not ready:', key);
   try {
     const obj = await bus.getProxyObject(j.name0, j.path);
     for (const ifn of ['org.kde.JobViewV2', 'org.kde.JobView']) {
@@ -198,10 +229,43 @@ const DL_DIR = path.join(os.homedir(), 'Downloads');
 const PARTIAL_RE = /\.(part|crdownload|download|tmp)$/i;
 const dlActive = new Set();   // full paths of partial files seen last scan
 let dlTimer = null;
+let dlWatcher = null;
+const loggedOnce = new Set();
+function logOnce (key, ...args) { if (loggedOnce.has(key)) return; loggedOnce.add(key); log(...args); }
+
+function stopDownloads () {
+  if (dlWatcher) {
+    try { dlWatcher.close(); } catch (e) {}
+    dlWatcher = null;
+  }
+  if (dlTimer) {
+    clearInterval(dlTimer);
+    dlTimer = null;
+  }
+}
+
+/* The watched directory disappeared or the watcher errored: tear the watcher
+   down and drop download jobs so the island does not keep stale rows. */
+function onDownloadsGone (reason) {
+  log('Downloads watcher stopped:', reason);
+  stopDownloads();
+  dlActive.clear();
+  for (const key of [...jobs.keys()]) {
+    const j = jobs.get(key);
+    if (j && j.dl) jobs.delete(key);
+  }
+  pushState();
+}
 
 function dlScan () {
-  let files = [];
-  try { files = fs.readdirSync(DL_DIR); } catch (e) { return; }
+  let files;
+  try {
+    files = fs.readdirSync(DL_DIR);
+  } catch (e) {
+    if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) onDownloadsGone('directory removed');
+    else logOnce('dl-readdir', 'Downloads scan failed:', e && e.message);
+    return;
+  }
   const partials = new Set(files.filter(f => PARTIAL_RE.test(f)));
   for (const f of partials) {
     const full = path.join(DL_DIR, f);
@@ -238,21 +302,30 @@ function dlScan () {
     if (done) j.pct = 100;
     pushState();
     log('download', done ? 'finished' : 'failed', base);
-    setTimeout(() => { jobs.delete(key); pushState(); }, 1000);
+    setTimeout(() => {
+      try { jobs.delete(key); pushState(); } catch (e) { log('download cleanup failed:', e.message); }
+    }, 1000);
   }
 }
 
 function startDownloads () {
   if (!fs.existsSync(DL_DIR)) { log('no ~/Downloads directory - watcher disabled'); return; }
   try {
-    fs.watch(DL_DIR, { persistent: false }, () => dlScan());
-    dlTimer = setInterval(dlScan, 1000);
-    if (dlTimer.unref) dlTimer.unref();
-    dlScan();
-    log('watching', DL_DIR);
+    dlWatcher = fs.watch(DL_DIR, { persistent: false }, () => {
+      try { dlScan(); } catch (e) { log('Downloads scan failed:', e && e.message); }
+    });
+    dlWatcher.on('error', (e) => onDownloadsGone('watcher error: ' + (e && e.message)));
   } catch (e) {
     log('Downloads watcher failed:', e.message);
+    dlWatcher = null;
+    return;
   }
+  dlTimer = setInterval(() => {
+    try { dlScan(); } catch (e) { log('Downloads scan failed:', e && e.message); }
+  }, 1000);
+  if (dlTimer.unref) dlTimer.unref();
+  try { dlScan(); } catch (e) { log('Downloads scan failed:', e && e.message); }
+  log('watching', DL_DIR);
 }
 
 function init (webContents) {
@@ -266,9 +339,9 @@ function init (webContents) {
   ipcMain.on('shiru:transfer-command', (event, msg) => {
     if (event.sender !== wc) return;
     const { cmd, id } = msg || {};
-    if (cmd === 'cancel') cancel(Number(id)).catch(() => {});
+    if (cmd === 'cancel') cancel(Number(id)).catch(e => log('cancel failed:', e && e.message));
   });
-  setup().catch(e => log('setup failed:', e.message));
+  setup().catch(e => { log('setup failed:', e.message); pushState(); });
   startDownloads();
 }
 

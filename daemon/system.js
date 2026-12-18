@@ -31,8 +31,12 @@ let lastHash = '';
 let bus = null;
 let upower = null;
 let batteryPath = null;
+let batteryProps = null;     // Properties proxy for the current battery
+let batteryHandler = null;   // its PropertiesChanged listener (removed on re-enumerate)
 let tickCount = 0;
 let nmDebounce = 0;
+let ticking = false;
+let enumerating = false;
 const loggedOnce = new Set();
 
 function log (...args) { console.log('[system]', ...args); }
@@ -42,16 +46,40 @@ function pushState () {
   const h = JSON.stringify(state);
   if (h === lastHash) return;
   lastHash = h;
-  if (wc && !wc.isDestroyed()) wc.send('shiru:sys-state', { ...state });
+  try {
+    if (wc && !wc.isDestroyed()) wc.send('shiru:sys-state', { ...state });
+  } catch (e) {
+    log('send failed:', e.message);
+  }
+}
+
+function clearBattery () {
+  state.hasBattery = false;
+  state.batteryPercentage = 0;
+  state.charging = false;
+}
+
+function clearNetwork () {
+  state.wifiConnected = false;
+  state.wifiSsid = '';
+  state.wifiSignal = 0;
+  state.vpnConnected = false;
+  state.vpnName = '';
 }
 
 /* ── UPower battery ──────────────────────────────────────────────────────── */
+function removeBatteryListener () {
+  if (batteryProps && batteryHandler) {
+    try { batteryProps.removeListener('PropertiesChanged', batteryHandler); } catch (e) {}
+  }
+  batteryProps = null;
+  batteryHandler = null;
+}
+
 async function readBattery () {
-  if (!upower) return;
+  if (!upower || !bus) { clearBattery(); return; }
   if (!batteryPath) {
-    state.hasBattery = false;
-    state.batteryPercentage = 0;
-    state.charging = false;
+    clearBattery();
     return;
   }
   try {
@@ -64,18 +92,20 @@ async function readBattery () {
     state.charging = st === 1 || st === 4;   // charging or fully charged
   } catch (e) {
     logOnce('battery-read', 'battery read failed:', e.message);
+    /* Source may be gone: clear fields, keep the path so the next tick retries. */
+    clearBattery();
   }
 }
 
-async function setupUPower () {
-  const obj = await bus.getProxyObject('org.freedesktop.UPower', '/org/freedesktop/UPower');
-  upower = obj.getInterface('org.freedesktop.UPower');
-
-  async function enumerate () {
+async function enumerateBattery () {
+  if (!upower || !bus || enumerating) return;
+  enumerating = true;
+  try {
+    removeBatteryListener();
     batteryPath = null;
-    try {
-      const paths = await upower.EnumerateDevices();
-      for (const p of paths) {
+    const paths = await upower.EnumerateDevices();
+    for (const p of paths || []) {
+      try {
         const o = await bus.getProxyObject('org.freedesktop.UPower', p);
         const dev = o.getInterface('org.freedesktop.UPower.Device');
         const type = Number(await dev.Type);
@@ -83,33 +113,50 @@ async function setupUPower () {
         if (type === 2 && supply) {   // Type 2 = Battery, and it is a real power supply
           batteryPath = p;
           const props = o.getInterface('org.freedesktop.DBus.Properties');
-          props.on('PropertiesChanged', (iface) => {
+          batteryHandler = (iface) => {
             if (iface === 'org.freedesktop.UPower.Device') {
               readBattery().then(pushState).catch(() => {});
             }
-          });
+          };
+          props.on('PropertiesChanged', batteryHandler);
+          batteryProps = props;
           break;
         }
+      } catch (e) {
+        logOnce('enum-dev', 'battery device read failed:', e.message);
       }
-    } catch (e) {
-      logOnce('enumerate', 'UPower enumerate failed:', e.message);
     }
-    await readBattery();
-    log('battery:', batteryPath ? `${batteryPath} (${state.batteryPercentage}%, charging ${state.charging})` : 'none (AC only)');
-    pushState();
+  } catch (e) {
+    logOnce('enumerate', 'UPower enumerate failed:', e.message);
+    batteryPath = null;
+  } finally {
+    enumerating = false;
   }
+  await readBattery();
+  log('battery:', batteryPath ? `${batteryPath} (${state.batteryPercentage}%, charging ${state.charging})` : 'none (AC only)');
+  pushState();
+}
 
-  upower.on('DeviceAdded', () => enumerate().catch(() => {}));
-  upower.on('DeviceRemoved', () => enumerate().catch(() => {}));
-  await enumerate();
+async function setupUPower () {
+  if (!bus) { clearBattery(); pushState(); return; }
+  const obj = await bus.getProxyObject('org.freedesktop.UPower', '/org/freedesktop/UPower');
+  upower = obj.getInterface('org.freedesktop.UPower');
+
+  try {
+    upower.on('DeviceAdded', () => enumerateBattery().catch(e => logOnce('enum', 'enumerate failed:', e.message)));
+    upower.on('DeviceRemoved', () => enumerateBattery().catch(e => logOnce('enum', 'enumerate failed:', e.message)));
+  } catch (e) {
+    logOnce('upower-signals', 'cannot watch UPower devices:', e.message);
+  }
+  await enumerateBattery();
 }
 
 /* ── nmcli Wi-Fi / VPN (queried on NetworkManager signals) ──────────────── */
 async function readNetwork () {
   try {
     const [{ stdout: wifi }, { stdout: conns }] = await Promise.all([
-      execFileP('nmcli', ['-t', '-f', 'IN-USE,SSID,SIGNAL', 'device', 'wifi', 'list', '--rescan', 'no'], { env: ENV }),
-      execFileP('nmcli', ['-t', '-f', 'TYPE,STATE,NAME', 'connection', 'show', '--active'], { env: ENV })
+      execFileP('nmcli', ['-t', '-f', 'IN-USE,SSID,SIGNAL', 'device', 'wifi', 'list', '--rescan', 'no'], { env: ENV, timeout: 5000, killSignal: 'SIGKILL' }),
+      execFileP('nmcli', ['-t', '-f', 'TYPE,STATE,NAME', 'connection', 'show', '--active'], { env: ENV, timeout: 5000, killSignal: 'SIGKILL' })
     ]);
     const active = wifi.split('\n').find(l => l.startsWith('*:'));
     if (active) {
@@ -136,26 +183,38 @@ async function readNetwork () {
     state.vpnName = vpn || '';
   } catch (e) {
     logOnce('nmcli', 'nmcli failed:', e.message);
+    /* Source unavailable: clear instead of leaving stale Wi-Fi/VPN state. */
+    clearNetwork();
   }
 }
 
 function scheduleNetwork (reason) {
   clearTimeout(nmDebounce);
   nmDebounce = setTimeout(() => {
-    const t0 = Date.now();
-    readNetwork().then(() => {
-      pushState();
-      log('network updated from', reason, 'in', Date.now() - t0, 'ms');
-    }).catch(() => {});
+    try {
+      const t0 = Date.now();
+      readNetwork().then(() => {
+        pushState();
+        log('network updated from', reason, 'in', Date.now() - t0, 'ms');
+      }).catch(e => log('network update failed:', e && e.message));
+    } catch (e) {
+      log('scheduled network update failed:', e.message);
+    }
   }, 100);
 }
 
 async function setupNetwork () {
   try {
+    if (!bus) return;
     const nmObj = await bus.getProxyObject(NM_NAME, NM_PATH);
     const props = nmObj.getInterface('org.freedesktop.DBus.Properties');
     props.on('PropertiesChanged', (iface) => {
-      if (iface === NM_NAME || iface.startsWith('org.freedesktop.NetworkManager')) scheduleNetwork('NM ' + iface.split('.').pop() + ' signal');
+      try {
+        if (typeof iface !== 'string') return;
+        if (iface === NM_NAME || iface.startsWith('org.freedesktop.NetworkManager')) scheduleNetwork('NM ' + iface.split('.').pop() + ' signal');
+      } catch (e) {
+        logOnce('nm-signal', 'NetworkManager signal failed:', e.message);
+      }
     });
     log('NetworkManager signals wired');
   } catch (e) {
@@ -164,10 +223,21 @@ async function setupNetwork () {
 }
 
 async function tick () {
-  tickCount++;
-  if (tickCount % 15 === 0) await readNetwork();        // 30s fallback (signals are the fast path)
-  if (tickCount % 8 === 0) await readBattery();         // 16s fallback (PropertiesChanged is immediate)
-  pushState();
+  if (ticking) return;
+  ticking = true;
+  try {
+    tickCount++;
+    if (tickCount % 15 === 0) await readNetwork();        // 30s fallback (signals are the fast path)
+    if (tickCount % 8 === 0) {
+      if (upower && !batteryPath) await enumerateBattery(); // best-effort retry after a missing/failed source
+      else await readBattery();                             // 16s fallback (PropertiesChanged is immediate)
+    }
+    pushState();
+  } catch (e) {
+    logOnce('tick', 'tick failed:', e && e.message);
+  } finally {
+    ticking = false;
+  }
 }
 
 function init (webContents) {
@@ -179,16 +249,30 @@ function init (webContents) {
   }
   started = true;
 
-  bus = dbus.systemBus();
-  bus.on('error', e => logOnce('bus', 'system bus error:', e.message));
+  try {
+    bus = dbus.systemBus();
+  } catch (e) {
+    logOnce('bus', 'system bus unavailable:', e.message);
+    pushState();   // defaults: no battery, no wifi/vpn
+    return;
+  }
+  bus.on('error', e => logOnce('bus', 'system bus error:', e && e.message));
 
-  setupUPower().catch(e => logOnce('upower', 'UPower setup failed:', e.message));
-  setupNetwork().catch(() => {});
-  readNetwork().then(pushState).catch(() => {});
+  setupUPower().catch(e => {
+    logOnce('upower', 'UPower setup failed:', e.message);
+    clearBattery();
+    pushState();
+  });
+  setupNetwork().catch(e => logOnce('nm', 'NetworkManager setup failed:', e && e.message));
+  readNetwork().then(pushState).catch(e => {
+    logOnce('nmcli', 'initial nmcli failed:', e && e.message);
+    clearNetwork();
+    pushState();
+  });
 
-  const t = setInterval(() => { tick().catch(() => {}); }, 2000);
+  const t = setInterval(() => { tick().catch(e => logOnce('tick', 'tick failed:', e && e.message)); }, 2000);
   if (t.unref) t.unref();
-  tick().catch(() => {});
+  tick().catch(e => logOnce('tick', 'tick failed:', e && e.message));
 }
 
 module.exports = { init };

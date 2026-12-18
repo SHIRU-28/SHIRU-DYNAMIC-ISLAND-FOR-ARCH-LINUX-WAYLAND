@@ -910,11 +910,12 @@ chrome = function () {
       x: Math.round(b.x), y: Math.round(b.y),
       width: Math.round(b.width), height: Math.round(b.height)
     }));
-    const s = JSON.stringify(rects);
+    const hidden = isl.classList.contains('hid');
+    const s = JSON.stringify({ rects, hidden });
     if (s === lastStr) return;
     lastStr = s;
     if (window.shiru && window.shiru.reportClickBounds) {
-      window.shiru.reportClickBounds({ rects });
+      window.shiru.reportClickBounds({ rects, hidden });
     }
   }
 
@@ -1009,6 +1010,7 @@ if (window.shiru && window.shiru.onMediaState) {
 // ── Bluetooth / storage / system state (Phase 4E-2c) ──────────────────────
 if (window.shiru && window.shiru.onBtState) {
     window.shiru.onBtState((state) => {
+        if (!state) return;
         const prev = (S.bt && S.bt.dev) || [];
         S.bt = { on: !!state.adapterOn, dev: (state.devices || []).filter(d => d.connected) };
         for (const d of S.bt.dev) {
@@ -1026,6 +1028,7 @@ if (window.shiru && window.shiru.onBtState) {
 }
 if (window.shiru && window.shiru.onStorageState) {
     window.shiru.onStorageState((state) => {
+        if (!state) return;
         const prevIds = new Set((S.dr || []).map(v => v.id));
         const next = state.volumes || [];
         const newIds = new Set(next.map(v => v.id));
@@ -1046,6 +1049,7 @@ if (window.shiru && window.shiru.onStorageState) {
 if (window.shiru && window.shiru.onSysState) {
     let prevSys = null;
     window.shiru.onSysState((state) => {
+        if (!state) return;
         const y = S.sys;
         const prev = prevSys || {};
         if (state.hasBattery && prev.hasBattery && state.charging !== prev.charging) {
@@ -1081,6 +1085,7 @@ if (window.shiru && window.shiru.onSysState) {
 // ── Transfers / updates / privacy / lock state (Phase 4E-2d) ──────────────
 if (window.shiru && window.shiru.onTransfersState) {
     window.shiru.onTransfersState((state) => {
+        if (!state) return;
         S.xf = (state.jobs || []).map(j => ({ id: j.id, kind: j.kind, name: j.name, pct: j.pct, st: j.st, sizeMB: j.sizeMB }));
         refresh();
         if (S.panel === 'xf') renderPanel(false);
@@ -1088,6 +1093,7 @@ if (window.shiru && window.shiru.onTransfersState) {
 }
 if (window.shiru && window.shiru.onUpdatesState) {
     window.shiru.onUpdatesState((state) => {
+        if (!state) return;
         const count = state.count || 0;
         const hash = state.hash || '';
         S.upd.hash = hash;
@@ -1108,6 +1114,7 @@ if (window.shiru && window.shiru.onUpdatesState) {
 }
 if (window.shiru && window.shiru.onPrivacyState) {
     window.shiru.onPrivacyState((state) => {
+        if (!state) return;
         for (const k of ['mic', 'cam', 'scr']) {
             const v = state[k] || { active: false };
             if (v.active) {
@@ -1124,6 +1131,7 @@ if (window.shiru && window.shiru.onPrivacyState) {
 }
 if (window.shiru && window.shiru.onLockState) {
     window.shiru.onLockState((state) => {
+        if (!state) return;
         S.lock = !!state.locked;
         if (S.lock) {
             clearTimeout(banT);

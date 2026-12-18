@@ -21,9 +21,11 @@ let omIface = null;
 let adapterPath = null;
 let adapterOn = false;
 const devices = new Map();   // object path -> { addr, alias, icon, rssi, fw, connected, battery, since }
-const tracked = new Set();   // object paths already subscribed to PropertiesChanged
+const tracked = new Map();   // object path -> { props, handler } for PropertiesChanged
 let lastHash = '';
 let lastState = null;
+let refreshPromise = null;   // coalesce overlapping refreshes
+let refreshAgain = false;
 
 function log (...args) { console.log('[bluetooth]', ...args); }
 
@@ -64,39 +66,92 @@ function pushState () {
   if (h === lastHash) return;
   lastHash = h;
   lastState = state;
-  if (wc && !wc.isDestroyed()) wc.send('shiru:bt-state', state);
+  try {
+    if (wc && !wc.isDestroyed()) wc.send('shiru:bt-state', state);
+  } catch (e) {
+    log('send failed:', e.message);
+  }
   log('pushed', list.length, 'device(s), adapter', adapterOn);
+}
+
+/* Drop every cached device + listener. Used when the adapter/BlueZ vanishes so
+   the renderer clears instead of showing stale devices. */
+function clearAll () {
+  for (const path of [...tracked.keys()]) untrackPath(path);
+  devices.clear();
+  adapterPath = null;
+  adapterOn = false;
+}
+
+function pushEmpty () {
+  clearAll();
+  pushState();
+}
+
+function untrackPath (path) {
+  const t = tracked.get(path);
+  if (!t) return;
+  tracked.delete(path);
+  try {
+    /* Removing the last PropertiesChanged listener also drops dbus-next's
+       match rule for this proxy. */
+    if (t.props && t.handler) t.props.removeListener('PropertiesChanged', t.handler);
+  } catch (e) {
+    log('cannot untrack', path, '-', e.message);
+  }
 }
 
 async function trackPath (path) {
   if (tracked.has(path)) return;
-  tracked.add(path);
   try {
     const obj = await bus.getProxyObject(BLUEZ, path);
+    /* The path may have disappeared while we were resolving the proxy. */
+    if (path !== adapterPath && !devices.has(path)) return;
     const props = obj.getInterface(PROPS_IFACE);
-    props.on('PropertiesChanged', (iface) => {
+    const handler = (iface) => {
       if (iface === DEVICE_IFACE || iface === BATTERY_IFACE || iface === ADAPTER_IFACE) {
         refresh().catch(e => log('refresh after signal failed:', e.message));
       }
-    });
+    };
+    props.on('PropertiesChanged', handler);
+    tracked.set(path, { props, handler });
   } catch (e) {
+    /* Never leave a failed path marked tracked. */
+    tracked.delete(path);
     log('cannot track', path, '-', e.message);
   }
 }
 
-async function refresh () {
-  if (!omIface) return;
-  const mo = await omIface.GetManagedObjects();
-  const seen = new Set();
-  adapterPath = null;
-  adapterOn = false;
+async function doRefresh () {
+  if (!omIface || !bus) { pushEmpty(); return; }
+  let mo;
+  try {
+    mo = await omIface.GetManagedObjects();
+  } catch (e) {
+    log('GetManagedObjects failed:', e.message);
+    pushEmpty();
+    return;
+  }
+  if (!mo || typeof mo !== 'object') { pushEmpty(); return; }
+
+  let nextAdapterPath = null;
+  let nextAdapterOn = false;
   for (const [path, ifaces] of Object.entries(mo)) {
-    if (ifaces[ADAPTER_IFACE]) {
-      adapterPath = path;
-      adapterOn = !!unwrap(ifaces[ADAPTER_IFACE].Powered);
-      trackPath(path);
+    if (ifaces && ifaces[ADAPTER_IFACE]) {
+      nextAdapterPath = path;
+      nextAdapterOn = !!unwrap(ifaces[ADAPTER_IFACE].Powered);
+      break;
     }
-    if (!ifaces[DEVICE_IFACE]) continue;
+  }
+  /* No adapter -> nothing can be connected: clear instead of keeping stale rows. */
+  if (!nextAdapterPath) { pushEmpty(); return; }
+
+  adapterPath = nextAdapterPath;
+  adapterOn = nextAdapterOn;
+
+  const seen = new Set();
+  for (const [path, ifaces] of Object.entries(mo)) {
+    if (!ifaces || !ifaces[DEVICE_IFACE]) continue;
     seen.add(path);
     const d = ifaces[DEVICE_IFACE];
     const prev = devices.get(path) || { connected: false, since: 0 };
@@ -114,17 +169,52 @@ async function refresh () {
     trackPath(path);
   }
   for (const path of [...devices.keys()]) {
-    if (!seen.has(path)) { devices.delete(path); tracked.delete(path); }
+    if (!seen.has(path)) { devices.delete(path); untrackPath(path); }
+  }
+  trackPath(adapterPath);
+  /* Drop listeners for paths that are no longer the adapter or a device. */
+  for (const path of [...tracked.keys()]) {
+    if (path !== adapterPath && !seen.has(path)) untrackPath(path);
   }
   pushState();
 }
 
-async function setup () {
-  bus = dbus.systemBus();
-  bus.on('error', e => log('bus error:', e.message));
+/* Coalesce overlapping refreshes: concurrent callers share one run, and a
+   signal that arrives mid-run schedules at most one follow-up pass. */
+function refresh () {
+  if (refreshPromise) { refreshAgain = true; return refreshPromise; }
+  refreshPromise = doRefresh()
+    .catch(e => { log('refresh failed:', e.message); pushEmpty(); })
+    .finally(() => {
+      refreshPromise = null;
+      if (refreshAgain) {
+        refreshAgain = false;
+        refresh().catch(e => log('refresh retry failed:', e.message));
+      }
+    });
+  return refreshPromise;
+}
 
-  const obj = await bus.getProxyObject(BLUEZ, '/');
-  omIface = obj.getInterface(OM_IFACE);
+async function setup () {
+  try {
+    bus = dbus.systemBus();
+  } catch (e) {
+    log('system bus unavailable:', e.message);
+    pushEmpty();
+    return;
+  }
+  bus.on('error', e => log('bus error:', e && e.message));
+
+  let obj;
+  try {
+    obj = await bus.getProxyObject(BLUEZ, '/');
+    omIface = obj.getInterface(OM_IFACE);
+  } catch (e) {
+    log('BlueZ unavailable:', e.message);
+    omIface = null;
+    pushEmpty();
+    return;
+  }
 
   omIface.on('InterfacesAdded', () => refresh().catch(e => log('refresh failed:', e.message)));
   omIface.on('InterfacesRemoved', () => refresh().catch(e => log('refresh failed:', e.message)));
@@ -141,7 +231,14 @@ const findPath = (id) => {
 function init (webContents) {
   wc = webContents;
   if (started) {
-    if (lastState && wc && !wc.isDestroyed()) wc.send('shiru:bt-state', lastState);
+    /* renderer reloaded: replay last state, or clear if we never got one */
+    if (lastState) {
+      try {
+        if (wc && !wc.isDestroyed()) wc.send('shiru:bt-state', lastState);
+      } catch (e) { log('send failed:', e.message); }
+    } else {
+      pushEmpty();
+    }
     return;
   }
   started = true;
@@ -150,6 +247,7 @@ function init (webContents) {
     if (event.sender !== wc) return;
     const { cmd, id, value } = msg || {};
     try {
+      if (!bus) return log('command ignored, bus not ready:', cmd);
       if (cmd === 'connect' || cmd === 'disconnect') {
         const path = findPath(id);
         if (!path) return log('unknown device', id);
@@ -168,7 +266,10 @@ function init (webContents) {
     }
   });
 
-  setup().catch(e => log('setup failed:', e.message));
+  setup().catch(e => {
+    log('setup failed:', e.message);
+    pushEmpty();
+  });
 }
 
 module.exports = { init };

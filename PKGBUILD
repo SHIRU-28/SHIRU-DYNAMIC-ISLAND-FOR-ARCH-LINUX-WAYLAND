@@ -8,7 +8,7 @@ arch=('x86_64')
 url="https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND"
 license=('MIT')
 depends=('electron' 'pacman-contrib' 'networkmanager' 'bluez' 'bluez-utils' 'upower')
-makedepends=('git' 'npm' 'nodejs' 'gcc')
+makedepends=('git' 'npm' 'nodejs' 'gcc' 'libx11' 'libxext')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 source=("$pkgname::git+$url.git")
@@ -23,8 +23,11 @@ pkgver() {
 build() {
     cd "$srcdir/$pkgname"
     npm install --omit=dev
-    # cursor-position helper for click-through (falls back to the Electron API if absent)
+    # cursor-position fallback helper for click-through (pre-Phase-7 path)
     gcc -O2 -o cursorpos cursorpos.c -lX11
+    # X11 ShapeInput helper: restricts input/click-through to capturable rects
+    # and keeps hover live over native Wayland surfaces
+    gcc -O2 -o xinputregion xinputregion.c -lX11 -lXext
 }
 
 package() {
@@ -34,6 +37,7 @@ package() {
     cp -r main.js preload.js package.json renderer daemon node_modules \
         "$pkgdir/usr/lib/$_pkgname/"
     install -m755 cursorpos "$pkgdir/usr/lib/$_pkgname/cursorpos"
+    install -m755 xinputregion "$pkgdir/usr/lib/$_pkgname/xinputregion"
     # never ship the local *.pre-* backups
     find "$pkgdir/usr/lib/$_pkgname" -name '*.pre-*' -delete
 

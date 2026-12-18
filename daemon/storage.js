@@ -21,6 +21,8 @@ const MIN_TOTAL = 2e9;   // drop /boot (512 MB), /efi and similar
 let wc = null;
 let started = false;
 let timer = null;
+let mountTimer = null;
+let busy = false;        // avoid overlapping df runs
 let lastHash = '';
 let lastVolumes = null;
 
@@ -86,9 +88,13 @@ async function snapshot () {
      disconnected network shares) but still prints every readable row - keep
      those rows instead of dropping the whole storage feed. */
   const { stdout } = await execFileP('df', ['-B1', '--output=source,fstype,target,size,used,avail,pcent'], {
-    env: { ...process.env, LC_ALL: 'C' }
+    env: { ...process.env, LC_ALL: 'C' },
+    timeout: 5000,
+    killSignal: 'SIGKILL'
   }).catch(e => {
-    if (e.stdout) return { stdout: e.stdout };
+    /* A killed/timed-out df may only have partial output: treat as failure. */
+    if (e && e.killed) throw e;
+    if (e && e.stdout) return { stdout: e.stdout };
     throw e;
   });
   const rows = parseDf(stdout).filter(v => {
@@ -112,17 +118,32 @@ async function snapshot () {
   return out;
 }
 
+function pushVolumes (volumes) {
+  const h = JSON.stringify(volumes);
+  if (h === lastHash) return;
+  lastHash = h;
+  lastVolumes = volumes;
+  try {
+    if (wc && !wc.isDestroyed()) wc.send('shiru:storage-state', { volumes });
+  } catch (e) {
+    log('send failed:', e.message);
+  }
+}
+
 async function tick () {
+  if (busy) return;
+  busy = true;
   try {
     const volumes = await snapshot();
-    const h = JSON.stringify(volumes);
-    if (h === lastHash) return;
-    lastHash = h;
-    lastVolumes = volumes;
-    if (wc && !wc.isDestroyed()) wc.send('shiru:storage-state', { volumes });
+    pushVolumes(volumes);
     log('pushed', volumes.map(v => `${v.n}:${v.used}/${v.tot}GB ${v.pct}%`).join(' '));
   } catch (e) {
     log('df failed:', e.message);
+    /* Never keep the previous volumes around when df cannot be read. */
+    lastVolumes = [];
+    pushVolumes([]);
+  } finally {
+    busy = false;
   }
 }
 
@@ -130,7 +151,11 @@ function init (webContents) {
   wc = webContents;
   if (started) {
     /* renderer reloaded: replay the last pushed state */
-    if (lastVolumes && wc && !wc.isDestroyed()) wc.send('shiru:storage-state', { volumes: lastVolumes });
+    if (lastVolumes) {
+      try {
+        if (wc && !wc.isDestroyed()) wc.send('shiru:storage-state', { volumes: lastVolumes });
+      } catch (e) { log('send failed:', e.message); }
+    }
     return;
   }
   started = true;
@@ -140,7 +165,7 @@ function init (webContents) {
   /* mounts change rarely: read the tiny mount table every second and run df
      as soon as it differs, so plug/unplug shows up in ~1s. */
   let lastMounts = '';
-  const mt = setInterval(() => {
+  mountTimer = setInterval(() => {
     let cur = '';
     try { cur = fs.readFileSync('/proc/mounts', 'utf8'); } catch (e) { return; }
     if (cur !== lastMounts) {
@@ -148,7 +173,7 @@ function init (webContents) {
       tick();
     }
   }, 1000);
-  if (mt.unref) mt.unref();
+  if (mountTimer.unref) mountTimer.unref();
 }
 
 module.exports = { init };

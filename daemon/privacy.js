@@ -38,11 +38,20 @@ function apply (k, res) {
 }
 
 function push () {
-  const h = JSON.stringify(state);
-  if (h === lastPush) return;
-  lastPush = h;
-  if (wc && !wc.isDestroyed()) wc.send('shiru:privacy-state', JSON.parse(h));
-  log('state', ['mic', 'cam', 'scr'].map(k => `${k}:${state[k].active ? state[k].source : 'off'}`).join(' '));
+  try {
+    const h = JSON.stringify(state);
+    if (h === lastPush) return;
+    lastPush = h;
+    try {
+      if (wc && !wc.isDestroyed()) wc.send('shiru:privacy-state', JSON.parse(h));
+    } catch (e) {
+      lastPush = '';   // retry on the next tick after a send failure
+      log('send failed:', e.message);
+    }
+    log('state', ['mic', 'cam', 'scr'].map(k => `${k}:${state[k].active ? state[k].source : 'off'}`).join(' '));
+  } catch (e) {
+    log('push failed:', e.message);
+  }
 }
 
 async function readMic () {
@@ -113,11 +122,26 @@ async function tickOnce () {
   busy = true;
   try {
     tick++;
-    apply('mic', await readMic());
-    apply('cam', await readCam());
-    if (tick % SCR_EVERY === 1) scrCache = await readScr();
+    let mic = { active: false };
+    let cam = { active: false };
+    try { mic = await readMic(); } catch (e) { log('mic probe failed:', e.message); }
+    try { cam = await readCam(); } catch (e) { log('cam probe failed:', e.message); }
+    if (tick % SCR_EVERY === 1) {
+      try {
+        scrCache = await readScr();
+      } catch (e) {
+        log('screen probe failed:', e.message);
+        scrCache = { active: false, source: '' };
+      }
+    }
+    /* apply() always runs, even after a probe failure: stale indicators must
+       clear when the source disappears. */
+    apply('mic', mic);
+    apply('cam', cam);
     apply('scr', scrCache);
     push();
+  } catch (e) {
+    log('tick failed:', e.message);
   } finally {
     busy = false;
   }
@@ -131,9 +155,11 @@ function init (webContents) {
     return;
   }
   started = true;
-  const t = setInterval(() => { tickOnce().catch(() => {}); }, POLL_MS);
+  const t = setInterval(() => {
+    tickOnce().catch(e => log('tick failed:', e && e.message));
+  }, POLL_MS);
   if (t.unref) t.unref();
-  tickOnce().catch(() => {});
+  tickOnce().catch(e => log('tick failed:', e && e.message));
 }
 
 module.exports = { init };

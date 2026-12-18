@@ -6,3 +6,4 @@ pkg/
 *.dev-bak
 *.log
 cursorpos
+xinputregion

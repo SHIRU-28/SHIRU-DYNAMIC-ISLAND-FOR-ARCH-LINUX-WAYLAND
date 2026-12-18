@@ -18,17 +18,26 @@ const unwrap = (v) => {
 };
 
 function push (locked) {
-  locked = !!locked;
-  if (locked === lastLocked) return;
-  lastLocked = locked;
-  lastSent = locked;
-  if (wc && !wc.isDestroyed()) wc.send('shiru:lock-state', { locked });
-  log('locked:', locked);
+  try {
+    locked = !!locked;
+    if (locked === lastLocked) return;
+    lastLocked = locked;
+    lastSent = locked;
+    if (wc && !wc.isDestroyed()) wc.send('shiru:lock-state', { locked });
+    log('locked:', locked);
+  } catch (e) {
+    log('push failed:', e.message);
+  }
 }
 
 async function setup () {
-  bus = dbus.systemBus();
-  bus.on('error', e => log('bus error:', e.message));
+  try {
+    bus = dbus.systemBus();
+  } catch (e) {
+    log('cannot create system bus:', e.message);
+    return;
+  }
+  bus.on('error', e => log('bus error:', (e && e.message) || e));
 
   const mgrObj = await bus.getProxyObject('org.freedesktop.login1', '/org/freedesktop/login1');
   const mgr = mgrObj.getInterface('org.freedesktop.login1.Manager');
@@ -40,9 +49,15 @@ async function setup () {
   } catch (e) {
     const sid = process.env.XDG_SESSION_ID;
     log('GetSessionByPID failed (' + e.message + '), using XDG_SESSION_ID=' + sid);
-    if (sid) sessionPath = String(await mgr.GetSession(sid));
+    if (sid) {
+      try {
+        sessionPath = String(await mgr.GetSession(sid));
+      } catch (e2) {
+        log('GetSession failed:', e2.message);
+      }
+    }
   }
-  if (!sessionPath) throw new Error('no login session found');
+  if (!sessionPath) { log('no login session found'); return; }
   log('session:', sessionPath);
 
   const sObj = await bus.getProxyObject('org.freedesktop.login1', sessionPath);
@@ -50,16 +65,25 @@ async function setup () {
   const props = sObj.getInterface('org.freedesktop.DBus.Properties');
 
   props.on('PropertiesChanged', (iface, changed) => {
-    if (iface !== 'org.freedesktop.login1.Session') return;
-    if (changed.LockedHint !== undefined) push(unwrap(changed.LockedHint));
+    try {
+      if (iface !== 'org.freedesktop.login1.Session') return;
+      if (changed && changed.LockedHint !== undefined) push(unwrap(changed.LockedHint));
+    } catch (e) {
+      log('PropertiesChanged failed:', e.message);
+    }
   });
   /* Lock/Unlock signals are hints only - re-read the authoritative LockedHint
      (kscreenlocker can emit an Unlock while the session is still locked). */
   const reread = async () => {
-    try { push(unwrap(await props.Get('org.freedesktop.login1.Session', 'LockedHint'))); } catch (e) {}
+    try {
+      push(unwrap(await props.Get('org.freedesktop.login1.Session', 'LockedHint')));
+    } catch (e) {
+      log('LockedHint read failed:', e.message);
+    }
   };
-  try { sess.on('Lock', reread); } catch (e) {}
-  try { sess.on('Unlock', reread); } catch (e) {}
+  const onSignal = () => { reread().catch(e => log('reread failed:', e && e.message)); };
+  try { sess.on('Lock', onSignal); } catch (e) { log('Lock listen failed:', e.message); }
+  try { sess.on('Unlock', onSignal); } catch (e) { log('Unlock listen failed:', e.message); }
 
   await reread();
 }
@@ -75,7 +99,7 @@ function init (webContents) {
     return;
   }
   started = true;
-  setup().catch(e => log('setup failed:', e.message));
+  setup().catch(e => log('setup failed:', (e && e.message) || e));
 }
 
 module.exports = { init };

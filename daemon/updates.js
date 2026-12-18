@@ -17,15 +17,25 @@ let inFlight = false;
 let lastPush = '';
 let loggedMissing = false;
 let lastState = { count: 0, hash: '' };
+let timer = null;
 
 function log (...args) { console.log('[updates]', ...args); }
 
 function push (state) {
-  const h = JSON.stringify(state);
-  if (h === lastPush) return;
-  lastPush = h;
-  lastState = state;
-  if (wc && !wc.isDestroyed()) wc.send('shiru:updates-state', state);
+  try {
+    const h = JSON.stringify(state);
+    if (h === lastPush) return;
+    lastPush = h;
+    lastState = state;
+    try {
+      if (wc && !wc.isDestroyed()) wc.send('shiru:updates-state', state);
+    } catch (e) {
+      lastPush = '';   // allow a retry on the next push
+      log('send failed:', e.message);
+    }
+  } catch (e) {
+    log('push failed:', e.message);
+  }
 }
 
 async function check () {
@@ -38,37 +48,54 @@ async function check () {
     push({ count: lines.length, hash });
     log('updates:', lines.length, hash ? hash.slice(0, 8) : '(none)');
   } catch (e) {
-    if (e.code === 'ENOENT') {
-      if (!loggedMissing) { loggedMissing = true; log('checkupdates unavailable - install pacman-contrib (`sudo pacman -S pacman-contrib`)'); }
-    } else {
-      /* checkupdates exits non-zero when there is nothing new in some versions;
-         a non-empty stdout still means updates. */
-      const lines = String(e.stdout || '').split('\n').map(l => l.trim()).filter(Boolean).sort();
-      if (lines.length) {
-        const hash = crypto.createHash('md5').update(lines.join('\n')).digest('hex');
-        push({ count: lines.length, hash });
-        log('updates (exit ' + e.code + '):', lines.length, hash.slice(0, 8));
+    try {
+      if (e && e.code === 'ENOENT') {
+        if (!loggedMissing) { loggedMissing = true; log('checkupdates unavailable - install pacman-contrib (`sudo pacman -S pacman-contrib`)'); }
       } else {
-        push({ count: 0, hash: '' });
-        log('checkupdates: no updates (' + String(e.message).slice(0, 80) + ')');
+        /* checkupdates exits non-zero when there is nothing new in some versions;
+           a non-empty stdout still means updates. */
+        const lines = String((e && e.stdout) || '').split('\n').map(l => l.trim()).filter(Boolean).sort();
+        if (lines.length) {
+          const hash = crypto.createHash('md5').update(lines.join('\n')).digest('hex');
+          push({ count: lines.length, hash });
+          log('updates (exit ' + (e && e.code) + '):', lines.length, hash.slice(0, 8));
+        } else {
+          push({ count: 0, hash: '' });
+          log('checkupdates: no updates (' + String((e && e.message) || e).slice(0, 80) + ')');
+        }
       }
+    } catch (e2) {
+      log('check failed:', (e2 && e2.message) || e2);
     }
-    if (e.code === 'ENOENT') push({ count: 0, hash: '' });
+    /* A failed check must never leave a stale count on screen. */
+    if (e && e.code === 'ENOENT') push({ count: 0, hash: '' });
   } finally {
     inFlight = false;
   }
 }
 
+function startTimer () {
+  if (timer) return;
+  timer = setInterval(() => {
+    check().catch(e => log('check failed:', (e && e.message) || e));
+  }, POLL_MS);
+  if (timer.unref) timer.unref();
+}
+
 function init (webContents) {
   wc = webContents;
   if (started) {
-    if (wc && !wc.isDestroyed()) wc.send('shiru:updates-state', lastState);
+    try {
+      if (wc && !wc.isDestroyed()) wc.send('shiru:updates-state', lastState);
+    } catch (e) {
+      log('send failed:', e.message);
+    }
+    startTimer();
     return;
   }
   started = true;
-  check();
-  const t = setInterval(check, POLL_MS);
-  if (t.unref) t.unref();
+  check().catch(e => log('check failed:', (e && e.message) || e));
+  startTimer();
 }
 
 module.exports = { init };

@@ -13,10 +13,57 @@ const PLAYER_PATH = '/org/mpris/MediaPlayer2';
 const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 const PROPS_IFACE = 'org.freedesktop.DBus.Properties';
 
+/* Some players (notably Brave) answer Introspect with an empty <node></node>,
+   which leaves the proxy object without interfaces and makes getInterface()
+   throw "interface not found in proxy object". Pass the minimal introspection
+   XML for the members we use instead; dbus-next still resolves the name owner
+   when XML is provided. */
+const PLAYER_XML = `<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+  <interface name="org.mpris.MediaPlayer2.Player">
+    <method name="Play"/>
+    <method name="Pause"/>
+    <method name="Next"/>
+    <method name="Previous"/>
+    <method name="Stop"/>
+    <method name="SetPosition">
+      <arg name="TrackId" type="o" direction="in"/>
+      <arg name="Position" type="x" direction="in"/>
+    </method>
+    <signal name="Seeked">
+      <arg name="Position" type="x"/>
+    </signal>
+  </interface>
+  <interface name="org.freedesktop.DBus.Properties">
+    <method name="Get">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="property_name" type="s" direction="in"/>
+      <arg name="value" type="v" direction="out"/>
+    </method>
+    <method name="GetAll">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="props" type="a{sv}" direction="out"/>
+    </method>
+    <method name="Set">
+      <arg name="interface_name" type="s" direction="in"/>
+      <arg name="property_name" type="s" direction="in"/>
+      <arg name="value" type="v" direction="in"/>
+    </method>
+    <signal name="PropertiesChanged">
+      <arg name="interface_name" type="s"/>
+      <arg name="changed_properties" type="a{sv}"/>
+      <arg name="invalidated_properties" type="as"/>
+    </signal>
+  </interface>
+</node>`;
+
 let wc = null;
 let started = false;
 let bus = null;
-const players = new Map();   // bus name -> player record
+const players = new Map();    // bus name -> player record
+const pending = new Set();    // names whose proxy setup is in flight
+const cancelled = new Set();  // names removed while proxy setup was in flight
 let lastHash = '';
 let pollT = null;
 
@@ -61,105 +108,174 @@ function activePlayer () {
   return playing || recent;
 }
 
+function emptyState () {
+  return { title: '', artist: '', dur: 0, pos: 0, playing: false, canSeek: false };
+}
+
 let lastActiveName = null;
-function pushState () {
-  const pl = activePlayer();
-  const an = pl ? pl.name : null;
-  if (an !== lastActiveName) { lastActiveName = an; log('active player:', an); }
+function pushState (force) {
   let state;
-  if (pl) {
-    const m = metaOf(pl);
-    state = {
-      title: m.title,
-      artist: m.artist,
-      dur: Math.round(m.dur),
-      pos: Math.round(pl.pos || 0),
-      playing: pl.status === 'Playing',
-      canSeek: !!pl.canSeek
-    };
-  } else {
-    state = { title: '', artist: '', dur: 0, pos: 0, playing: false, canSeek: false };
+  try {
+    const pl = activePlayer();
+    const an = pl ? pl.name : null;
+    if (an !== lastActiveName) { lastActiveName = an; log('active player:', an); }
+    if (pl) {
+      const m = metaOf(pl);
+      state = {
+        title: m.title,
+        artist: m.artist,
+        dur: Math.round(m.dur),
+        pos: Math.round(pl.pos || 0),
+        playing: pl.status === 'Playing',
+        canSeek: !!pl.canSeek
+      };
+    } else {
+      state = emptyState();
+    }
+  } catch (e) {
+    log('state build failed:', e.message);
+    state = emptyState();
   }
-  const h = [state.title, state.artist, state.playing ? 1 : 0, Math.round(state.dur), Math.round(state.pos / 1000)].join('|');
-  if (h === lastHash) return;
-  lastHash = h;
-  if (wc && !wc.isDestroyed()) wc.send('shiru:media-state', state);
+  try {
+    const h = [state.title, state.artist, state.playing ? 1 : 0, Math.round(state.dur), Math.round(state.pos / 1000)].join('|');
+    if (!force && h === lastHash) return;
+    lastHash = h;
+    if (wc && !wc.isDestroyed()) wc.send('shiru:media-state', state);
+  } catch (e) {
+    log('push failed:', e.message);
+  }
 }
 
 async function readPlayer (pl) {
-  const props = pl.props;
-  const [status, meta, pos, canSeek] = await Promise.all([
-    props.Get(PLAYER_IFACE, 'PlaybackStatus').then(unwrap).catch(() => 'Stopped'),
-    props.Get(PLAYER_IFACE, 'Metadata').then(unwrap).catch(() => ({})),
-    props.Get(PLAYER_IFACE, 'Position').then(num).catch(() => 0),
-    props.Get(PLAYER_IFACE, 'CanSeek').then(v => !!unwrap(v)).catch(() => false)
-  ]);
-  pl.status = String(status || 'Stopped');
-  pl.meta = meta || {};
-  pl.pos = pos;
-  pl.canSeek = canSeek;
+  try {
+    const props = pl.props;
+    const [status, meta, pos, canSeek] = await Promise.all([
+      props.Get(PLAYER_IFACE, 'PlaybackStatus').then(unwrap).catch(() => 'Stopped'),
+      props.Get(PLAYER_IFACE, 'Metadata').then(unwrap).catch(() => ({})),
+      props.Get(PLAYER_IFACE, 'Position').then(num).catch(() => 0),
+      props.Get(PLAYER_IFACE, 'CanSeek').then(v => !!unwrap(v)).catch(() => false)
+    ]);
+    pl.status = String(status || 'Stopped');
+    pl.meta = meta || {};
+    pl.pos = pos;
+    pl.canSeek = canSeek;
+  } catch (e) {
+    log('read failed for', pl.name, '-', e.message);
+  }
 }
 
 async function addPlayer (name) {
-  if (players.has(name)) return;
+  if (!bus || players.has(name) || pending.has(name)) return;
+  pending.add(name);
+  cancelled.delete(name);
   try {
-    const obj = await bus.getProxyObject(name, PLAYER_PATH);
+    const obj = await bus.getProxyObject(name, PLAYER_PATH, PLAYER_XML);
+    /* With explicit XML dbus-next skips Introspect and only resolves the name
+       owner; a name that already has no owner resolves anyway. Do not track it. */
+    if (bus._nameOwners && !bus._nameOwners[name]) {
+      log('no bus owner for', name, '- skipping');
+      return;
+    }
+    /* The player may have vanished while we were awaiting the proxy. */
+    if (cancelled.has(name)) { log('player vanished during setup:', name); return; }
     const iface = obj.getInterface(PLAYER_IFACE);
     const props = obj.getInterface(PROPS_IFACE);
     const pl = { name, iface, props, status: 'Stopped', meta: {}, pos: 0, canSeek: false, lastChange: Date.now(), playingSince: 0 };
     players.set(name, pl);
     await readPlayer(pl);
+    if (!players.has(name)) return;   // removed while reading properties
 
     props.on('PropertiesChanged', (ifaceName, changed) => {
-      if (ifaceName !== PLAYER_IFACE) return;
-      if (changed.PlaybackStatus !== undefined) {
-        const next = String(unwrap(changed.PlaybackStatus));
-        if (next === 'Playing' && pl.status !== 'Playing') pl.playingSince = Date.now();
-        pl.status = next;
+      try {
+        if (players.get(name) !== pl) return;
+        if (ifaceName !== PLAYER_IFACE) return;
+        if (changed.PlaybackStatus !== undefined) {
+          const next = String(unwrap(changed.PlaybackStatus));
+          if (next === 'Playing' && pl.status !== 'Playing') pl.playingSince = Date.now();
+          pl.status = next;
+        }
+        if (changed.Metadata !== undefined) pl.meta = unwrap(changed.Metadata) || {};
+        if (changed.Position !== undefined) pl.pos = num(changed.Position);
+        if (changed.CanSeek !== undefined) pl.canSeek = !!unwrap(changed.CanSeek);
+        pl.lastChange = Date.now();
+        pushState();
+      } catch (e) {
+        log('PropertiesChanged failed for', name, '-', e.message);
       }
-      if (changed.Metadata !== undefined) pl.meta = unwrap(changed.Metadata) || {};
-      if (changed.Position !== undefined) pl.pos = num(changed.Position);
-      if (changed.CanSeek !== undefined) pl.canSeek = !!unwrap(changed.CanSeek);
-      pl.lastChange = Date.now();
-      pushState();
     });
     iface.on('Seeked', (pos) => {
-      pl.pos = num(pos);
-      pl.lastChange = Date.now();
-      pushState();
+      try {
+        if (players.get(name) !== pl) return;
+        pl.pos = num(pos);
+        pl.lastChange = Date.now();
+        pushState();
+      } catch (e) {
+        log('Seeked failed for', name, '-', e.message);
+      }
     });
 
+    startPolling();
     log('tracking', name, 'status', pl.status);
     pushState();
   } catch (e) {
     log('cannot track', name, '-', e.message);
+    /* Nothing else to show: make sure the renderer does not keep a stale pill. */
+    if (players.size === 0) pushState(true);
+  } finally {
+    pending.delete(name);
+    cancelled.delete(name);
   }
 }
 
 function removePlayer (name) {
-  if (!players.has(name)) return;
+  if (pending.has(name)) cancelled.add(name);
+  const pl = players.get(name);
+  const had = !!pl;
   players.delete(name);
-  log('removed', name);
-  pushState();
+  /* Drop signal listeners so dbus match rules and proxy listeners do not
+     accumulate across player add/remove cycles. */
+  if (pl) {
+    try { pl.props.removeAllListeners(); } catch (e) {}
+    try { pl.iface.removeAllListeners(); } catch (e) {}
+  }
+  if (had) log('removed', name);
+  if (players.size === 0) stopPolling();
+  /* Always push on removal: the last player disappearing must clear the pill
+     even when the diff hash would otherwise suppress the empty state. */
+  pushState(true);
 }
 
 function startPolling () {
-  if (pollT) return;
-  pollT = setInterval(async () => {
-    const pl = activePlayer();
-    if (!pl || pl.status !== 'Playing') return;
+  if (pollT || players.size === 0) return;
+  pollT = setInterval(() => {
     try {
-      pl.pos = await pl.props.Get(PLAYER_IFACE, 'Position').then(num);
-      pushState();
-    } catch (e) { /* player vanished mid-poll; NameOwnerChanged handles it */ }
+      const pl = activePlayer();
+      if (!pl || pl.status !== 'Playing') return;
+      Promise.resolve(pl.props.Get(PLAYER_IFACE, 'Position'))
+        .then(num)
+        .then(pos => {
+          if (players.get(pl.name) !== pl) return;
+          pl.pos = pos;
+          pushState();
+        })
+        .catch(() => { /* player vanished mid-poll; NameOwnerChanged handles it */ });
+    } catch (e) {
+      log('poll failed:', e.message);
+    }
   }, 1000);
 }
 
+function stopPolling () {
+  if (!pollT) return;
+  clearInterval(pollT);
+  pollT = null;
+}
+
 async function command (cmd, value) {
-  const pl = activePlayer();
-  if (!pl) return;
-  const p = pl.iface;
   try {
+    const pl = activePlayer();
+    if (!pl) return;
+    const p = pl.iface;
     switch (cmd) {
       case 'playpause': await (pl.status === 'Playing' ? p.Pause() : p.Play()); break;
       case 'play': await p.Play(); break;
@@ -183,38 +299,53 @@ async function command (cmd, value) {
 
 async function setup () {
   bus = dbus.sessionBus();
-  bus.on('error', e => log('bus error:', e.message));
+  bus.on('error', e => log('bus error:', (e && e.message) || e));
 
   const dobj = await bus.getProxyObject('org.freedesktop.DBus', '/org/freedesktop/DBus');
   const dIf = dobj.getInterface('org.freedesktop.DBus');
 
   dIf.on('NameOwnerChanged', (name, oldOwner, newOwner) => {
-    if (!name.startsWith(MPRIS_PREFIX)) return;
-    if (newOwner) addPlayer(name);
-    else removePlayer(name);
+    try {
+      if (!name || !String(name).startsWith(MPRIS_PREFIX)) return;
+      if (newOwner) {
+        addPlayer(name).catch(e => log('add failed:', e && e.message));
+      } else {
+        removePlayer(name);
+      }
+    } catch (e) {
+      log('NameOwnerChanged failed:', e && e.message);
+    }
   });
 
   const names = await dIf.ListNames();
   for (const n of names) if (n.startsWith(MPRIS_PREFIX)) await addPlayer(n);
   log('players at startup:', [...players.keys()].join(', ') || '(none)');
-  startPolling();
+  if (players.size) startPolling();
 }
 
 function init (webContents) {
   wc = webContents;
   if (started) {
     lastHash = '';
-    pushState();
+    pushState(true);
     return;
   }
   started = true;
 
   ipcMain.on('shiru:media-command', (event, msg) => {
-    if (event.sender !== wc) return;
-    command(msg && msg.cmd, msg && msg.value);
+    try {
+      if (event.sender !== wc) return;
+      command(msg && msg.cmd, msg && msg.value).catch(e => log('command failed:', e && e.message));
+    } catch (e) {
+      log('ipc failed:', e && e.message);
+    }
   });
 
-  setup().catch(e => log('setup failed:', e.message));
+  setup().catch(e => {
+    log('setup failed:', (e && e.message) || e);
+    /* Keep the renderer from showing a stale media pill after a bus failure. */
+    pushState(true);
+  });
 }
 
 module.exports = { init };

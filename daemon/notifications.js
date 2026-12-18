@@ -26,7 +26,11 @@ const notifications = new Map();   // dbusId -> { app, title, body, u, actions, 
 let nextId = 1;
 
 function send (channel, payload) {
-  if (wc && !wc.isDestroyed()) wc.send(channel, payload);
+  try {
+    if (wc && !wc.isDestroyed()) wc.send(channel, payload);
+  } catch (e) {
+    log('send failed:', e.message);
+  }
 }
 
 function log (...args) { console.log('[notifications]', ...args); }
@@ -45,52 +49,81 @@ class NotificationsInterface extends Interface {
   }
 
   Notify (app_name, replaces_id, app_icon, summary, body, actions, hints, expire_timeout) {
-    let id = Number(replaces_id) || 0;
-    if (!(id > 0 && notifications.has(id))) id = nextId++;
-    const acts = [];
-    let hasDefaultAction = false;
-    for (let i = 0; i + 1 < (actions || []).length; i += 2) {
-      const key = String(actions[i]);
-      const label = String(actions[i + 1]);
-      if (key === 'default') hasDefaultAction = true;
-      else acts.push({ id: key, label });
+    try {
+      let id = Number(replaces_id) || 0;
+      if (!(id > 0 && notifications.has(id))) id = nextId++;
+      const acts = [];
+      let hasDefaultAction = false;
+      for (let i = 0; i + 1 < (actions || []).length; i += 2) {
+        const key = String(actions[i]);
+        const label = String(actions[i + 1]);
+        if (key === 'default') hasDefaultAction = true;
+        else acts.push({ id: key, label });
+      }
+      const n = {
+        app: String(app_name || ''),
+        title: String(summary || ''),
+        body: String(body || ''),
+        u: urgencyOf(hints),
+        actions: acts,
+        hasDefaultAction
+      };
+      notifications.set(id, n);
+      send('shiru:notify', { dbusId: id, ...n });
+      log('Notify', JSON.stringify({ id, app: n.app, title: n.title, u: n.u, actions: acts.length, hasDefaultAction }));
+      return id;
+    } catch (e) {
+      log('Notify failed:', e.message);
+      return 0;
     }
-    const n = {
-      app: String(app_name || ''),
-      title: String(summary || ''),
-      body: String(body || ''),
-      u: urgencyOf(hints),
-      actions: acts,
-      hasDefaultAction
-    };
-    notifications.set(id, n);
-    send('shiru:notify', { dbusId: id, ...n });
-    log('Notify', JSON.stringify({ id, app: n.app, title: n.title, u: n.u, actions: acts.length, hasDefaultAction }));
-    return id;
   }
 
   CloseNotification (id) {
-    id = Number(id);
-    notifications.delete(id);
-    this.NotificationClosed(id, 3);
-    send('shiru:notify-close', { dbusId: id, reason: 3 });
-    log('CloseNotification', id);
+    try {
+      id = Number(id);
+      notifications.delete(id);
+      this.NotificationClosed(id, 3);
+      send('shiru:notify-close', { dbusId: id, reason: 3 });
+      log('CloseNotification', id);
+    } catch (e) {
+      log('CloseNotification failed:', e.message);
+    }
   }
 
   GetCapabilities () {
-    return ['body', 'body-markup', 'actions', 'persistence'];
+    try {
+      return ['body', 'body-markup', 'actions', 'persistence'];
+    } catch (e) {
+      log('GetCapabilities failed:', e.message);
+      return [];
+    }
   }
 
   GetServerInformation () {
-    return ['Shiru Island', 'shiru', '0.1.0', '1.2'];
+    try {
+      return ['Shiru Island', 'shiru', '0.1.0', '1.2'];
+    } catch (e) {
+      log('GetServerInformation failed:', e.message);
+      return ['Shiru Island', 'shiru', '0.1.0', '1.2'];
+    }
   }
 
   NotificationClosed (id, reason) {
-    return [id, reason];
+    try {
+      return [Number(id) || 0, Number(reason) || 0];
+    } catch (e) {
+      log('NotificationClosed failed:', e.message);
+      return [0, 0];
+    }
   }
 
   ActionInvoked (id, action) {
-    return [id, action];
+    try {
+      return [Number(id) || 0, String(action || '')];
+    } catch (e) {
+      log('ActionInvoked failed:', e.message);
+      return [0, ''];
+    }
   }
 }
 NotificationsInterface.configureMembers({
@@ -149,18 +182,29 @@ async function claimName () {
 }
 
 async function setup () {
-  bus = dbus.sessionBus();
+  try {
+    bus = dbus.sessionBus();
+  } catch (e) {
+    log('cannot create session bus:', e.message);
+    return;
+  }
   log('bus unique name', bus.name || '(pending)');
   iface = new NotificationsInterface();
-  bus.on('error', e => log('bus error:', e.message));
+  bus.on('error', e => log('bus error:', (e && e.message) || e));
 
   const dobj = await bus.getProxyObject('org.freedesktop.DBus', '/org/freedesktop/DBus');
   dbusIface = dobj.getInterface('org.freedesktop.DBus');
 
   dbusIface.on('NameOwnerChanged', (name, oldOwner, newOwner) => {
-    if (name !== NAME) return;
-    log('NameOwnerChanged', JSON.stringify({ oldOwner, newOwner }));
-    if (newOwner === '' || newOwner === bus.name) claimName();
+    try {
+      if (name !== NAME) return;
+      log('NameOwnerChanged', JSON.stringify({ oldOwner, newOwner }));
+      if (newOwner === '' || newOwner === bus.name) {
+        claimName().catch(e => log('claimName failed:', (e && e.message) || e));
+      }
+    } catch (e) {
+      log('NameOwnerChanged failed:', e.message);
+    }
   });
 
   try {
@@ -178,33 +222,45 @@ function init (webContents) {
   started = true;
 
   ipcMain.on('shiru:notify-dismiss', (event, dbusId) => {
-    if (event.sender !== wc || !iface) return;
-    const id = Number(dbusId);
-    notifications.delete(id);
-    iface.NotificationClosed(id, 2);
-    send('shiru:notify-close', { dbusId: id, reason: 2 });
-    log('dismissed', id);
+    try {
+      if (event.sender !== wc || !iface) return;
+      const id = Number(dbusId);
+      notifications.delete(id);
+      iface.NotificationClosed(id, 2);
+      send('shiru:notify-close', { dbusId: id, reason: 2 });
+      log('dismissed', id);
+    } catch (e) {
+      log('dismiss failed:', e.message);
+    }
   });
 
   ipcMain.on('shiru:notify-action', (event, payload) => {
-    if (event.sender !== wc || !iface) return;
-    const id = Number(payload && payload.dbusId);
-    const actionId = String((payload && payload.actionId) || '');
-    iface.ActionInvoked(id, actionId);
-    notifications.delete(id);
-    iface.NotificationClosed(id, 2);
-    send('shiru:notify-close', { dbusId: id, reason: 2 });
-    log('action', actionId, 'on', id);
+    try {
+      if (event.sender !== wc || !iface) return;
+      const id = Number(payload && payload.dbusId);
+      const actionId = String((payload && payload.actionId) || '');
+      iface.ActionInvoked(id, actionId);
+      notifications.delete(id);
+      iface.NotificationClosed(id, 2);
+      send('shiru:notify-close', { dbusId: id, reason: 2 });
+      log('action', actionId, 'on', id);
+    } catch (e) {
+      log('action failed:', e.message);
+    }
   });
 
   ipcMain.on('shiru:notify-clear-all', (event) => {
-    if (event.sender !== wc || !iface) return;
-    for (const id of notifications.keys()) iface.NotificationClosed(id, 2);
-    log('cleared', notifications.size, 'notification(s)');
-    notifications.clear();
+    try {
+      if (event.sender !== wc || !iface) return;
+      for (const id of notifications.keys()) iface.NotificationClosed(id, 2);
+      log('cleared', notifications.size, 'notification(s)');
+      notifications.clear();
+    } catch (e) {
+      log('clear-all failed:', e.message);
+    }
   });
 
-  setup().catch(e => log('setup failed:', e.message));
+  setup().catch(e => log('setup failed:', (e && e.message) || e));
 }
 
 module.exports = { init };
