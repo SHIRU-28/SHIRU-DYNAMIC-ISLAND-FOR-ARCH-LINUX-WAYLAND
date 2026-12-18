@@ -419,7 +419,7 @@ function items(){const a=[],m=S.media;
  S.xf.forEach((x,i)=>{const ac=x.st==='fail'?'#EF4444':x.st==='done'?'#00D100':'#38BDF8',g=x.st==='fail'?'x':x.st==='done'?'check':x.kind==='dl'?'down':'folder';
   a.push({k:'x'+x.id,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('xf')})});
  if(S.timer){const l=Math.max(0,S.timer.end-now());a.push({k:'timer',ac:'#38BDF8',tx:'Focus '+mmss(Math.ceil(l/1000)),pct:100-l/S.timer.tot*100,h:`${ic('timer',14,'#38BDF8')}<span class="tx"></span><i class="bar"></i>`,click:()=>{S.timer=null;refresh();toast('Focus session ended')}})}
- if(S.upd.show)a.push({k:'upd',ac:'#38BDF8',tx:'Update available',h:`${ic('down',14,'#38BDF8')}<span class="tx"></span><button class="mini" data-a="snooze" aria-label="Snooze update">${ic('x',12)}</button>`,click:()=>{toast('Opening update manager…');snooze()}});
+ if(S.upd.show)a.push({k:'upd',ac:'#38BDF8',tx:'Update available',h:`${ic('down',14,'#38BDF8')}<span class="tx"></span><button class="mini" data-a="snooze" aria-label="Snooze update">${ic('x',12)}</button>`,click:()=>{if(window.shiru&&window.shiru.openUpdates)window.shiru.openUpdates();else toast('Opening update manager…');snooze()}});
  S.tr.forEach(t=>a.push({k:'t'+t.k,ac:t.col,tx:t.label,pct:t.pct,click:t.k==='vol'?()=>togglePanel('sys'):null,h:`${ic(t.ic,14,t.col)}<span class="tx"></span>${t.pct!=null?'<i class="bar"></i>':''}${t.dis?`<button class="mini" data-a="dis" data-id="${t.k}" aria-label="Dismiss">${ic('x',12)}</button>`:''}`}));
  return a}
 function sync(){const list=items();S.map={};list.forEach(i=>S.map[i.k]=i);

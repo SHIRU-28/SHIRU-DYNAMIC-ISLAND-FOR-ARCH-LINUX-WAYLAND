@@ -4,9 +4,10 @@
 // pushes { count, hash } to the renderer. The hash identifies the update set so
 // the UI can decide whether a snooze still applies. Missing checkupdates is not
 // fatal: it logs once and pushes count 0.
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { promisify } = require('util');
 const crypto = require('crypto');
+const { ipcMain } = require('electron');
 
 const execFileP = promisify(execFile);
 const POLL_MS = 30 * 60 * 1000;
@@ -94,6 +95,19 @@ function init (webContents) {
     return;
   }
   started = true;
+  ipcMain.on('shiru:open-updates', (event) => {
+    try {
+      if (event.sender !== wc) return;
+      /* Same destination as the Plasma updates widget: Discover on its
+         Updates page. detached + unref so the island is not the parent. */
+      const child = spawn('plasma-discover', ['--mode', 'Update'], { detached: true, stdio: 'ignore' });
+      child.on('error', e => log('cannot open update manager:', e.message));
+      child.unref();
+      log('opened update manager (plasma-discover --mode Update)');
+    } catch (e) {
+      log('cannot open update manager:', e.message);
+    }
+  });
   check().catch(e => log('check failed:', (e && e.message) || e));
   startTimer();
 }

@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('shiru', {
     onTransfersState: (cb) => ipcRenderer.on('shiru:transfers-state', (_e, s) => cb(s)),
     transferCommand: (cmd) => ipcRenderer.send('shiru:transfer-command', cmd),
     onUpdatesState: (cb) => ipcRenderer.on('shiru:updates-state', (_e, s) => cb(s)),
+    openUpdates: () => ipcRenderer.send('shiru:open-updates'),
     onPrivacyState: (cb) => ipcRenderer.on('shiru:privacy-state', (_e, s) => cb(s)),
     onLockState: (cb) => ipcRenderer.on('shiru:lock-state', (_e, s) => cb(s)),
     _mock_ping: () => ipcRenderer.invoke('shiru:ping'),
