@@ -1,8 +1,17 @@
+<p align="center"><img src="assets/icon-192.png" width="112" alt="Shiru Dynamic Island icon"></p>
+
 # Shiru Dynamic Island
 
-A custom top-center Dynamic Island for **Arch Linux + KDE Plasma 6 + Wayland**.
-Notifications, media, Bluetooth, storage, system status, updates, privacy
-indicators and a focus timer — all in one solid dark pill with a breathing neon-green outline.
+**A Dynamic Island for Linux** - a top-center system widget for **Arch Linux + KDE Plasma 6 + Wayland**
+(running through XWayland). Notifications, media (MPRIS), Bluetooth, storage, battery/Wi-Fi,
+updates, privacy indicators and a focus timer - all in one solid dark pill with a breathing
+neon-green outline. No app window: it runs as a systemd user service and behaves like a panel
+widget, not an application.
+
+[![Arch Linux](https://img.shields.io/badge/Arch%20Linux-AUR-1793d1?logo=archlinux&logoColor=white)](https://aur.archlinux.org/packages/shiru-island-git)
+[![KDE Plasma 6](https://img.shields.io/badge/KDE%20Plasma-6-1d99f3?logo=kde&logoColor=white)](https://kde.org/plasma-desktop/)
+[![Wayland](https://img.shields.io/badge/Wayland-XWayland-ffb000)](https://wayland.freedesktop.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-00D100.svg)](LICENSE)
 
 ![Peek](docs/screenshots/peek.png)
 

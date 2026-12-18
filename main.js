@@ -107,6 +107,7 @@ app.whenReady().then(() => {
        full window while a panel/banner is open). Outside those rects clicks and
        hover pass through natively, without cursor polling. */
     const shapeHelperBin = path.join(__dirname, 'xinputregion');
+    const skipHelperBin = path.join(__dirname, 'x11skip');
     let shapeMode = fs.existsSync(shapeHelperBin);
     let appClosing = false;
     let inputShapeBusy = false;
@@ -123,6 +124,22 @@ app.whenReady().then(() => {
             const xid = h.readUInt32LE(0);
             return xid || null;
         } catch (e) { return null; }
+    }
+    /* Phase 7: a dock window is out of the Overview but still carries no
+       SKIP_TASKBAR state, so the Plasma task manager lists it as an
+       "electron / Dynamic Island" app. Merge the skip atoms in directly
+       (Electron's setSkipTaskbar does not stick for dock windows). */
+    function applySkipStates(w) {
+        if (!skipHelperBin || !fs.existsSync(skipHelperBin) || !w || w.isDestroyed()) return;
+        try {
+            const h = w.getNativeWindowHandle();
+            if (!h || h.length < 4) return;
+            const xid = h.readUInt32LE(0);
+            if (!xid) return;
+            spawnSync(skipHelperBin, [String(xid)], { timeout: 1500, stdio: 'ignore' });
+        } catch (e) {
+            console.log('[main] x11skip failed:', e.message);
+        }
     }
     function shapeArgs(rects) {
         const xid = nativeXid();
@@ -232,6 +249,9 @@ app.whenReady().then(() => {
         /* show without taking keyboard focus: the island is a widget, not an app.
            Clicking it still focuses it (focusable stays true for panels/Escape). */
         win.showInactive();
+        applySkipStates(win);
+        /* KWin/Electron can rewrite _NET_WM_STATE right after mapping: re-apply once. */
+        setTimeout(() => applySkipStates(win), 800);
         console.log('[main] window ready: skipTaskbar re-applied, shown inactive, input mode:', shapeMode ? 'x11-shape' : 'cursor-poll');
     });
 
@@ -454,6 +474,7 @@ app.whenReady().then(() => {
             // panel controls stay clickable. Secondary displays get a full cover.
             o.setAlwaysOnTop(true, 'floating');
             o.setIgnoreMouseEvents(true, { forward: false });
+            applySkipStates(o);   // never listed as an app window (Phase 7)
             o.__ready = false;          // page loaded, safe to show
             o.__showWhenReady = false;  // panel opened while the page was loading
             // Dedicated transparent click-catcher: no island UI, no simulation,

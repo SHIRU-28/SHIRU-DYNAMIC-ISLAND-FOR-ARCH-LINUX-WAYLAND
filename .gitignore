@@ -7,3 +7,4 @@ pkg/
 *.log
 cursorpos
 xinputregion
+x11skip

@@ -28,6 +28,8 @@ build() {
     # X11 ShapeInput helper: restricts input/click-through to capturable rects
     # and keeps hover live over native Wayland surfaces
     gcc -O2 -o xinputregion xinputregion.c -lX11 -lXext
+    # EWMH state helper: keeps the dock window out of the task manager/switcher
+    gcc -O2 -o x11skip x11skip.c -lX11
 }
 
 package() {
@@ -38,6 +40,7 @@ package() {
         "$pkgdir/usr/lib/$_pkgname/"
     install -m755 cursorpos "$pkgdir/usr/lib/$_pkgname/cursorpos"
     install -m755 xinputregion "$pkgdir/usr/lib/$_pkgname/xinputregion"
+    install -m755 x11skip "$pkgdir/usr/lib/$_pkgname/x11skip"
     # never ship the local *.pre-* backups
     find "$pkgdir/usr/lib/$_pkgname" -name '*.pre-*' -delete
 

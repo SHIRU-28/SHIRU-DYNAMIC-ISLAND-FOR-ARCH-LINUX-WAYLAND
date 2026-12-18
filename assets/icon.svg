@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Shiru Dynamic Island">
+  <defs>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- pill -->
+  <rect x="96" y="176" width="320" height="160" rx="80" fill="#111827"/>
+  <rect x="96" y="176" width="320" height="160" rx="80" fill="url(#sheen)"/>
+  <!-- neon ring -->
+  <rect x="96" y="176" width="320" height="160" rx="80" fill="none" stroke="#00D100" stroke-width="12" filter="url(#glow)"/>
+  <!-- media line -->
+  <rect x="152" y="248" width="128" height="16" rx="8" fill="#38BDF8"/>
+  <!-- status ring -->
+  <circle cx="336" cy="256" r="28" fill="none" stroke="#00D100" stroke-width="10"/>
+  <circle cx="336" cy="256" r="28" fill="none" stroke="#111827" stroke-width="10" stroke-dasharray="60 116" stroke-linecap="round" transform="rotate(-90 336 256)"/>
+</svg>
