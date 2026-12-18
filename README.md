@@ -13,7 +13,17 @@ widget, not an application.
 [![Wayland](https://img.shields.io/badge/Wayland-XWayland-ffb000)](https://wayland.freedesktop.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-00D100.svg)](LICENSE)
 
-![Peek](docs/screenshots/peek.png)
+![Shiru Dynamic Island on KDE Plasma - top-center pill with media and notification pills](docs/screenshots/peek.png)
+
+## What is a Dynamic Island for Linux?
+
+A **Dynamic Island** is the pill-shaped, always-visible status area at the top of the
+screen that expands into notifications, media controls and live activities. Shiru
+Dynamic Island brings that idea to the Linux desktop: it is a top-center
+**KDE Plasma widget** for **Arch Linux** that replaces the Plasma notification popup,
+shows the current **MPRIS** media player, Bluetooth devices, storage, battery,
+Wi-Fi/VPN, available **updates**, privacy indicators and a focus timer. It runs
+through **XWayland** on **Wayland** and behaves like a panel/dock - not like an app.
 
 ## Features
 
@@ -34,7 +44,7 @@ widget, not an application.
 
 | Peek | Two-row | Panel | Critical banner |
 |---|---|---|---|
-| ![](docs/screenshots/peek.png) | ![](docs/screenshots/two-row.png) | ![](docs/screenshots/panel.png) | ![](docs/screenshots/banner-critical.png) |
+| ![Island peek with media pill](docs/screenshots/peek.png) | ![Two-row island with transient pills](docs/screenshots/two-row.png) | ![Notification panel](docs/screenshots/panel.png) | ![Critical notification banner](docs/screenshots/banner-critical.png) |
 
 ## Installation (AUR)
 
@@ -57,6 +67,7 @@ Then once:
     npm install
     gcc -O2 -o cursorpos cursorpos.c -lX11
     gcc -O2 -o xinputregion xinputregion.c -lX11 -lXext
+    gcc -O2 -o x11skip x11skip.c -lX11
     npm start
 
 ## Architecture
@@ -79,6 +90,33 @@ Then once:
 - Arch Linux with KDE Plasma 6 on Wayland (the app runs through XWayland)
 - `electron`, `dbus-next` (installed by npm), `libx11`, `libxext`
 - Optional runtime tools used when present: `pacman-contrib` (updates), `bluez`/`bluez-utils` (Bluetooth), `networkmanager` (Wi-Fi/VPN), `upower` (battery), `pipewire-pulse`/`pactl` (mic indicator)
+
+## FAQ
+
+**Is this the same as the iPhone Dynamic Island?**
+It is inspired by it. The iPhone version is a hardware cutout; this is a
+software widget for the Linux desktop that expands from a pill into panels.
+
+**Does it work on GNOME, Hyprland or other desktops?**
+It is built and tested for KDE Plasma 6 on Wayland (through XWayland). Other
+desktops are untested - the notification daemon and MPRIS parts are portable,
+the window/input handling assumes KWin/Wayland.
+
+**Is it a Wayland app?**
+The island is an Electron/XWayland window because X11 input shaping gives exact
+click-through regions; your desktop stays Wayland.
+
+**Does it replace the Plasma notification popups?**
+Yes - it owns `org.freedesktop.Notifications` while running. Stopping the
+service returns notifications to Plasma.
+
+**Where do updates come from?**
+`checkupdates` (pacman-contrib). Clicking the updates pill opens Discover's
+Update page.
+
+**How do I hide it from the task bar?**
+It already hides itself: the window is an X11 dock with skip-taskbar/switcher
+states, so it never appears in the Overview, task bar or Alt-Tab.
 
 ## Known limitations
 

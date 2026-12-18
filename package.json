@@ -1,8 +1,38 @@
 {
   "name": "shiru-island-electron",
   "version": "0.1.0",
-  "description": "Shiru Dynamic Island — Electron shell around the HTML reference",
+  "description": "Shiru Dynamic Island - a Dynamic Island for Linux: a top-center notification, media and system widget for KDE Plasma 6 on Arch Linux (Wayland/XWayland).",
   "main": "main.js",
+  "keywords": [
+    "dynamic-island",
+    "dynamic-island-linux",
+    "linux",
+    "arch-linux",
+    "kde-plasma",
+    "plasma6",
+    "wayland",
+    "xwayland",
+    "electron",
+    "mpris",
+    "notification-daemon",
+    "desktop-widget",
+    "plasma-widget",
+    "media-player",
+    "nowplaying",
+    "bluetooth",
+    "system-monitor",
+    "x11"
+  ],
+  "homepage": "https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND/issues"
+  },
+  "author": "SHIRU",
+  "license": "MIT",
   "scripts": {
     "start": "electron --ozone-platform-hint=x11 .",
     "start-wayland": "electron --ozone-platform=wayland ."
