@@ -1,6 +1,6 @@
 pkgbase = shiru-island-git
 	pkgdesc = Custom top-center Dynamic Island widget for KDE Plasma Wayland
-	pkgver = r11.abff349
+	pkgver = r13.f2eef94
 	pkgrel = 1
 	url = https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND
 	arch = x86_64
