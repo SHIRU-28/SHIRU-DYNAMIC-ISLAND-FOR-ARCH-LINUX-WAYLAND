@@ -71,13 +71,19 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--banD) var(--ez)}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}.gr:not(.on){transition-duration:260ms;transition-timing-function:cubic-bezier(.5,0,.75,.35)}
 #pnl.on{transition-duration:var(--pnD)}
-.bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:140px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin 460ms var(--sp) backwards}@keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96);filter:blur(5px)}}.bn .rc{padding-right:16px}
+.bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin 460ms var(--sp) backwards}@keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96);filter:blur(5px)}}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
 .bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
 .dim{font-size:11px;color:var(--t3)}.el{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
 .bd{font-size:13px;color:var(--t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .bn.exp .bd,.row:hover .bd,.row:focus-within .bd{-webkit-line-clamp:4}
 .acts{display:none;gap:6px;margin-top:6px}.bn.exp .acts,.row:hover .acts,.row:focus-within .acts{display:flex}
+/* long notifications: the expanded pill body scrolls (mouse wheel) instead of hard-cutting the text */
+.bn.exp .bd{-webkit-line-clamp:unset;display:block;max-height:6.2em;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+.bn.exp .bd::-webkit-scrollbar{width:4px}
+.bn.exp .bd::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:2px}
+.bn.exp .bd::-webkit-scrollbar-track{background:transparent}
+.bn.exp .bd.scroll:not(.satend){-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 .pb2,.tb{background:rgba(255,255,255,.08);border:0;border-radius:10px;padding:3px 10px;font-size:12px;cursor:pointer}.pb2:hover,.tb:hover{background:rgba(255,255,255,.16);box-shadow:none;transform:translateY(-1px)}
 .av{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;flex:none}
 /* ===== PANELS ===== */
@@ -507,7 +513,9 @@ function sizeTbar(){const bn=document.querySelector('#banc .bn'),tb=bn&&bn.query
 function wireBanner(){const bn=$('#banc .bn');if(!bn)return;let y0=null,dy=0;
  const tb=bn.querySelector('.tbar'),rs=()=>{if(tb){tb.style.animation='none';void tb.offsetWidth;tb.style.animation=''}};
  const resetDrag=()=>{y0=null;dy=0;bn.style.transition='transform .35s var(--sp),opacity .3s';bn.style.transform='';bn.style.opacity=''};
- bn.onpointerenter=()=>{clearTimeout(banT);bn.classList.add('exp');if(tb)tb.style.animation='none'};bn.onpointerleave=()=>{rs();armBanner()};/* restart from full; never collapses */
+ bn.onpointerenter=()=>{clearTimeout(banT);bn.classList.add('exp');if(tb)tb.style.animation='none';syncBd()};bn.onpointerleave=()=>{rs();armBanner()};/* restart from full; never collapses */
+ const bd=bn.querySelector('.bd'),syncBd=()=>{if(!bd)return;bd.classList.toggle('scroll',bd.scrollHeight>bd.clientHeight+2);bd.classList.toggle('satend',bd.scrollTop+bd.clientHeight>=bd.scrollHeight-2)};if(bd){bd.addEventListener('scroll',syncBd);setTimeout(syncBd,0)};
+ bn.onwheel=e=>{if(!bd)return;bn.classList.add('exp');if(bd.scrollHeight>bd.clientHeight+1){bd.scrollTop+=e.deltaY;e.preventDefault();e.stopPropagation();syncBd()}};
  bn.onpointerdown=e=>{if(e.button!==0||e.target.closest('[data-a]'))return;y0=e.clientY;try{bn.setPointerCapture(e.pointerId)}catch(_){}};
  bn.onpointermove=e=>{if(y0==null)return;dy=e.clientY-y0;bn.style.transition='none';bn.style.transform=`translateY(${dy}px)`;bn.style.opacity=1-Math.min(1,Math.abs(dy)/80)};
  bn.onpointercancel=resetDrag;
