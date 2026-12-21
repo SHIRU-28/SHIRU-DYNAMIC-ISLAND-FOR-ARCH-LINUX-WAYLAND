@@ -84,6 +84,12 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 .bn.exp .bd::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:2px}
 .bn.exp .bd::-webkit-scrollbar-track{background:transparent}
 .bn.exp .bd.scroll:not(.satend){-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+/* history rows: same mechanism on hover/focus, only while the body actually overflows (`.scroll`) */
+.row:is(:hover,:focus-within) .bd.scroll{-webkit-line-clamp:unset;display:block;max-height:6.2em;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+.row:is(:hover,:focus-within) .bd.scroll::-webkit-scrollbar{width:4px}
+.row:is(:hover,:focus-within) .bd.scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:2px}
+.row:is(:hover,:focus-within) .bd.scroll::-webkit-scrollbar-track{background:transparent}
+.row:is(:hover,:focus-within) .bd.scroll:not(.satend){-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 .pb2,.tb{background:rgba(255,255,255,.08);border:0;border-radius:10px;padding:3px 10px;font-size:12px;cursor:pointer}.pb2:hover,.tb:hover{background:rgba(255,255,255,.16);box-shadow:none;transform:translateY(-1px)}
 .av{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;flex:none}
 /* ===== PANELS ===== */
@@ -295,11 +301,14 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* empty states: neutral floating bubble */
 .empty{padding:14px 0;animation:cin .5s var(--sp) both}
 .empty::before{content:'';display:block;width:28px;height:28px;margin:0 auto 10px;border-radius:50%;background:#1F2937;border:1px solid rgba(255,255,255,.08);box-shadow:none;animation:bub 3.4s ease-in-out infinite}
+/* notif empty state: the icon bubble replaces the bare ::before while keeping the same look */
+.empty .ei{display:grid;place-items:center;width:28px;height:28px;margin:0 auto 10px;border-radius:50%;background:#1F2937;border:1px solid rgba(255,255,255,.08);color:#38BDF8;animation:bub 3.4s ease-in-out infinite}
+.empty:has(.ei)::before{display:none}
 @keyframes bub{50%{transform:translateY(-5px) scale(1.06,.95)}}
 /* focus ring */
 :focus-visible{outline:2px solid var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
-@media (prefers-reduced-motion:reduce){.empty::before{animation:none!important}}
-.rm .empty::before{animation:none!important}
+@media (prefers-reduced-motion:reduce){.empty::before,.empty .ei{animation:none!important}}
+.rm .empty::before,.rm .empty .ei{animation:none!important}
 
 /* ===== v8: PERFORMANCE PASS (same look, far less per-frame work) ===== */
 /* 1. Idle animation budget: keep it compositor-only (the solid fill has no backdrop blur to recompute). */
@@ -541,11 +550,16 @@ function dismissBanner(next=true){clearTimeout(banT);if(!S.banner)return;S.banne
 /* the countdown line spans exactly the notification title (canvas-measured, so
    transform animations on the banner cannot skew it) */
 function sizeTbar(){const bn=document.querySelector('#banc .bn'),tb=bn&&bn.querySelector('.tbar'),el=bn&&bn.querySelector('.el');if(!tb||!el||!el.textContent)return;const x=bn.querySelector('[data-a=bx]'),xLeft=x?x.offsetLeft:bn.clientWidth-34;tb.style.left=el.offsetLeft+'px';tb.style.right='auto';tb.style.width=Math.max(24,Math.round(xLeft-el.offsetLeft-3))+'px'}
+/* long-body state shared by the banner and history rows: `scroll` = the body overflows its cap,
+   `satend` = scrolled to the end (hides the bottom fade). Measured with the class applied so the
+   capped/scrollable layout is what gets compared. */
+const bdSync=bd=>{if(!bd)return;bd.classList.add('scroll');const ov=bd.scrollHeight>bd.clientHeight+2;bd.classList.toggle('scroll',ov);bd.classList.toggle('satend',!ov||bd.scrollTop+bd.clientHeight>=bd.scrollHeight-2)};
+const bdSyncAll=root=>(root||document).querySelectorAll('.bd').forEach(bdSync);
 function wireBanner(){const bn=$('#banc .bn');if(!bn)return;let y0=null,dy=0;
  const tb=bn.querySelector('.tbar'),rs=()=>{if(tb){tb.style.animation='none';void tb.offsetWidth;tb.style.animation=''}};
  const resetDrag=()=>{y0=null;dy=0;bn.style.transition='transform .35s var(--sp),opacity .3s';bn.style.transform='';bn.style.opacity=''};
  bn.onpointerenter=()=>{clearTimeout(banT);bn.classList.add('exp');if(tb)tb.style.animation='none';syncBd()};bn.onpointerleave=()=>{rs();armBanner()};/* restart from full; never collapses */
- const bd=bn.querySelector('.bd'),syncBd=()=>{if(!bd)return;bd.classList.toggle('scroll',bd.scrollHeight>bd.clientHeight+2);bd.classList.toggle('satend',bd.scrollTop+bd.clientHeight>=bd.scrollHeight-2)};if(bd){bd.addEventListener('scroll',syncBd);setTimeout(syncBd,0)};
+ const bd=bn.querySelector('.bd'),syncBd=()=>bdSync(bd);if(bd){bd.addEventListener('scroll',syncBd);setTimeout(syncBd,0)};
  bn.onwheel=e=>{if(!bd)return;bn.classList.add('exp');if(bd.scrollHeight>bd.clientHeight+1){bd.scrollTop+=e.deltaY;e.preventDefault();e.stopPropagation();syncBd()}};
  bn.onpointerdown=e=>{if(e.button!==0||e.target.closest('[data-a]'))return;y0=e.clientY;try{bn.setPointerCapture(e.pointerId)}catch(_){}};
  bn.onpointermove=e=>{if(y0==null)return;dy=e.clientY-y0;bn.style.transition='none';bn.style.transform=`translateY(${dy}px)`;bn.style.opacity=1-Math.min(1,Math.abs(dy)/80)};
@@ -553,6 +567,8 @@ function wireBanner(){const bn=$('#banc .bn');if(!bn)return;let y0=null,dy=0;
  bn.onpointerup=e=>{if(y0==null)return;const d=Math.abs(dy);resetDrag();
   if(d>30)dismissBanner();else if(d<5){const b=S.banner;if(b.more){dismissBanner(false);togglePanel('notif')}else{log('default action: focus '+b.app);if(b.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(b.id,'default');dismissBanner()}}}}
 function clearAll(){if(window.shiru&&window.shiru.notifyClearAll)window.shiru.notifyClearAll();undoSnap={h:S.hist.slice(),u:S.unread};S.hist=[];S.unread=0;S.q=[];S.more=0;dismissBanner(false);refresh();toast('Notifications cleared',1)}
+/* dismiss one history entry (X button or Delete/Backspace on a focused row): collapse, then drop it from state */
+function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)}
 /* ===== PANELS ===== */
 const PT={sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',set:'Appearance'};
 function togglePanel(n){if(S.panel===n)return closePanel();if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
@@ -561,7 +577,7 @@ function togglePanel(n){if(S.panel===n)return closePanel();if(S.banner)dismissBa
 function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();setTimeout(showBanner,520)}
 const stag=i=>`style="animation-delay:${Math.min(i,5)*55}ms"`;
 function body(){const p=S.panel;if(p==='sto')return stoBody();const E=m=>`<div class="empty">${m}</div>`;
- if(p==='notif')return{x:(S.dnd?'':`<button class="tb" data-a="mmenu" aria-expanded="${S.muteMenu}">${ic('moon',12)} Mute</button>`)+(S.hist.length?'<button class="tb" data-a="clear">Clear all</button>':''),b:muteBar()+(S.hist.length?S.hist.map((n,i)=>`<div class="card row ${n.u==='critical'?'crit':''}" ${stag(i)} data-id="${n.id}">${av(n.app)}<div class="rc" data-a="nrow" data-id="${n.id}" tabindex="0" style="cursor:pointer"><div class="dim">${esc(n.app)} · ${rel(n.t)}</div><b class="el">${esc(n.title)}</b><div class="bd">${esc(n.body)}</div>${n.acts.length?`<div class="acts">${n.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`:''}</div><button class="ib" data-a="ndis" data-id="${n.id}" aria-label="Dismiss">${ic('x',14)}</button></div>`).join(''):E("No notifications. You're all caught up."))};
+ if(p==='notif')return{x:(S.dnd?'':`<button class="tb" data-a="mmenu" aria-expanded="${S.muteMenu}">${ic('moon',12)} Mute</button>`)+(S.hist.length?'<button class="tb" data-a="clear">Clear all</button>':''),b:muteBar()+(S.hist.length?S.hist.map((n,i)=>`<div class="card row ${n.u==='critical'?'crit':''}" ${stag(i)} data-id="${n.id}">${av(n.app)}<div class="rc" data-a="nrow" data-id="${n.id}" tabindex="0" style="cursor:pointer"><div class="dim">${esc(n.app)} · ${rel(n.t)}</div><b class="el">${esc(n.title)}</b><div class="bd">${esc(n.body)}</div>${n.acts.length?`<div class="acts">${n.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`:''}</div><button class="ib" data-a="ndis" data-id="${n.id}" aria-label="Dismiss">${ic('x',14)}</button></div>`).join(''):`<div class="empty"><span class="ei">${ic('check',16,'#38BDF8')}</span><div>No notifications. You're all caught up.</div></div>`)};
  if(p==='bt'){const d=S.bt.dev;return{b:!S.bt.on?E('Bluetooth off'):d.length?d.map(devRow).join(''):E('No connected devices.')}}
  if(p==='priv'){const titles={mic:'Microphone',cam:'Camera',scr:'Screen sharing'},r=['mic','cam','scr'].filter(k=>S.pv[k]);return{b:r.length?r.map((k,i)=>`<div class="card" ${stag(i)}>${ic(k,18,'#38BDF8')}<div style="flex:1"><b>${titles[k]}</b><div class="dim">${esc((S.pvSrc&&S.pvSrc[k])||'Unknown')}</div></div><span class="dim">Started ${rel(S.pv[k])}</span></div>`).join(''):E('No active privacy sources.')}}
  if(p==='xf'){const ov=S.over.filter(o=>!/^x/.test(o.k));return{b:(S.over.length?'<div class="dim" style="text-align:center">…</div>':'')+ov.map(o=>`<div class="card" ${stag(0)}><span style="flex:1">${o.h.replace(/<button.*?<\/button>/g,'')}</span></div>`).join('')+(S.xf.length?S.xf.map((x,i)=>`<div class="card" ${stag(i)} data-id="${x.id}">${ic(x.kind==='dl'?'down':'folder',18,'#38BDF8')}<div style="flex:1;min-width:0"><b class="el" style="font-size:13px">${esc(mid(x.name,26))}</b><div class="dim" data-pct="${x.id}">${x.st==='fail'?'Failed':x.st==='done'?'Complete':x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'}</div></div>${x.st==='run'?`<button class="pb2" data-a="cancel" data-id="${x.id}">Cancel</button>`:x.st==='done'?`<button class="pb2" data-a="open" data-id="${x.id}">Open</button>`:''}</div>`).join(''):ov.length?'':E('No active transfers.'))}}
@@ -608,6 +624,7 @@ function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('dr
  const h0=$('#pill').offsetHeight;
  $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b>${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc){const nb=$('#pnc .pb');if(nb)nb.scrollTop=sc}
+ requestAnimationFrame(()=>bdSyncAll($('#pnc')));
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows) */
  if(!S.rm&&(sw||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4)$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:340,easing:'cubic-bezier(.32,.72,.24,1)'})}
  if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
@@ -618,6 +635,7 @@ function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(fals
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePanel();else if(S.banner)dismissBanner();return}if(!S.panel)return;
  const ae=document.activeElement,k=ae&&ae.dataset&&ae.dataset.a;
  if((e.key==='Enter'||e.key===' ')&&(k==='dvt'||k==='nrow')){e.preventDefault();return ae.click()}
+ if((e.key==='Delete'||e.key==='Backspace')&&k==='nrow'){e.preventDefault();dismissNotif(ae.dataset.id);return}
  if(k==='seek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;if(S.media){S.media.pos=Math.max(0,Math.min(S.media.dur,S.media.pos+d*5));paintSeek()}return}
  const f=[...$('#pnc').querySelectorAll('button,[tabindex="0"],input')];if(!f.length)return;const i=f.indexOf(document.activeElement);
  if(e.key==='Tab'){e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus({focusVisible:true})}
@@ -629,7 +647,7 @@ isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dat
   mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('sto'),sys:()=>togglePanel('sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
   acc:()=>setAccent(id),setreset:()=>{APPEARANCE.reset();renderPanel(false)},
   nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app))},
-  ndis:()=>{const r=b.closest('.card');r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)},
+  ndis:()=>dismissNotif(id),
   disc:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'disconnect',id:id});else rmDev(+id)},cancel:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'cancel',id:+id});else{S.xf=S.xf.filter(x=>x.id!=id);refresh()}},open:()=>log('open file')}[a]||(()=>0))();return}
  const p=e.target.closest('.pl[data-k]');if(p&&S.map[p.dataset.k]&&S.map[p.dataset.k].click)S.map[p.dataset.k].click()});
 $('#bell').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
@@ -717,6 +735,15 @@ $('#pnc').addEventListener('pointerup',()=>{if(!sk)return;sk.classList.remove('d
    panel re-render mid-drag, …) used to leave the pointer captured and the island in a
    stuck drag state. Any release anywhere clears it. */
 ['pointerup','pointercancel'].forEach(evn=>window.addEventListener(evn,()=>{if(sk){sk.classList.remove('drag');sk=null}},false));
+/* history rows: long bodies reuse the banner's scroll treatment. Delegated once because rows re-render often;
+   only bodies that actually overflow get `.scroll`, so short rows and the panel wheel are untouched. */
+const bdRowOf=t=>t&&t.closest&&t.closest('.row'),bdIn=t=>t&&t.closest&&t.closest('.row .bd');
+$('#pnc').addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('bd'))bdSync(e.target)},{capture:true,passive:true});
+$('#pnc').addEventListener('wheel',e=>{const bd=bdIn(e.target);if(!bd)return;bdSync(bd);if(!bd.classList.contains('scroll'))return;bd.scrollTop+=e.deltaY;e.preventDefault();e.stopPropagation();bdSync(bd)},{passive:false});
+$('#pnc').addEventListener('pointerover',e=>{const r=bdRowOf(e.target);if(r&&!(e.relatedTarget&&r.contains(e.relatedTarget)))bdSync(r.querySelector('.bd'))});
+$('#pnc').addEventListener('pointerout',e=>{const r=bdRowOf(e.target);if(r&&!(e.relatedTarget&&r.contains(e.relatedTarget)))bdSync(r.querySelector('.bd'))});
+$('#pnc').addEventListener('focusin',e=>{const r=bdRowOf(e.target);if(r)bdSync(r.querySelector('.bd'))});
+$('#pnc').addEventListener('focusout',e=>{const r=bdRowOf(e.target);if(r&&!(e.relatedTarget&&r.contains(e.relatedTarget)))bdSync(r.querySelector('.bd'))});
 /* seed history so the center is not empty - mock mode only: with the real
    notification daemon the history starts empty (real ids would collide) */
 if(!(window.shiru&&window.shiru.onNotify))S.hist=[{id:++nid,app:'Mail',title:'Welcome back',body:'Your weekly digest is ready.',u:'normal',acts:[],t:now()-36e5,count:1},{id:++nid,app:'GitHub',title:'Release v2.4 published',body:'Changelog and binaries are available.',u:'normal',acts:[],t:now()-9e7,count:1}];
