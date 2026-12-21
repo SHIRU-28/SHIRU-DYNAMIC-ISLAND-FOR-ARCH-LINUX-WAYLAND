@@ -195,10 +195,10 @@ async function main() {
     b.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     const order = [...document.querySelectorAll('#pnc .tcard[data-sec]')].map((c) => c.dataset.sec);
-    return { chips: document.querySelectorAll('.ticon').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
+    return { chips: document.querySelectorAll('.ticon').length, rems: document.querySelectorAll('.trem').length, first: order[1], storedFirst: TSET.order[1], mediaHidden: !order.includes('media') };
   })()`);
-  check('edit mode: 11 widget icons, 10 remove badges, drag reorders and persists, media stays hidden',
-    editFacts.chips === 11 && editFacts.rems === 10 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
+  check('edit mode: 12 widget icons, 11 remove badges, drag reorders and persists, media stays hidden',
+    editFacts.chips === 12 && editFacts.rems === 11 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
 
   // cancel must revert everything done in edit mode
   const cancelFacts = await win.webContents.executeJavaScript(`(() => {
@@ -256,7 +256,7 @@ async function main() {
     return { dots, p1, p2 };
   })()`);
   check('paging shows 3 sections per page and the dots switch pages',
-    pageFacts.dots === 4 && pageFacts.p1.length === 3 && pageFacts.p2.length === 3 && pageFacts.p1[0] === 'notif' && pageFacts.p2[0] === 'sto', JSON.stringify(pageFacts));
+    pageFacts.dots === 4 && pageFacts.p1.length === 3 && pageFacts.p2.length === 3 && pageFacts.p1[0] === 'overview' && pageFacts.p2[0] === 'agenda', JSON.stringify(pageFacts));
   await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9, width: 440, layouts: {}, collapsed: [] }; true`);
 
   // island theme applied to the pill

@@ -3,6 +3,20 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## V2 Loop 2c - Overview / command center (2026-12-22)
+**Goal:** the reference image's default layout - media and agenda side by side (V2 3.3).
+
+**Done**
+- New Overview section, first in the rail/dock and the default view: a
+  2-column card grid with the now-playing card (artwork, title, progress,
+  controls) and the agenda card. Empty states come from each card.
+- In the edit canvas the Overview card is a plain summary so no element ids
+  are duplicated while every section is rendered at once.
+- Harness assertions updated for the extra section; table/theme baselines
+  regenerated, two runs identical.
+
+**Next:** quick controls in Overview, then the V2 Loop 3 settings registry.
+
 ## V2 Loop 2b - agenda card and calendar source (2026-12-22)
 **Goal:** the reference's agenda card needs real calendar data (V2 3.3).
 
