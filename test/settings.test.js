@@ -45,7 +45,7 @@ test('values are validated and clamped', () => {
 
 test('unknown keys are dropped with a warning', () => {
   const { value, warnings } = normalize({ appearance: { accent: '#EF4444', evil: true }, backdoor: 1 });
-  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'glow', 'pillOpacity']);
+  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'glow', 'pillOpacity', 'theme']);
   assert.ok(!('backdoor' in value));
   assert.strictEqual(warnings.filter((w) => /unknown setting/.test(w)).length, 2);
 });
@@ -207,4 +207,11 @@ test('saved table layouts are validated', () => {
   assert.strictEqual(value.table.layouts.Compact.gap, 4);
   assert.ok(warnings.length >= 3);
   assert.deepStrictEqual(normalize({ table: { layouts: [] } }).value.table.layouts, {});
+});
+
+test('theme ids are validated as short strings', () => {
+  assert.strictEqual(normalize({ appearance: { theme: 'blue' } }).value.appearance.theme, 'blue');
+  assert.strictEqual(normalize({ appearance: { theme: 42 } }).value.appearance.theme, 'default');
+  assert.strictEqual(normalize({ appearance: { theme: 'x'.repeat(25) } }).value.appearance.theme, 'default');
+  assert.strictEqual(normalize({ appearance: { theme: '' } }).value.appearance.theme, 'default');
 });

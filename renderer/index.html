@@ -38,7 +38,7 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 .hid .glow{animation-play-state:paused}.glow.fl{animation:br 4s ease-in-out infinite,fl 700ms ease-out}
 @keyframes br{0%,100%{opacity:var(--glow-op)}50%{opacity:calc(var(--glow-op)*11/7)}}@keyframes fl{30%{opacity:.95;transform:scale(1.06)}}
 /* QML: solid fill + native outline; no backdrop blur. */
-#pill{position:relative;z-index:1;min-height:36px;border-radius:18px;border:0;background:rgba(17,24,39,var(--pill-alpha));overflow:hidden;transition:border-radius 420ms var(--ez)}
+#pill{position:relative;z-index:1;min-height:36px;border-radius:18px;border:0;background:rgba(var(--pill-rgb,17,24,39),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent);overflow:hidden;transition:border-radius 420ms var(--ez),background 260ms ease,box-shadow 260ms ease}
 .two #pill,.pn #pill,.bnr #pill{border-radius:22px}
 /* FRAME RING: a real 3px #00D100 border (antialiased, follows the pill radius)
    whose opacity breathes in sync with the glow - a single colour, no seam, and
@@ -419,14 +419,26 @@ const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
 const hm=s=>{const m=Math.round(s/60);return (m/60|0)+'h '+(m%60)+'m'};
 /* ===== APPEARANCE (persisted theme settings, applied as CSS custom properties) ===== */
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
-const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100};
+/* Island themes: surface tints on top of the accent/glow/opacity knobs. `accent`
+   is only applied when the theme is picked (the swatches still win later).
+   Real desktop blur is not available to an XWayland window, so "glass" is a
+   translucent lit surface, not backdrop blur. */
+const THEMES={
+ default:{n:'Default',v:{}},
+ blue:{n:'Deep blue',accent:'#38BDF8',v:{'--pill-rgb':'8,20,38','--pill-edge':'rgba(56,189,248,.22)'}},
+ forest:{n:'Green',accent:'#00D100',v:{'--pill-rgb':'10,28,18','--pill-edge':'rgba(0,209,0,.2)'}},
+ black:{n:'Pure black',v:{'--pill-rgb':'0,0,0'}},
+ glass:{n:'Liquid glass',v:{'--pill-rgb':'32,38,50','--pill-edge':'rgba(255,255,255,.22)'}}};
+const THEME_VARS=['--pill-rgb','--pill-edge'];
+const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default'};
 /* the glow breathes via an animation: restart it so a changed --glow-op is picked up immediately */
 const restartGlow=()=>{const g=document.querySelector('.glow');if(g){g.style.animation='none';void g.offsetWidth;g.style.animation=''}};
 const APPEARANCE={...DEFAULTS,
  load(){const apply=v=>{if(!v||typeof v!=='object')return;const hit=ACCENTS.find(a=>a[0].toLowerCase()===String(v.accent||'').toLowerCase());if(hit)APPEARANCE.accent=hit[0];
   const g=+v.glow,p=+v.pillOpacity;
   if(Number.isFinite(g))APPEARANCE.glow=Math.max(0,Math.min(100,g));
-  if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p))};
+  if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p));
+  if(typeof v.theme==='string'&&THEMES[v.theme])APPEARANCE.theme=v.theme};
   const bridge=window.shiru;
   if(bridge&&bridge.getSettings){const legacy=(()=>{try{return JSON.parse(localStorage.getItem('shiru.appearance.v1'))}catch(_){return null}})();
    bridge.getSettings().then(s=>{const a=(s&&s.appearance)||{};apply(a);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);
@@ -441,11 +453,11 @@ const APPEARANCE={...DEFAULTS,
     APPEARANCE.apply()}).catch(()=>{});
    if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);APPEARANCE.apply()});return}
   try{apply(JSON.parse(localStorage.getItem('shiru.appearance.v1')))}catch(_){/* no storage or bad JSON: keep defaults */}},
- save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity};
+ save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity,theme:APPEARANCE.theme};
   const bridge=window.shiru;
   if(bridge&&bridge.setSettings){clearTimeout(APPEARANCE._st);APPEARANCE._st=setTimeout(()=>bridge.setSettings({appearance:v}),120);return}
   try{localStorage.setItem('shiru.appearance.v1',JSON.stringify(v))}catch(_){/* storage unavailable: settings stay session-only */}},
- apply(){const r=document.documentElement.style;r.setProperty('--accent',APPEARANCE.accent);r.setProperty('--glow-op',(APPEARANCE.glow/100).toFixed(3));r.setProperty('--pill-alpha',(APPEARANCE.pillOpacity/100).toFixed(3))},
+ apply(){const r=document.documentElement.style,th=THEMES[APPEARANCE.theme]||THEMES.default;THEME_VARS.forEach(k=>r.removeProperty(k));for(const[k,v]of Object.entries(th.v))r.setProperty(k,v);r.setProperty('--accent',APPEARANCE.accent);r.setProperty('--glow-op',(APPEARANCE.glow/100).toFixed(3));r.setProperty('--pill-alpha',(APPEARANCE.pillOpacity/100).toFixed(3))},
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
@@ -669,10 +681,13 @@ function body(){const p=S.panel;if(p==='table')return tableBody();return secBody
 function setBody(){
  const sw=ACCENTS.map(([c,n])=>`<button class="sw" data-a="acc" data-id="${c}" aria-label="${n}" aria-pressed="${APPEARANCE.accent===c}" style="--c:${c}"></button>`).join('');
  const rng=(k,label,min,max,v,unit)=>`<div class="card" style="flex-direction:column;align-items:stretch;gap:7px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">${label}</b><span class="dim" data-v="${k}">${v}${unit}</span></div><input class="rng" type="range" min="${min}" max="${max}" value="${v}" data-k="${k}" aria-label="${label}" style="--v:${(v-min)/(max-min)*100}%"></div>`;
+ const thm=Object.entries(THEMES).map(([id,t])=>`<button class="tb" data-a="thm" data-id="${id}" aria-pressed="${APPEARANCE.theme===id}">${t.n}</button>`).join('');
  return `<div class="card" style="flex-direction:column;align-items:stretch;gap:9px"><b style="font-size:13px">Accent color</b><div class="sw-row">${sw}</div></div>`
+  +`<div class="card" style="flex-direction:column;align-items:stretch;gap:9px"><b style="font-size:13px">Theme</b><div class="sw-row">${thm}</div></div>`
   +rng('glow','Glow intensity',0,100,APPEARANCE.glow,'')
   +rng('pill','Pill opacity',60,100,APPEARANCE.pillOpacity,'%')
   +`<button class="tb" data-a="setreset" style="align-self:center">Reset to defaults</button>`}
+function pickTheme(id){const t=THEMES[id];if(!t)return;APPEARANCE.theme=id;if(t.accent)APPEARANCE.accent=t.accent;APPEARANCE.apply();APPEARANCE.save();renderPanel(false)}
 function setAccent(c){if(!ACCENTS.some(a=>a[0]===c))return;APPEARANCE.accent=c;APPEARANCE.apply();APPEARANCE.save();
  document.querySelectorAll('#pnc .sw').forEach(s=>s.setAttribute('aria-pressed',String(s.dataset.id===c)))}
 function setAppearanceRange(k,v){v=+v;if(!Number.isFinite(v))return;const min=k==='pill'?60:0;
@@ -732,7 +747,7 @@ isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dat
  tsave:()=>{const i=document.getElementById('tname'),base=(i&&i.value.trim())||('Layout '+(Object.keys(TSET.layouts).length+1)),name=base.slice(0,24);TSET.layouts={...TSET.layouts,[name]:{order:tableOrder(),hidden:TSET.hidden.slice(),columns:TSET.columns,gap:TSET.gap}};saveTable();renderPanel(false);toast('Layout "'+name+'" saved')},
  tdefault:()=>{TSET.order=[];TSET.hidden=[];TSET.columns=1;TSET.gap=9;S.hl=null;saveTable();renderPanel(false)},ttoggle:()=>{TSET.hidden=TSET.hidden.includes(id)?TSET.hidden.filter(x=>x!==id):[...TSET.hidden,id];saveTable();renderPanel(false)},close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
   mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('table',b,'sto'),sys:()=>togglePanel('table',b,'sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
-  acc:()=>setAccent(id),setreset:()=>{APPEARANCE.reset();renderPanel(false)},focus:()=>startFocus(+id*60),focusend:()=>{S.timer=null;refresh();toast('Focus session ended')},
+  acc:()=>setAccent(id),thm:()=>pickTheme(id),setreset:()=>{APPEARANCE.reset();renderPanel(false)},focus:()=>startFocus(+id*60),focusend:()=>{S.timer=null;refresh();toast('Focus session ended')},
   nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app));if(n&&n.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(n.id,'default')},
   ndis:()=>dismissNotif(id),
   disc:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'disconnect',id:id});else rmDev(+id)},conn:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'connect',id:id});else{const d=S.bt.dev.find(x=>x.id===id);if(d){d.connected=true;refresh()}}},adapter:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'adapter',value:!S.bt.on});else{S.bt.on=!S.bt.on;refresh()}},cancel:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'cancel',id:+id});else{S.xf=S.xf.filter(x=>x.id!=id);refresh()}},open:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'open',id:+id});else log('open file')}}[a]||(()=>0))();return}

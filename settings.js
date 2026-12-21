@@ -15,6 +15,7 @@ const DEFAULTS = Object.freeze({
     accent: '#00D100', // neon green, the shipped look
     glow: 35, // 0..100 glow intensity
     pillOpacity: 100, // 60..100 pill background opacity
+    theme: 'default', // island surface theme id (renderer knows the list)
   }),
   general: Object.freeze({
     h12: false, // 12-hour clock
@@ -105,6 +106,10 @@ function normalize(raw) {
   if (glow !== undefined) value.appearance.glow = glow;
   const pill = num(a.pillOpacity, 60, 100, 'appearance.pillOpacity');
   if (pill !== undefined) value.appearance.pillOpacity = pill;
+  if (a.theme !== undefined) {
+    if (typeof a.theme === 'string' && a.theme.length > 0 && a.theme.length <= 24) value.appearance.theme = a.theme;
+    else warnings.push(`appearance.theme ${show(a.theme)} is not a theme id; using default`);
+  }
 
   const g = group('general');
   const bool = (v, name) => {

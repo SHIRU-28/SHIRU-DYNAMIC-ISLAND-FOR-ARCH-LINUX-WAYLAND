@@ -136,6 +136,7 @@ async function main() {
   console.log('Capturing states:');
   checkState('idle', await capture(win));
 
+
   // banner: a notification pill with actions and a multi-line body
   await win.webContents.executeJavaScript(`N({id:9001,app:'Mail',title:'Weekly summary',u:'normal',
     body:'Fourteen pull requests were merged and three are waiting for your review. Open the notification center for the full list.',
@@ -215,6 +216,13 @@ async function main() {
   check('two columns with 16px spacing', colFacts.cols === 2 && colFacts.gap === '16px', JSON.stringify(colFacts));
   await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9 }; true`);
 
+  // island theme applied to the pill
+  await win.webContents.executeJavaScript(`pickTheme('blue'); true`);
+  await sleep(400);
+  checkState('theme-blue', await capture(win));
+  await win.webContents.executeJavaScript(`APPEARANCE.theme='default'; APPEARANCE.accent='#00D100'; APPEARANCE.apply(); true`);
+  await sleep(400);
+
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },
@@ -252,10 +260,24 @@ async function main() {
   await sleep(500);
   await freeze();
   checkState('settings-window', await capture(win));
+  const alive = await win.webContents.executeJavaScript(`({ accents: document.querySelectorAll('#swatches .sw').length, themes: document.querySelectorAll('[data-thm]').length, toggles: document.querySelectorAll('[data-g]').length, navs: document.querySelectorAll('[data-nav]').length })`);
+  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 5 && alive.toggles === 3 && alive.navs === 5, JSON.stringify(alive));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
   await sleep(400);
   checkState('settings-window-appearance', await capture(win));
+
+  // theme picker: applies to the preview and restores cleanly
+  const thFacts = await win.webContents.executeJavaScript(`(() => {
+    const btn = (id) => document.querySelector('[data-thm="' + id + '"]');
+    btn('blue').click();
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    const pill = getComputedStyle(document.documentElement).getPropertyValue('--pill-rgb').trim();
+    btn('default').click();
+    apply({ accent: '#00D100' });
+    return { accent, pill };
+  })()`);
+  check('theme picker applies accent + surface to the preview', thFacts.accent === '#38BDF8' && thFacts.pill === '8,20,38', JSON.stringify(thFacts));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="table"]').click(); true`);
   await sleep(400);
@@ -309,6 +331,5 @@ async function main() {
 
 app.whenReady().then(main).catch((err) => {
   console.error(err);
-  process.exitCode = 1;
-  app.quit();
+  app.exit(1); // app.quit() would exit 0 and hide the failure
 });
