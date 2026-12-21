@@ -29,7 +29,9 @@ const DEFAULTS = Object.freeze({
     mutedUntil: 0, // epoch ms; 0 with dnd = muted until turned off
   }),
   pill: Object.freeze({
-    face: 'full', // full | minimal | media (renderer knows the list)
+    face: 'full', // full | minimal | media | auto (renderer knows the list)
+    offsetY: 0, // -20..40 px from the top edge
+    hideDelay: 1000, // 500..5000 ms before the pill auto-hides
   }),
   table: Object.freeze({
     order: Object.freeze([]), // section ids, first shown first; [] = built-in order
@@ -140,6 +142,10 @@ function normalize(raw) {
     if (typeof pl.face === 'string' && pl.face.length > 0 && pl.face.length <= 24) value.pill.face = pl.face;
     else warnings.push(`pill.face ${show(pl.face)} is not a face id; using default`);
   }
+  const offY = num(pl.offsetY, -20, 40, 'pill.offsetY');
+  if (offY !== undefined) value.pill.offsetY = Math.round(offY);
+  const hideDelay = num(pl.hideDelay, 500, 5000, 'pill.hideDelay');
+  if (hideDelay !== undefined) value.pill.hideDelay = Math.round(hideDelay);
 
   const tb = group('table');
   const idList = (v, name) => {

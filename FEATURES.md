@@ -44,9 +44,9 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 
 ## Drop-down table (one table for everything)
 - Left click on the pill opens ONE table with every section together (notifications, media, storage, system, Bluetooth, privacy, transfers, appearance). `npm test` (table)
-- Section icons open the same table with that section highlighted and scrolled into view; clicking the pill again (or Esc / an outside click) closes it. `npm test` (table-highlight) / manual
+- Section icons open their own section panel (as before); only a left click on the pill opens the table. Clicking the pill again (or Esc / an outside click) closes it. `npm test` (icons-vs-pill DOM check) / manual
 - Small settings (gear) button at the top-left of the table opens the settings window (Appearance panel in the browser preview). manual
-- Customize (edit mode): drag cards to reorder, remove a section with its red badge, re-add hidden ones from the chip row, Done leaves the mode. `npm test` (table-edit + DOM check) / manual
+- Customize (edit mode): drag cards to reorder, remove a section with its red badge, re-add hidden ones from the widget icon row (ticked = shown), round cancel (reverts everything) and confirm buttons. `npm test` (table-edit + DOM checks) / manual
 - Saved layouts in edit mode: name + save the current layout, apply or delete a saved one, reset to the default layout. `npm test` (DOM check) / manual
 - Table layout (order, hidden sections, columns, card spacing, saved layouts) is persisted in the settings store. `node --test test/settings.test.js` / manual: restart
 - Columns (1-2) and card spacing (4-24 px) in the settings window's Table section; applied live. `npm test` (table-columns + DOM check, settings-window-table) / manual

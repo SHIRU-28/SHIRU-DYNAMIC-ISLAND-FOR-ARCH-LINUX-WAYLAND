@@ -176,7 +176,7 @@ async function main() {
   checkState('table-focus', await capture(win));
 
   // edit mode: hide one section, show the chips, then reorder by drag and drop
-  await win.webContents.executeJavaScript(`TSET.hidden = ['media']; S.tedit = true; togglePanel('table', null, 'sys'); document.querySelector('#pnc .pb').scrollTop = 1e6; true`);
+  await win.webContents.executeJavaScript(`TSET.hidden = ['media']; togglePanel('table', null, 'sys'); document.querySelector('[data-a="tedit"]').click(); document.querySelector('#pnc .pb').scrollTop = 1e6; true`);
   await sleep(SETTLE);
   checkState('table-edit', await capture(win));
   const editFacts = await win.webContents.executeJavaScript(`(() => {
@@ -186,14 +186,25 @@ async function main() {
     b.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     const order = [...document.querySelectorAll('#pnc .tcard[data-sec]')].map((c) => c.dataset.sec);
-    return { chips: document.querySelectorAll('.tchiprow .tchip').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
+    return { chips: document.querySelectorAll('.ticon').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
   })()`);
-  check('edit mode: 9 chips, 8 remove badges, drag reorders and persists, media stays hidden',
+  check('edit mode: 9 widget icons, 8 remove badges, drag reorders and persists, media stays hidden',
     editFacts.chips === 9 && editFacts.rems === 8 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
+
+  // cancel must revert everything done in edit mode
+  const cancelFacts = await win.webContents.executeJavaScript(`(() => {
+    document.querySelector('[data-a="trem"][data-id="focus"]').click();
+    const hiddenAfterRemove = TSET.hidden.includes('focus');
+    document.querySelector('[data-a="tcancel"]').click();
+    document.querySelectorAll('#toast').forEach((t) => t.remove());
+    return { hiddenAfterRemove, hiddenAfterCancel: TSET.hidden.includes('focus'), restoredOrder: TSET.order.length === 0, stillEditing: S.tedit };
+  })()`);
+  check('cancel reverts edit-mode changes', cancelFacts.hiddenAfterRemove && !cancelFacts.hiddenAfterCancel && cancelFacts.restoredOrder && !cancelFacts.stillEditing, JSON.stringify(cancelFacts));
 
   // saved layouts: save the current layout, change things, apply it back, delete it
   const layFacts = await win.webContents.executeJavaScript(`(() => {
     const click = (sel) => document.querySelector(sel).click();
+    if (!S.tedit) click('[data-a="tedit"]');
     document.querySelector('#tname').value = 'Compact';
     click('[data-a="tsave"]');
     const saved = TSET.layouts.Compact ? TSET.layouts.Compact.hidden.join(',') : null;
@@ -260,6 +271,19 @@ async function main() {
   check('media face shows the track title', /Midnight/.test(medFacts), medFacts);
   await win.webContents.executeJavaScript(`S.media = null; applyPillFace('full'); true`);
   await sleep(400);
+
+  // section icons open their own section; a click on the pill opens the table
+  const navFacts = await win.webContents.executeJavaScript(`(() => {
+    closePanel();
+    document.querySelector('#bell').click();
+    const afterBell = S.panel;
+    closePanel();
+    document.querySelector('#pill').click();
+    const afterPill = S.panel;
+    closePanel();
+    return { afterBell, afterPill };
+  })()`);
+  check('icons open their section, the pill opens the table', navFacts.afterBell === 'notif' && navFacts.afterPill === 'table', JSON.stringify(navFacts));
 
   // auto face follows playback; wheel cycles the faces
   const autoFacts = await win.webContents.executeJavaScript(`(() => {
