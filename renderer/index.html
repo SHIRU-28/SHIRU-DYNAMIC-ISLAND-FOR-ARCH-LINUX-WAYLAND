@@ -181,6 +181,11 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 #toast .tb{pointer-events:auto}
 @keyframes tin{from{opacity:0;transform:translate(-50%,-16px) scale(.86,.72)}}
 .rm *{animation-duration:1ms!important;animation-iteration-count:1!important}.rm .glow,.rm .dot{animation:none!important}
+/* high contrast: brighter secondary text tokens and clearer card edges (opt-in only) */
+body.hc{--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
+:root:has(body.hc){--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
+.hc .tcard,.hc .card{border-color:rgba(255,255,255,.2)}
+.hc .tcard:hover{border-color:rgba(255,255,255,.32)}
 /* ===== CONTROL PANEL ===== */
 /* Harness theme (test harness is not part of the production renderer; these rules keep any re-added harness on-theme) */
 #cp{position:fixed;left:12px;bottom:12px;width:340px;max-height:74vh;overflow:auto;background:#111827;border:1px solid #00D100;border-radius:14px;padding:10px;z-index:20;font-size:11px;color:var(--t1)}
@@ -515,7 +520,7 @@ const APPEARANCE={...DEFAULTS,
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
-const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,etaSec:0,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,smonOn:false,smon:{cpu:0,mem:0,usedMB:0,totalMB:0,rx:0,tx:0},clip:[],clipOn:false,cal:[],calErr:'',calPath:'',tpage:1,tsection:null,quiet:{enabled:false,from:'22:00',to:'08:00'},share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
+const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,etaSec:0,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,smonOn:false,smon:{cpu:0,mem:0,usedMB:0,totalMB:0,rx:0,tx:0},clip:[],clipOn:false,cal:[],calErr:'',calPath:'',tpage:1,tsection:null,quiet:{enabled:false,from:'22:00',to:'08:00'},share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,hc:false,map:{},log:'-',lastRev:0,dbgStrip:false};
 const isl=$('#isl'),top_=$('#top');
 /* pixel-snap: keep the island's edges on whole pixels at rest so the ring + glass corners stay smooth */
 let snapX=0;
@@ -889,7 +894,7 @@ function applyPillOpts(o){if(!o||typeof o!=='object')return;
  if(Number.isFinite(d))C.HIDE=Math.max(500,Math.min(5000,d));
  S.smonOn=!!(o.widgets&&o.widgets.sysmon);S.clipOn=!!(o.widgets&&o.widgets.clipboard);refresh()}
 function cycleFace(){const o=FACES,i=o.indexOf(PSET);applyPillFace(o[(i+1)%o.length]);const br=window.shiru;if(br&&br.setSettings)br.setSettings({pill:{face:PSET}}).catch(()=>{});toast('Pill face: '+PSET)}
-function applyGeneral(g){if(!g||typeof g!=='object')return;S.h12=!!g.h12;S.longDate=!!g.longDate;S.rm=!!g.reducedMotion;document.body.classList.toggle('rm',S.rm);refresh()}
+function applyGeneral(g){if(!g||typeof g!=='object')return;S.h12=!!g.h12;S.longDate=!!g.longDate;S.rm=!!g.reducedMotion;S.hc=!!g.highContrast;document.body.classList.toggle('rm',S.rm);document.body.classList.toggle('hc',S.hc);refresh()}
 function nextTrack(d){if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand(d>0?'next':'prev');return}ti=(ti+d+TRK.length)%TRK.length;setTrack()}
 /* next/prev: directional micro-transition so the track change reads as motion, not a text swap */
 const _nt = nextTrack;

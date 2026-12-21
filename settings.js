@@ -23,6 +23,7 @@ const DEFAULTS = Object.freeze({
     h12: false, // 12-hour clock
     longDate: false, // weekday + month spelled out
     reducedMotion: false, // no animations
+    highContrast: false, // brighter secondary text and clearer card edges
   }),
   notifications: Object.freeze({
     dnd: false, // do not disturb
@@ -152,7 +153,7 @@ function normalize(raw) {
   if (radius !== undefined) value.appearance.radius = Math.round(radius);
 
   const g = group('general');
-  for (const key of ['h12', 'longDate', 'reducedMotion']) {
+  for (const key of ['h12', 'longDate', 'reducedMotion', 'highContrast']) {
     const b = bool(g[key], 'general.' + key);
     if (b !== undefined) value.general[key] = b;
   }

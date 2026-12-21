@@ -134,6 +134,18 @@ async function main() {
   };
   await freeze();
 
+  // high contrast: the hc class brightens the secondary text tokens, then resets
+  const hcFacts = await win.webContents.executeJavaScript(`(() => {
+    const t2 = () => getComputedStyle(document.documentElement).getPropertyValue('--t2').trim();
+    const before = t2();
+    applyGeneral({ highContrast: true });
+    const on = { cls: document.body.classList.contains('hc'), t2: t2() };
+    applyGeneral({ highContrast: false });
+    const off = { cls: document.body.classList.contains('hc'), t2: t2() };
+    return { before, on, off };
+  })()`);
+  check('high contrast adds hc and brightens --t2, off restores it', hcFacts.on.cls && hcFacts.on.t2 !== hcFacts.before && !hcFacts.off.cls && hcFacts.off.t2 === hcFacts.before, JSON.stringify(hcFacts));
+
   console.log('Capturing states:');
   checkState('idle', await capture(win));
 
@@ -571,7 +583,7 @@ async function main() {
   await freeze();
   checkState('settings-window', await capture(win));
   const alive = await win.webContents.executeJavaScript(`({ accents: document.querySelectorAll('#swatches .sw').length, themes: document.querySelectorAll('[data-thm]').length, toggles: document.querySelectorAll('[data-g]').length, navs: document.querySelectorAll('[data-nav]').length })`);
-  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 3 && alive.navs === 8, JSON.stringify(alive));
+  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 4 && alive.navs === 8, JSON.stringify(alive));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
   await sleep(400);
