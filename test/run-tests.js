@@ -551,6 +551,13 @@ async function main() {
   })()`);
   await sleep(400);
   checkState('settings-window-search', await capture(win));
+  const escFacts = await win.webContents.executeJavaScript(`(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const q = document.querySelector('#q');
+    const generalVisible = document.querySelector('section[data-sec="general"]').classList.contains('on');
+    return { empty: q.value === '', generalVisible };
+  })()`);
+  check('Escape clears the settings search', escFacts.empty && escFacts.generalVisible, JSON.stringify(escFacts));
   await collectErrors();
 
   // idle footprint (memory + CPU) after everything settles

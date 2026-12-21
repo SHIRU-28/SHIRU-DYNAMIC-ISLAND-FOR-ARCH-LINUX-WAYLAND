@@ -3,6 +3,10 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## V2 Loop 2f - settings window Escape (2026-12-22)
+- Escape clears the settings search, or closes the window when the search is
+  already empty. DOM check in the harness; npm test green (31 unit tests).
+
 ## V2 Loop 2e - harness message fix (2026-12-22)
 - `checkState` claimed "updated" even for freshly created baselines (it checked
   existence after writing). Now it records existence first.

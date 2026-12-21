@@ -462,6 +462,12 @@ $('#doreset').addEventListener('click',async()=>{
 /* sidebar + search */
 function show(name){$$('nav button[data-nav]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav===name)));$$('section[data-sec]').forEach(s=>s.classList.toggle('on',s.dataset.sec===name));$('#nomatch').hidden=true}
 $$('nav button[data-nav]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.nav)));
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const q=document.querySelector('#q');
+  if(q&&q.value){q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));q.focus()}
+  else window.close();
+});
 $('#q').addEventListener('input',()=>{
   const q=$('#q').value.trim().toLowerCase();
   let any=false;
