@@ -137,8 +137,8 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 .tround:hover{transform:scale(1.08)}
 .tround.cancel{background:rgba(255,255,255,.14);color:var(--t1)}
 .tround.ok{background:var(--accent);color:#04120a}
-.tframe{display:flex;gap:10px;align-items:flex-start}
-.tdock{display:flex;gap:6px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);overflow-x:auto;scrollbar-width:none}
+.tframe{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;flex:none}
+.tdock{display:flex;gap:6px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);overflow-x:auto;scrollbar-width:none;flex:none;position:sticky;bottom:-1px;background:rgba(var(--pill-rgb,17,24,39),.94);z-index:2}
 .tdock::-webkit-scrollbar{display:none}
 .tdockit{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:46px;background:none;border:0;color:var(--t3);font:inherit;font-size:9.5px;cursor:pointer;padding:3px 2px;border-radius:9px;transition:color .15s,background .15s,transform .15s var(--sp)}
 .tdockit:hover{color:var(--t2);background:rgba(255,255,255,.06);transform:translateY(-1px)}
@@ -152,10 +152,10 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 .trailit:hover{background:rgba(255,255,255,.1);color:var(--t2)}
 .trailit:active{transform:scale(.92)}
 .trailit.on{color:var(--t1);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
-.tact{flex:1;min-width:0;animation:tfade .22s var(--ez)}
+.tact{min-width:0;animation:tfade .22s var(--ez)}
 @keyframes tfade{from{opacity:0;transform:translateX(-6px)}}
 .ttitle{font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--t2);margin-right:auto;margin-left:4px}
-.tcard.on{border-color:rgba(255,255,255,.1)}
+.tcard.on{border-color:rgba(255,255,255,.1);width:100%}
 .tpager{display:inline-flex;gap:5px;align-items:center;margin-left:auto}
 .tpdot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.22);cursor:pointer;transition:background .15s,transform .15s var(--sp)}
 .tpdot:hover{transform:scale(1.25)}
@@ -744,13 +744,10 @@ function tableBody(){const ed=S.tedit;
   const active=ids.includes(S.tsection)?S.tsection:ids[0];
   const sec=secBody(active)||{},t=tableTitle(active),co=TSET.collapsed.includes(active);
   const rail=ids.map(id=>`<button class="trailit ${id===active?'on':''}" data-a="tsection" data-id="${id}" role="tab" aria-label="${tableTitle(id)}" aria-selected="${id===active}" aria-controls="tact" title="${tableTitle(id)}">${ic(SEC_ICON[id]||'bell',17)}</button>`).join('');
-  return{b:`<div class="tbar2"><button class="tb" data-a="tset" aria-label="Island Settings" title="Island Settings">${GEAR}</button><span class="ttitle">${t}</span><button class="tb" data-a="tedit">Customize</button></div>
-   <div class="tframe"><div class="trail" role="tablist" aria-orientation="vertical" aria-label="Sections">${rail}</div>
-   <div class="tact" role="tabpanel" aria-label="${t}" id="tact"><div class="tcard on" id="sec-${active}">
-    <div class="th" data-a="tcol" data-id="${active}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${sec.x||''}<i class="chevt ${co?'':'ex'}">${ic('chev',12)}</i></span></div>
-    ${co?'':`<div class="tcb">${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}
-   </div></div>
-   <div class="tdock">${ids.map(id=>`<button class="tdockit ${id===active?'on':''}" data-a="tsection" data-id="${id}" aria-label="${tableTitle(id)}" aria-current="${id===active?'page':'false'}"><span class="tdi">${ic(SEC_ICON[id]||'bell',15)}</span><span class="tdl">${tableTitle(id)}</span></button>`).join('')}<button class="tdockit" data-a="tset" aria-label="Settings"><span class="tdi">${ic('sliders',15)}</span><span class="tdl">Settings</span></button></div>`}}
+  const dock=ids.map(id=>`<button class="tdockit ${id===active?'on':''}" data-a="tsection" data-id="${id}" aria-label="${tableTitle(id)}" aria-current="${id===active?'page':'false'}"><span class="tdi">${ic(SEC_ICON[id]||'bell',15)}</span><span class="tdl">${tableTitle(id)}</span></button>`).join('')+`<button class="tdockit" data-a="tset" aria-label="Settings"><span class="tdi">${ic('sliders',15)}</span><span class="tdl">Settings</span></button>`;
+  return{b:`<div class="tbar2"><button class="tb" data-a="tset" aria-label="Island Settings" title="Island Settings">${GEAR}</button><button class="tb" data-a="tedit">Customize</button></div>
+<div class="tframe"><div class="trail" role="tablist" aria-orientation="vertical" aria-label="Sections">${rail}</div><div class="tact" role="tabpanel" aria-label="${t}" id="tact"><div class="tcard on" id="sec-${active}"><div class="th" data-a="tcol" data-id="${active}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${sec.x||''}<i class="chevt ${co?'':'ex'}">${ic('chev',12)}</i></span></div>${co?'':`<div class="tcb">${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div></div>
+<div class="tdock">${dock}</div>`}}
  const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id);return `<section class="tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}"><div class="th" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!TSET.collapsed.includes(id)}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${s.x||''}<i class="chevt ${TSET.collapsed.includes(id)?'':'ex'}">${ic('chev',12)}</i></span></div>${TSET.collapsed.includes(id)?'':`<div class="tcb">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem" data-a="trem" data-id="${id}" aria-label="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
  const chips=ed?`<div class="tchiprow ticons">${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}<span class="tendbtns"><button class="tround cancel" data-a="tcancel" aria-label="Cancel layout changes">${ic('x',13)}</button><button class="tround ok" data-a="tconfirm" aria-label="Keep layout">${ic('check',13)}</button></span></div>`:'';
  const lays=ed?`<div class="tlayrow">${Object.keys(TSET.layouts).map(n=>`<span class="tlay"><button class="tchip lay" data-a="tapply" data-id="${esc(n)}">${esc(n)}</button><button class="tchip tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}">${ic('x',9)}</button></span>`).join('')}<input class="tinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip" data-a="tsave">Save layout</button><button class="tchip" data-a="tdefault">Reset layout</button></div>`:'';

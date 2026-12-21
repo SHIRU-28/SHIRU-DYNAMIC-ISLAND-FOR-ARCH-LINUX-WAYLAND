@@ -11,6 +11,14 @@ directory; this file is the project history.
   (it used to match every setting name).
 - Each was covered by a harness DOM check; npm test green after every step.
 
+## V2 Loop 2g - dropdown layout fix (2026-12-22)
+- User-reported broken layout: the dock was nested inside the frame (a
+  malformed closing-tag replacement) and the tabpanel had 0 width (flex
+  sizing), squeezing the Overview cards to a sliver.
+- The rail view was rewritten: grid frame (rail | content), correct closing
+  tags, dock sticky at the bottom, duplicate section title removed, card
+  fills its column. Baselines regenerated; npm test green twice.
+
 ## V2 Loop 2f - settings window Escape (2026-12-22)
 - Escape clears the settings search, or closes the window when the search is
   already empty. DOM check in the harness; npm test green (31 unit tests).
