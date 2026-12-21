@@ -224,6 +224,10 @@ a:hover{text-decoration:underline}
               <button class="btn" data-col="2" aria-pressed="false">2 columns</button>
             </div>
           </div>
+          <div class="ctl" data-search="width size panel wide">
+            <div class="lbl"><b>Table width</b><span data-v="twidth"></span></div>
+            <input class="rng" type="range" min="400" max="640" step="10" data-t2="width" aria-label="Table width">
+          </div>
           <div class="ctl" data-search="spacing gap between cards">
             <div class="lbl"><b>Card spacing</b><span data-v="gap"></span></div>
             <input class="rng" type="range" min="4" max="24" data-t="gap" aria-label="Card spacing">
@@ -284,6 +288,7 @@ let cur={...DEFAULTS};
 let gen={...GDEFAULTS};
 const TDEFAULTS={columns:1,gap:9};
 let tbl={...TDEFAULTS};
+let twidth=440;
 let face='full';
 let popts={offsetY:0,hideDelay:1000};
 let pwidgets={sysmon:false,clipboard:false};
@@ -369,6 +374,13 @@ function paintFace(){
   const d=document.querySelector('#mp-date');
   if(d)d.style.display=face==='full'?'':'none';
 }
+function applyTableWidth(w,{write=false}={}){
+  if(Number.isFinite(+w))twidth=Math.max(400,Math.min(640,Math.round(+w)));
+  const i=document.querySelector('[data-t2="width"]');
+  if(i){i.value=twidth;i.style.setProperty('--v',(twidth-400)/240*100+'%')}
+  const l=document.querySelector('[data-v="twidth"]');if(l)l.textContent=twidth+' px';
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{width:twidth}});
+}
 function applyTableCfg(t,{write=false}={}){
   if(!t||typeof t!=='object')return;
   if(Number.isFinite(+t.columns))tbl.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));
@@ -448,6 +460,7 @@ document.querySelectorAll('[data-g]').forEach(i=>i.addEventListener('change',()=
 document.querySelectorAll('[data-col]').forEach(b=>b.addEventListener('click',()=>applyTableCfg({columns:+b.dataset.col},{write:true})));
 document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',()=>applyFace(b.dataset.face,{write:true})));
 document.querySelectorAll('[data-p]').forEach(i=>i.addEventListener('input',()=>applyPillOpts({[i.dataset.p]:+i.value},{write:true})));
+document.querySelector('[data-t2="width"]').addEventListener('input',e=>applyTableWidth(+e.target.value,{write:true}));
 document.querySelectorAll('[data-w]').forEach(i=>i.addEventListener('change',()=>applyPillWidgets({[i.dataset.w]:i.checked},{write:true})));
 document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=>applyQuiet({[i.dataset.q]:i.dataset.q==='enabled'?i.checked:i.value},{write:true})));
 document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()=>applyShortcuts({[i.dataset.sc]:i.dataset.sc==='enabled'?i.checked:i.value.trim()},{write:true})));

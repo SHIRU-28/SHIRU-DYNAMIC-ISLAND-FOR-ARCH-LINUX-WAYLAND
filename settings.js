@@ -51,6 +51,7 @@ const DEFAULTS = Object.freeze({
     collapsed: Object.freeze([]), // section ids shown but folded to their header
     columns: 1, // 1..2 card columns
     gap: 9, // 4..24 px between cards
+    width: 440, // 400..640 px wide table panel
     layouts: Object.freeze({}), // saved presets: name -> { order, hidden, columns, gap }
   }),
 });
@@ -205,6 +206,8 @@ function normalize(raw) {
   if (columns !== undefined) value.table.columns = Math.round(columns);
   const gap = num(tb.gap, 4, 24, 'table.gap');
   if (gap !== undefined) value.table.gap = Math.round(gap);
+  const width = num(tb.width, 400, 640, 'table.width');
+  if (width !== undefined) value.table.width = Math.round(width);
   if (tb.layouts !== undefined) {
     if (!isObject(tb.layouts)) warnings.push('table.layouts is not an object; using default');
     else {

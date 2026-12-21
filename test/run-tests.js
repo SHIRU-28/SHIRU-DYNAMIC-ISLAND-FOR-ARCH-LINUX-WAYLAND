@@ -225,7 +225,7 @@ async function main() {
     return { saved, reapplied, chips, afterDelete: Object.keys(TSET.layouts).length };
   })()`);
   check('saved layouts: save, apply and delete', layFacts.saved === 'media' && layFacts.reapplied === 'media' && layFacts.chips === 1 && layFacts.afterDelete === 0, JSON.stringify(layFacts));
-  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
+  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16, width: 440, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
   await sleep(SETTLE);
   checkState('table-columns', await capture(win));
   const colFacts = await win.webContents.executeJavaScript(`(() => {
@@ -234,7 +234,14 @@ async function main() {
     return { cols: cs.gridTemplateColumns.split(' ').length, gap: cs.gap };
   })()`);
   check('two columns with 16px spacing', colFacts.cols === 2 && colFacts.gap === '16px', JSON.stringify(colFacts));
-  await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9, layouts: {}, collapsed: [] }; true`);
+
+  // wide table: the width setting applies to the island window
+  await win.webContents.executeJavaScript(`setTableWidth(560); renderPanel(false); true`);
+  await sleep(SETTLE);
+  checkState('table-wide', await capture(win));
+  const widthFacts = await win.webContents.executeJavaScript(`(() => { const w = getComputedStyle(document.querySelector('#isl')).width; setTableWidth(440); renderPanel(false); return { w }; })()`);
+  check('table width setting applies (560px)', widthFacts.w === '560px', JSON.stringify(widthFacts));
+  await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9, width: 440, layouts: {}, collapsed: [] }; true`);
 
   // island theme applied to the pill
   await win.webContents.executeJavaScript(`pickTheme('blue'); true`);

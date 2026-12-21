@@ -52,7 +52,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Fold a section from its card header (click or Enter/Space); the folded state survives restarts (`table.collapsed`). `npm test` (DOM check) / manual
 - Saved layouts in edit mode: name + save the current layout, apply or delete a saved one, reset to the default layout. `npm test` (DOM check) / manual
 - Table layout (order, hidden sections, columns, card spacing, saved layouts) is persisted in the settings store. `node --test test/settings.test.js` / manual: restart
-- Columns (1-2) and card spacing (4-24 px) in the settings window's Table section; applied live. `npm test` (table-columns + DOM check, settings-window-table) / manual
+- Columns (1-2), card spacing (4-24 px) and table width (400-640 px) in the settings window's Table section; applied live. `npm test` (table-columns, table-wide + DOM checks, settings-window-table) / manual
 - Media controls, notification actions and middle-click mute still work inside it. manual
 
 ## Panels (single-section views, still available)

@@ -174,6 +174,7 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 /* margin:auto centering (no translateX) keeps edges on whole pixels at rest = crisp outline */
 #isl{left:0;right:0;margin:0 auto;width:340px;transform:none}
 #isl.ld{width:400px}#isl.two{width:416px}#isl.pn,#isl.bnr{width:440px}
+#isl.tbl{width:var(--table-w,440px)}
 #isl.hid{transform:translateY(-14px) scale(.96,.86)}
 #pill{min-height:44px;border-radius:var(--pill-r,22px)}
 .two #pill,.pn #pill,.bnr #pill{border-radius:calc(var(--pill-r,22px) + 4px)}
@@ -599,7 +600,7 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
  /* selected icon for the open panel (subtle underline indicator) */
  const selMap={notif:'bell',sto:'stw',bt:'btb',sys:'sysb',set:'setb'};
  for(const id of ['bell','stw','btb','sysb','setb']){const e=document.getElementById(id);if(e)e.classList.toggle('sel',selMap[S.panel]===id)}
- isl.classList.toggle('hid',!S.vis||S.lock);isl.inert=!S.vis||S.lock;isl.classList.toggle('two',!!two);isl.classList.toggle('pn',!!S.panel);isl.classList.toggle('bnr',!!S.banner&&!S.panel);isl.classList.toggle('ld',S.longDate);
+ isl.classList.toggle('hid',!S.vis||S.lock);isl.inert=!S.vis||S.lock;isl.classList.toggle('two',!!two);isl.classList.toggle('pn',!!S.panel);isl.classList.toggle('tbl',S.panel==='table');isl.classList.toggle('bnr',!!S.banner&&!S.panel);isl.classList.toggle('ld',S.longDate);
  const pn=$('#pnl'),bn=$('#ban');if(pn)pn.inert=!S.panel;if(bn)bn.inert=!S.banner;
  const hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=PFACE==='media'?esc(S.media?mid(S.media.title,18):'Nothing playing'):n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
  const ck=`<b>${hm.replace(':','<u>:</u>')}</b><i></i><span>${dt}</span>`;if(S._ck!==ck){S._ck=ck;$('#clock').innerHTML=ck}
@@ -695,12 +696,13 @@ const GEAR='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="
 const SEC_ICON={notif:'bell',media:'play',sto:'drive',sys:'bat',bt:'bt',priv:'mic',xf:'down',focus:'timer',clip:'clip',set:'sliders'};
 const TABLE_SECS=['notif','media','sto','sys','bt','priv','xf','focus','clip','set'];
 /* user table layout (persisted in the settings store); [] = built-in order */
-let TSET={order:[],hidden:[],columns:1,gap:9,layouts:{},collapsed:[]};
+let TSET={order:[],hidden:[],columns:1,gap:9,width:440,layouts:{},collapsed:[]};
 const tableTitle=id=>id==='media'?'Media':PT[id]||id;
 const tableOrder=()=>{const o=TSET.order.filter(id=>TABLE_SECS.includes(id));for(const id of TABLE_SECS)if(!o.includes(id))o.push(id);return o};
 const tableShown=()=>tableOrder().filter(id=>!TSET.hidden.includes(id));
-function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,columns:TSET.columns,gap:TSET.gap,layouts:TSET.layouts,collapsed:TSET.collapsed}}).catch(()=>{})}
-function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];TSET.order=arr(t.order);TSET.hidden=arr(t.hidden);if(Number.isFinite(+t.columns))TSET.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));if(Number.isFinite(+t.gap))TSET.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);if(S.panel==='table')renderPanel(false)}
+function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,columns:TSET.columns,gap:TSET.gap,width:TSET.width,layouts:TSET.layouts,collapsed:TSET.collapsed}}).catch(()=>{})}
+function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];TSET.order=arr(t.order);TSET.hidden=arr(t.hidden);if(Number.isFinite(+t.columns))TSET.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));if(Number.isFinite(+t.gap))TSET.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);setTableWidth(t.width);if(S.panel==='table')renderPanel(false)}
+function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.min(640,Math.round(+w)));document.documentElement.style.setProperty('--table-w',TSET.width+'px')}
 function moveSec(from,to){const o=tableOrder(),i=o.indexOf(from),j=o.indexOf(to);if(i<0||j<0||i===j)return;o.splice(i,1);o.splice(j,0,from);TSET.order=o;S.movedSec=from;saveTable();renderPanel(false)}
 function tableBody(){const ed=S.tedit;
  const cards=tableShown().map(id=>{const s=secBody(id)||{},t=tableTitle(id);return `<section class="tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}"><div class="th" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!TSET.collapsed.includes(id)}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${s.x||''}<i class="chevt ${TSET.collapsed.includes(id)?'':'ex'}">${ic('chev',12)}</i></span></div>${TSET.collapsed.includes(id)?'':`<div class="tcb">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem" data-a="trem" data-id="${id}" aria-label="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
