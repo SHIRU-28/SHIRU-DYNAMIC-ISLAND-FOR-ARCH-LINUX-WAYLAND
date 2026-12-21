@@ -272,4 +272,25 @@ function init (webContents) {
   });
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): untrack every device/adapter listener and
+   close the system bus. */
+function stop () {
+  for (const path of [...tracked.keys()]) untrackPath(path);
+  try {
+    if (omIface) omIface.removeAllListeners();
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  try {
+    if (bus && typeof bus.disconnect === 'function') bus.disconnect();
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  bus = null;
+  omIface = null;
+  devices.clear();
+  adapterPath = null;
+  adapterOn = false;
+}
+
+module.exports = { init, stop };

@@ -15,6 +15,7 @@ const SCR_EVERY = 10;   // pw-dump is heavier: every ~10s (tick x 1s)
 
 let wc = null;
 let started = false;
+let timer = null;   // 1s poll (cleared on shutdown)
 let tick = 0;
 let lastPush = '';
 let busy = false;
@@ -155,11 +156,17 @@ function init (webContents) {
     return;
   }
   started = true;
-  const t = setInterval(() => {
+  timer = setInterval(() => {
     tickOnce().catch(e => log('tick failed:', e && e.message));
   }, POLL_MS);
-  if (t.unref) t.unref();
+  if (timer.unref) timer.unref();
   tickOnce().catch(e => log('tick failed:', e && e.message));
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): stop the poll. In-flight probes are bounded
+   by their own timeouts and die with the app. */
+function stop () {
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+module.exports = { init, stop };

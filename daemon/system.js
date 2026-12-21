@@ -35,6 +35,8 @@ let batteryProps = null;     // Properties proxy for the current battery
 let batteryHandler = null;   // its PropertiesChanged listener (removed on re-enumerate)
 let tickCount = 0;
 let nmDebounce = 0;
+let tickTimer = null;       // 2s fallback poll (cleared on shutdown)
+let nmProps = null;         // NetworkManager Properties proxy (cleared on shutdown)
 let ticking = false;
 let enumerating = false;
 const loggedOnce = new Set();
@@ -208,6 +210,7 @@ async function setupNetwork () {
     if (!bus) return;
     const nmObj = await bus.getProxyObject(NM_NAME, NM_PATH);
     const props = nmObj.getInterface('org.freedesktop.DBus.Properties');
+    nmProps = props;
     props.on('PropertiesChanged', (iface) => {
       try {
         if (typeof iface !== 'string') return;
@@ -270,9 +273,29 @@ function init (webContents) {
     pushState();
   });
 
-  const t = setInterval(() => { tick().catch(e => logOnce('tick', 'tick failed:', e && e.message)); }, 2000);
-  if (t.unref) t.unref();
+  tickTimer = setInterval(() => { tick().catch(e => logOnce('tick', 'tick failed:', e && e.message)); }, 2000);
+  if (tickTimer.unref) tickTimer.unref();
   tick().catch(e => logOnce('tick', 'tick failed:', e && e.message));
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): stop the poll + debounce, drop every bus
+   listener we own and close the system bus. In-flight nmcli children are
+   bounded by their 5s timeout and die with the app. */
+function stop () {
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  clearTimeout(nmDebounce);
+  nmDebounce = 0;
+  removeBatteryListener();
+  try { if (upower) upower.removeAllListeners(); } catch (e) {}
+  try { if (nmProps) nmProps.removeAllListeners(); } catch (e) {}
+  try {
+    if (bus && typeof bus.disconnect === 'function') bus.disconnect();
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  bus = null;
+  upower = null;
+  nmProps = null;
+}
+
+module.exports = { init, stop };

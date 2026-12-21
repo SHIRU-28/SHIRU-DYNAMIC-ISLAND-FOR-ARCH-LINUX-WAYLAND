@@ -289,9 +289,26 @@ app.whenReady().then(() => {
     // tracking run in the main process and talk to the renderer over IPC.
     // init() is idempotent: a renderer reload only refreshes the target
     // webContents, it never re-registers ipcMain handlers.
+    const DAEMONS = ['notifications', 'mpris', 'bluetooth', 'storage', 'system', 'transfers', 'updates', 'privacy', 'lock'];
+    let daemonsStopped = false;
+    // Real shutdown only (window closed / app quit): each daemon's stop() is
+    // idempotent and clears its own timers, watchers, D-Bus listeners and
+    // child-friendly state. Never called on hide/reload/restart paths.
+    function stopDaemons() {
+        if (daemonsStopped) return;
+        daemonsStopped = true;
+        for (const name of DAEMONS) {
+            try {
+                const d = require('./daemon/' + name);
+                if (typeof d.stop === 'function') d.stop();
+            } catch (e) {
+                console.error('[main] daemon stop failed:', name, '-', e && e.stack ? e.stack : e);
+            }
+        }
+    }
+    app.on('before-quit', stopDaemons);
     win.webContents.on('did-finish-load', () => {
-        const daemons = ['notifications', 'mpris', 'bluetooth', 'storage', 'system', 'transfers', 'updates', 'privacy', 'lock'];
-        for (const name of daemons) {
+        for (const name of DAEMONS) {
             try { require('./daemon/' + name).init(win.webContents); }
             catch (e) { console.error('[main] daemon init failed:', name, '-', e && e.stack ? e.stack : e); }
         }
@@ -612,6 +629,7 @@ app.whenReady().then(() => {
         inputShapePending = null;
         if (cursorHelper) { try { cursorHelper.kill(); } catch (e) {} cursorHelper = null; }
         destroyOverlays();
+        stopDaemons();
     });
 
     win.on('closed', () => { win = null; });

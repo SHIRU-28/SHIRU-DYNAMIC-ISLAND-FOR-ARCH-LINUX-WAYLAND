@@ -263,4 +263,25 @@ function init (webContents) {
   setup().catch(e => log('setup failed:', (e && e.message) || e));
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): drop the NameOwnerChanged subscription and
+   close the session bus. ipcMain handlers live for the process lifetime. */
+function stop () {
+  if (!bus && !dbusIface) return;
+  try {
+    if (dbusIface) dbusIface.removeAllListeners('NameOwnerChanged');
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  try {
+    if (bus && typeof bus.disconnect === 'function') bus.disconnect();
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  bus = null;
+  iface = null;
+  dbusIface = null;
+  exported = false;
+  notifications.clear();
+}
+
+module.exports = { init, stop };

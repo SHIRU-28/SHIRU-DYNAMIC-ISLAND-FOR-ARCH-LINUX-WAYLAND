@@ -66,6 +66,7 @@ const pending = new Set();    // names whose proxy setup is in flight
 const cancelled = new Set();  // names removed while proxy setup was in flight
 let lastHash = '';
 let pollT = null;
+let stopped = false;
 
 function log (...args) { console.log('[mpris]', ...args); }
 
@@ -257,7 +258,7 @@ function removePlayer (name) {
 }
 
 function startPolling () {
-  if (pollT || players.size === 0) return;
+  if (stopped || pollT || players.size === 0) return;
   /* Poll every player, not just the active one: a player can appear as
      Stopped and flip to Playing before our PropertiesChanged listener is
      attached (Brave does exactly this at startup), which would leave its
@@ -381,4 +382,24 @@ function init (webContents) {
   });
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): stop the poll (it is not unref'd, so it would
+   otherwise keep the process alive), drop player listeners and the bus. */
+function stop () {
+  stopped = true;
+  stopPolling();
+  for (const pl of players.values()) {
+    try { pl.props.removeAllListeners(); } catch (e) {}
+    try { pl.iface.removeAllListeners(); } catch (e) {}
+  }
+  players.clear();
+  pending.clear();
+  cancelled.clear();
+  try {
+    if (bus && typeof bus.disconnect === 'function') bus.disconnect();
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  bus = null;
+}
+
+module.exports = { init, stop };

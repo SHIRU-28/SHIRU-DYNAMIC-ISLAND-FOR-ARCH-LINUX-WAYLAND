@@ -120,6 +120,7 @@ async function track (name, path) {
       name0: name,
       path,
       ifaceName,
+      props,   // kept so stop() can drop the PropertiesChanged listener
       meta: { percent: o.percent, processedAmount: o.processedAmount, totalAmount: o.totalAmount }
     };
     jobs.set(key, rec);
@@ -345,4 +346,24 @@ function init (webContents) {
   startDownloads();
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): stop the Downloads watcher/poll, the kuiserver
+   sync poll, drop job + interface listeners and close the session bus. Pending
+   1s "finished job" timeouts are harmless one-shots. */
+function stop () {
+  stopDownloads();
+  if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+  try { if (ks) ks.removeAllListeners(); } catch (e) {}
+  for (const j of jobs.values()) {
+    try { if (j.props) j.props.removeAllListeners('PropertiesChanged'); } catch (e) {}
+  }
+  jobs.clear();
+  try {
+    if (bus && typeof bus.disconnect === 'function') bus.disconnect();
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  bus = null;
+  ks = null;
+}
+
+module.exports = { init, stop };

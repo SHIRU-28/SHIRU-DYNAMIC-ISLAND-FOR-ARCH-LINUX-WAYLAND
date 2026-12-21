@@ -176,4 +176,11 @@ function init (webContents) {
   if (mountTimer.unref) mountTimer.unref();
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): stop both polls. An in-flight `df` child is
+   bounded by its 5s timeout and dies with the app. */
+function stop () {
+  if (timer) { clearInterval(timer); timer = null; }
+  if (mountTimer) { clearInterval(mountTimer); mountTimer = null; }
+}
+
+module.exports = { init, stop };

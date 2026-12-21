@@ -7,6 +7,8 @@ const dbus = require('dbus-next');
 let wc = null;
 let started = false;
 let bus = null;
+let sess = null;    // login1 Session proxy (cleared on shutdown)
+let props = null;   // its Properties proxy (cleared on shutdown)
 let lastLocked = null;
 let lastSent = null;
 
@@ -61,8 +63,8 @@ async function setup () {
   log('session:', sessionPath);
 
   const sObj = await bus.getProxyObject('org.freedesktop.login1', sessionPath);
-  const sess = sObj.getInterface('org.freedesktop.login1.Session');
-  const props = sObj.getInterface('org.freedesktop.DBus.Properties');
+  sess = sObj.getInterface('org.freedesktop.login1.Session');
+  props = sObj.getInterface('org.freedesktop.DBus.Properties');
 
   props.on('PropertiesChanged', (iface, changed) => {
     try {
@@ -102,4 +104,19 @@ function init (webContents) {
   setup().catch(e => log('setup failed:', (e && e.message) || e));
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): drop session/properties listeners and close
+   the system bus. */
+function stop () {
+  try { if (props) props.removeAllListeners('PropertiesChanged'); } catch (e) {}
+  try { if (sess) sess.removeAllListeners(); } catch (e) {}
+  try {
+    if (bus && typeof bus.disconnect === 'function') bus.disconnect();
+  } catch (e) {
+    log('stop failed:', e.message);
+  }
+  bus = null;
+  sess = null;
+  props = null;
+}
+
+module.exports = { init, stop };

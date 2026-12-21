@@ -112,4 +112,10 @@ function init (webContents) {
   startTimer();
 }
 
-module.exports = { init };
+/* Shutdown cleanup (idempotent): stop the 30min poll. An in-flight
+   checkupdates child is bounded by its 60s timeout and dies with the app. */
+function stop () {
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+module.exports = { init, stop };
