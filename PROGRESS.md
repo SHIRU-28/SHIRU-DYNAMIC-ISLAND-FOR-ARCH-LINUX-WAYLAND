@@ -3,6 +3,28 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## V2 Loop 2 - dropdown table and default layout (2026-12-22)
+**Goal:** the dropdown shell as a big command table with a dock (prompt V2 3.1-3.5).
+
+**Done**
+- Default dropdown geometry is now wide and tall: table.width default 860 px
+  (clamped by the window) and a 430 px body, so the header and gear stay put
+  while the content scrolls.
+- Bottom dock in the rail view: one item per visible section plus Settings,
+  each with icon + label, active state and hover lift; horizontal scroll when
+  it overflows. All items do something real (switch section / open settings).
+- Card hover highlight and a dock hover animation.
+- Settings window width slider follows the new 400-860 range.
+
+**Tests:** `npm test` - 29 unit tests, all DOM checks, every table/theme
+baseline regenerated for the new geometry, two consecutive runs identical.
+
+**Known issues / next**
+- The reference's side-by-side media + agenda cards need an agenda data
+  source (local .ics) - next.
+- Dock items are section shortcuts for now; app launchers and custom actions
+  come with the module registry (Loop 4).
+
 ## V2 Loop 1 - new interaction model (2026-12-22)
 **Goal:** one unified dropdown instead of per-icon panels (prompt V2 section 2).
 

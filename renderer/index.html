@@ -138,6 +138,15 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 .tround.cancel{background:rgba(255,255,255,.14);color:var(--t1)}
 .tround.ok{background:var(--accent);color:#04120a}
 .tframe{display:flex;gap:10px;align-items:flex-start}
+.tdock{display:flex;gap:6px;align-items:flex-start;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);overflow-x:auto;scrollbar-width:none}
+.tdock::-webkit-scrollbar{display:none}
+.tdockit{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:46px;background:none;border:0;color:var(--t3);font:inherit;font-size:9.5px;cursor:pointer;padding:3px 2px;border-radius:9px;transition:color .15s,background .15s,transform .15s var(--sp)}
+.tdockit:hover{color:var(--t2);background:rgba(255,255,255,.06);transform:translateY(-1px)}
+.tdockit.on{color:var(--t1)}
+.tdockit.on .tdi{color:var(--accent)}
+.tdi{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.05)}
+.tdl{white-space:nowrap;max-width:56px;overflow:hidden;text-overflow:ellipsis}
+.tcard:hover{border-color:rgba(255,255,255,.16)}
 .trail{display:flex;flex-direction:column;gap:6px;flex:none;padding:2px 0}
 .trailit{width:30px;height:30px;border-radius:9px;border:1px solid transparent;background:rgba(255,255,255,.04);color:var(--t3);display:grid;place-items:center;cursor:pointer;transition:background .18s,color .18s,border-color .18s,transform .15s var(--sp)}
 .trailit:hover{background:rgba(255,255,255,.1);color:var(--t2)}
@@ -188,7 +197,8 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 /* margin:auto centering (no translateX) keeps edges on whole pixels at rest = crisp outline */
 #isl{left:0;right:0;margin:0 auto;width:340px;transform:none}
 #isl.ld{width:400px}#isl.two{width:416px}#isl.pn,#isl.bnr{width:440px}
-#isl.tbl{width:var(--table-w,440px)}
+#isl.tbl{width:var(--table-w,860px)}
+#isl.tbl .pb{max-height:430px}
 #isl.hid{transform:translateY(-14px) scale(.96,.86)}
 #pill{min-height:44px;border-radius:var(--pill-r,22px)}
 .two #pill,.pn #pill,.bnr #pill{border-radius:calc(var(--pill-r,22px) + 4px)}
@@ -710,7 +720,7 @@ const GEAR='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="
 const SEC_ICON={notif:'bell',media:'play',sto:'drive',sys:'bat',bt:'bt',priv:'mic',xf:'down',focus:'timer',clip:'clip',set:'sliders'};
 const TABLE_SECS=['notif','media','sto','sys','bt','priv','xf','focus','clip','set'];
 /* user table layout (persisted in the settings store); [] = built-in order */
-let TSET={order:[],hidden:[],columns:1,gap:9,width:440,perPage:0,layouts:{},collapsed:[]};
+let TSET={order:[],hidden:[],columns:1,gap:9,width:860,perPage:0,layouts:{},collapsed:[]};
 const tableTitle=id=>id==='media'?'Media':PT[id]||id;
 const tableOrder=()=>{const o=TSET.order.filter(id=>TABLE_SECS.includes(id));for(const id of TABLE_SECS)if(!o.includes(id))o.push(id);return o};
 const tableShown=()=>tableOrder().filter(id=>!TSET.hidden.includes(id));
@@ -719,7 +729,7 @@ const tablePages=()=>!TSET.perPage?1:Math.max(1,Math.ceil(tableShown().length/TS
 const tablePaged=()=>{const l=tableShown();if(!TSET.perPage)return l;const n=tablePages(),pg=Math.min(Math.max(1,S.tpage),n);return l.slice((pg-1)*TSET.perPage,pg*TSET.perPage)};
 function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,columns:TSET.columns,gap:TSET.gap,width:TSET.width,layouts:TSET.layouts,collapsed:TSET.collapsed}}).catch(()=>{})}
 function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];TSET.order=arr(t.order);TSET.hidden=arr(t.hidden);if(Number.isFinite(+t.columns))TSET.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));if(Number.isFinite(+t.gap))TSET.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);setTableWidth(t.width);if(S.panel==='table')renderPanel(false)}
-function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.min(640,Math.round(+w)));document.documentElement.style.setProperty('--table-w',TSET.width+'px')}
+function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.min(860,Math.round(+w)));document.documentElement.style.setProperty('--table-w',TSET.width+'px')}
 function moveSec(from,to){const o=tableOrder(),i=o.indexOf(from),j=o.indexOf(to);if(i<0||j<0||i===j)return;o.splice(i,1);o.splice(j,0,from);TSET.order=o;S.movedSec=from;saveTable();renderPanel(false)}
 function tableBody(){const ed=S.tedit;
  if(!ed){const ids=tableShown();if(!ids.length)return{b:'<div class="empty">Every section is hidden. Use Customize to bring some back.</div>'};
@@ -732,7 +742,8 @@ function tableBody(){const ed=S.tedit;
    <div class="tact" role="tabpanel" aria-label="${t}"><div class="tcard on" id="sec-${active}">
     <div class="th" data-a="tcol" data-id="${active}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${sec.x||''}<i class="chevt ${co?'':'ex'}">${ic('chev',12)}</i></span></div>
     ${co?'':`<div class="tcb">${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}
-   </div></div></div>`}}
+   </div></div>
+   <div class="tdock">${ids.map(id=>`<button class="tdockit ${id===active?'on':''}" data-a="tsection" data-id="${id}" aria-label="${tableTitle(id)}"><span class="tdi">${ic(SEC_ICON[id]||'bell',15)}</span><span class="tdl">${tableTitle(id)}</span></button>`).join('')}<button class="tdockit" data-a="tset" aria-label="Settings"><span class="tdi">${ic('sliders',15)}</span><span class="tdl">Settings</span></button></div>`}}
  const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id);return `<section class="tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}"><div class="th" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!TSET.collapsed.includes(id)}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${s.x||''}<i class="chevt ${TSET.collapsed.includes(id)?'':'ex'}">${ic('chev',12)}</i></span></div>${TSET.collapsed.includes(id)?'':`<div class="tcb">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem" data-a="trem" data-id="${id}" aria-label="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
  const chips=ed?`<div class="tchiprow ticons">${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}<span class="tendbtns"><button class="tround cancel" data-a="tcancel" aria-label="Cancel layout changes">${ic('x',13)}</button><button class="tround ok" data-a="tconfirm" aria-label="Keep layout">${ic('check',13)}</button></span></div>`:'';
  const lays=ed?`<div class="tlayrow">${Object.keys(TSET.layouts).map(n=>`<span class="tlay"><button class="tchip lay" data-a="tapply" data-id="${esc(n)}">${esc(n)}</button><button class="tchip tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}">${ic('x',9)}</button></span>`).join('')}<input class="tinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip" data-a="tsave">Save layout</button><button class="tchip" data-a="tdefault">Reset layout</button></div>`:'';

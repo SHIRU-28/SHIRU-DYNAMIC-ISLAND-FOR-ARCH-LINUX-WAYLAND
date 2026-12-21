@@ -47,6 +47,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 ## Drop-down table (one table for everything)
 - V2: every pill icon (and the pill itself) opens the ONE dropdown - icons select their section inside it, never a separate panel. `npm test` (DOM check)
 - Inside the dropdown an icon rail switches one section at a time, in place. `npm test` (rail DOM check) / manual
+- The dropdown is a big command table by default (860 px wide, 430 px body, clamped to the window) with a bottom dock of section shortcuts + Settings. `npm test` (table, table-wide) / manual
 - `Customize` still opens the all-sections canvas for reordering/removing/adding, layouts, columns, spacing, width and pages. `npm test` (table-edit, table-columns, table-pages...)
 - Left click on the pill opens ONE table with every section together (notifications, media, storage, system, Bluetooth, privacy, transfers, appearance). `npm test` (table)
 - Section icons open their own section panel (as before); only a left click on the pill opens the table. Clicking the pill again (or Esc / an outside click) closes it. `npm test` (icons-vs-pill DOM check) / manual

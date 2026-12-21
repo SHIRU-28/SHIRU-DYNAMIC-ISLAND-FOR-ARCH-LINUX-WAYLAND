@@ -230,7 +230,7 @@ a:hover{text-decoration:underline}
           </div>
           <div class="ctl" data-search="width size panel wide">
             <div class="lbl"><b>Table width</b><span data-v="twidth"></span></div>
-            <input class="rng" type="range" min="400" max="640" step="10" data-t2="width" aria-label="Table width">
+            <input class="rng" type="range" min="400" max="860" step="10" data-t2="width" aria-label="Table width">
           </div>
           <div class="ctl" data-search="spacing gap between cards">
             <div class="lbl"><b>Card spacing</b><span data-v="gap"></span></div>
@@ -292,7 +292,7 @@ let cur={...DEFAULTS};
 let gen={...GDEFAULTS};
 const TDEFAULTS={columns:1,gap:9};
 let tbl={...TDEFAULTS};
-let twidth=440;
+let twidth=860;
 let tperpage=0;
 let face='full';
 let popts={offsetY:0,hideDelay:1000};
@@ -387,9 +387,9 @@ function applyPerPage(v,{write=false}={}){
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{perPage:tperpage}});
 }
 function applyTableWidth(w,{write=false}={}){
-  if(Number.isFinite(+w))twidth=Math.max(400,Math.min(640,Math.round(+w)));
+  if(Number.isFinite(+w))twidth=Math.max(400,Math.min(860,Math.round(+w)));
   const i=document.querySelector('[data-t2="width"]');
-  if(i){i.value=twidth;i.style.setProperty('--v',(twidth-400)/240*100+'%')}
+  if(i){i.value=twidth;i.style.setProperty('--v',(twidth-400)/460*100+'%')}
   const l=document.querySelector('[data-v="twidth"]');if(l)l.textContent=twidth+' px';
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{width:twidth}});
 }
