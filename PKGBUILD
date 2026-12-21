@@ -36,7 +36,7 @@ package() {
     cd "$srcdir/$pkgname"
 
     install -d "$pkgdir/usr/lib/$_pkgname"
-    cp -r main.js preload.js settings.js package.json renderer settings-window daemon node_modules \
+    cp -r main.js preload.js settings.js settings-registry.js package.json renderer settings-window daemon node_modules \
         "$pkgdir/usr/lib/$_pkgname/"
     install -m755 cursorpos "$pkgdir/usr/lib/$_pkgname/cursorpos"
     install -m755 xinputregion "$pkgdir/usr/lib/$_pkgname/xinputregion"

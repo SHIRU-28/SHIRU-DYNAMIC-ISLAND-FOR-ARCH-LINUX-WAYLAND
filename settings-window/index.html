@@ -138,62 +138,12 @@ a:hover{text-decoration:underline}
 
       <section data-sec="appearance">
         <h2>Appearance</h2>
-        <div class="card">
-          <div class="ctl" data-search="accent color theme swatch">
-            <div class="lbl"><b>Accent color</b></div>
-            <div class="sw-row" id="swatches"></div>
-          </div>
-          <div class="ctl" data-search="theme style look surface">
-            <div class="lbl"><b>Theme</b></div>
-            <div class="sw-row" id="themes"></div>
-          </div>
-          <div class="ctl" data-search="custom pill colour color surface">
-            <div class="lbl"><b>Custom pill colour</b></div>
-            <div style="display:flex;gap:8px;align-items:center"><input type="color" id="pillcolor" aria-label="Custom pill colour"><button class="btn" id="colreset">Use theme colour</button></div>
-          </div>
-          <div class="ctl" data-search="radius corners round">
-            <div class="lbl"><b>Pill radius</b><span data-v="radius"></span></div>
-            <input class="rng" type="range" min="14" max="30" data-t="radius" aria-label="Pill radius">
-          </div>
-          <div class="ctl" data-search="glow intensity brightness">
-            <div class="lbl"><b>Glow intensity</b><span data-v="glow"></span></div>
-            <input class="rng" type="range" min="0" max="100" data-k="glow" aria-label="Glow intensity">
-          </div>
-          <div class="ctl" data-search="pill opacity transparency background">
-            <div class="lbl"><b>Pill opacity</b><span data-v="pill"></span></div>
-            <input class="rng" type="range" min="60" max="100" data-k="pill" aria-label="Pill opacity">
-          </div>
-        </div>
+        <div class="card" id="appearance-controls"></div>
       </section>
 
       <section data-sec="pill">
         <h2>Pill</h2>
-        <div class="card">
-          <div class="ctl" data-search="pill face layout minimal media clock">
-            <div class="lbl"><b>Pill face</b></div>
-            <div class="seg" role="group" aria-label="Pill face">
-              <button class="btn" data-face="full" aria-pressed="true">Full</button>
-              <button class="btn" data-face="minimal" aria-pressed="false">Minimal</button>
-              <button class="btn" data-face="media" aria-pressed="false">Media</button>
-              <button class="btn" data-face="auto" aria-pressed="false">Auto</button>
-            </div>
-            <div class="hint">Minimal hides the icon row; Media shows the current track instead of the date; Auto follows playback. Scroll over the pill to cycle them.</div>
-          </div>
-          <div class="ctl" data-search="offset position top margin move">
-            <div class="lbl"><b>Vertical offset</b><span data-v="offsetY"></span></div>
-            <input class="rng" type="range" min="-20" max="40" data-p="offsetY" aria-label="Vertical offset">
-          </div>
-          <div class="ctl" data-search="widget system monitor cpu ram network speed">
-            <div class="tog"><div class="tt"><b>System monitor widget</b><span>CPU, RAM and network speed in the pill and the System panel</span></div><input class="sw2" type="checkbox" data-w="sysmon" aria-label="System monitor widget"></div>
-          </div>
-          <div class="ctl" data-search="clipboard history copy paste privacy">
-            <div class="tog"><div class="tt"><b>Clipboard history</b><span>Keeps the last 20 copies in memory on this PC only (cleared on restart)</span></div><input class="sw2" type="checkbox" data-w="clipboard" aria-label="Clipboard history"></div>
-          </div>
-          <div class="ctl" data-search="hide delay timeout auto hide">
-            <div class="lbl"><b>Auto-hide delay</b><span data-v="hideDelay"></span></div>
-            <input class="rng" type="range" min="500" max="5000" step="100" data-p="hideDelay" aria-label="Auto-hide delay">
-          </div>
-        </div>
+        <div class="card" id="pill-controls"></div>
       </section>
 
       <section data-sec="keys">
@@ -280,6 +230,7 @@ a:hover{text-decoration:underline}
     </div>
   </div>
 </div>
+<script src="../settings-registry.js"></script>
 <script>
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
 const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22};
@@ -304,6 +255,33 @@ let pwidgets={sysmon:false,clipboard:false};
 let qstate={enabled:false,from:'22:00',to:'08:00'};
 let scstate={enabled:true,mute:'Control+Alt+M',table:'Control+Alt+I',focus:'Control+Alt+F'};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+/* ===== REGISTRY-DRIVEN CONTROLS (Appearance + Pill) =====
+   settings-registry.js describes every setting; this window only knows how to
+   draw each control type. Rows whose content paint() re-renders (swatches,
+   themes, colour input) are listed in DYNAMIC_CONTROLS instead. */
+const REG=(window.SettingsRegistry&&window.SettingsRegistry.SECTIONS)||[];
+const DYNAMIC_CONTROLS={
+  'appearance.accent':()=>'<div class="sw-row" id="swatches"></div>',
+  'appearance.theme':()=>'<div class="sw-row" id="themes"></div>',
+  'appearance.pillColor':()=>'<div style="display:flex;gap:8px;align-items:center"><input type="color" id="pillcolor" aria-label="Custom pill colour"><button class="btn" id="colreset">Use theme colour</button></div>',
+};
+const hookAttr=s=>s.hook?` ${s.hook.attr}${s.hook.key!==undefined?`="${s.hook.key}"`:''}`:'';
+function controlHTML(s){
+  const kw=s.keywords||'',dyn=DYNAMIC_CONTROLS[s.id];
+  if(dyn)return `<div class="ctl" data-search="${kw}"><div class="lbl"><b>${s.label}</b></div>${dyn()}</div>`;
+  if(s.type==='toggle')return `<div class="ctl" data-search="${kw}"><div class="tog"><div class="tt"><b>${s.label}</b><span>${s.description}</span></div><input class="sw2" type="checkbox"${hookAttr(s)} aria-label="${s.label}"></div></div>`;
+  if(s.type==='slider')return `<div class="ctl" data-search="${kw}"><div class="lbl"><b>${s.label}</b><span data-v="${s.hook?s.hook.key:''}"></span></div><input class="rng" type="range" min="${s.min}" max="${s.max}"${s.step!==undefined?` step="${s.step}"`:''}${hookAttr(s)} aria-label="${s.label}"></div>`;
+  if(s.type==='select')return `<div class="ctl" data-search="${kw}"><div class="lbl"><b>${s.label}</b></div><div class="seg" role="group" aria-label="${s.label}">${s.options.map(o=>`<button class="btn" ${s.hook.attr}="${o.value}" aria-pressed="${String(o.value)===String(s.default)}">${o.label}</button>`).join('')}</div>${s.hint?`<div class="hint">${s.hint}</div>`:''}</div>`;
+  return '';
+}
+function renderControls(id,mount){
+  const sec=REG.find(x=>x.id===id);
+  if(!sec||!mount)return;
+  mount.innerHTML=sec.settings.map(controlHTML).join('');
+}
+renderControls('appearance',document.querySelector('#appearance-controls'));
+renderControls('pill',document.querySelector('#pill-controls'));
 
 function apply(v,{write=false}={}){
   if(!v||typeof v!=='object')return;
