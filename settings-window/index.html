@@ -54,7 +54,7 @@ textarea:focus{border-color:var(--accent)}
 .msg.err{color:#EF4444}
 .msg.ok{color:var(--accent)}
 .preview{display:flex;align-items:center;justify-content:center;padding:26px 10px 30px;position:relative}
-.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:28px;background:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent),0 18px 40px -18px rgba(0,0,0,.9);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
+.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:calc(var(--pill-r,22px) + 6px);background:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent),0 18px 40px -18px rgba(0,0,0,.9);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
 .mini b{font-size:15px;letter-spacing:.3px;font-variant-numeric:tabular-nums}
 .mini .sub{color:var(--t2);font-size:11px}
 .mini .bell{width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:var(--glow-op)}
@@ -125,6 +125,14 @@ a:hover{text-decoration:underline}
             <div class="lbl"><b>Theme</b></div>
             <div class="sw-row" id="themes"></div>
           </div>
+          <div class="ctl" data-search="custom pill colour color surface">
+            <div class="lbl"><b>Custom pill colour</b></div>
+            <div style="display:flex;gap:8px;align-items:center"><input type="color" id="pillcolor" aria-label="Custom pill colour"><button class="btn" id="colreset">Use theme colour</button></div>
+          </div>
+          <div class="ctl" data-search="radius corners round">
+            <div class="lbl"><b>Pill radius</b><span data-v="radius"></span></div>
+            <input class="rng" type="range" min="14" max="30" data-t="radius" aria-label="Pill radius">
+          </div>
           <div class="ctl" data-search="glow intensity brightness">
             <div class="lbl"><b>Glow intensity</b><span data-v="glow"></span></div>
             <input class="rng" type="range" min="0" max="100" data-k="glow" aria-label="Glow intensity">
@@ -192,7 +200,7 @@ a:hover{text-decoration:underline}
 </div>
 <script>
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
-const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default'};
+const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22};
 const THEMES={
  default:{n:'Default',v:{}},
  blue:{n:'Deep blue',accent:'#38BDF8',v:{'--pill-rgb':'8,20,38','--pill-edge':'rgba(56,189,248,.22)'}},
@@ -211,6 +219,8 @@ function apply(v,{write=false}={}){
   if(!v||typeof v!=='object')return;
   const hit=ACCENTS.find(a=>a[0].toLowerCase()===String(v.accent||'').toLowerCase());if(hit)cur.accent=hit[0];
   if(typeof v.theme==='string'&&THEMES[v.theme])cur.theme=v.theme;
+  cur.pillColor=typeof v.pillColor==='string'&&/^#[0-9a-f]{6}$/i.test(v.pillColor)?v.pillColor.toUpperCase():'';
+  if(Number.isFinite(+v.radius))cur.radius=Math.max(14,Math.min(30,+v.radius));
   const g=+v.glow,p=+v.pillOpacity;
   if(Number.isFinite(g))cur.glow=Math.max(0,Math.min(100,g));
   if(Number.isFinite(p))cur.pillOpacity=Math.max(60,Math.min(100,p));
@@ -260,8 +270,13 @@ function paint(){
   const th=THEMES[cur.theme]||THEMES.default;
   ['--pill-rgb','--pill-edge'].forEach(k=>r.removeProperty(k));
   for(const[k,v]of Object.entries(th.v))r.setProperty(k,v);
-  $$('.rng').forEach(i=>{const k=i.dataset.k,val=k==='glow'?cur.glow:cur.pillOpacity,min=k==='pill'?60:0;
-    i.value=val;i.style.setProperty('--v',(val-min)/(100-min)*100+'%');
+  if(/^#[0-9a-f]{6}$/i.test(cur.pillColor||'')){const n=parseInt(cur.pillColor.slice(1),16);r.setProperty('--pill-rgb',[(n>>16)&255,(n>>8)&255,n&255].join(','))}
+  r.setProperty('--pill-r',cur.radius+'px');
+  const pc=document.querySelector('#pillcolor');if(pc&&cur.pillColor)pc.value=cur.pillColor;
+  const rr=document.querySelector('[data-t="radius"]');if(rr){rr.value=cur.radius;rr.style.setProperty('--v',(cur.radius-14)/16*100+'%')}
+  const rl=document.querySelector('[data-v="radius"]');if(rl)rl.textContent=cur.radius+' px';
+  $$('.rng').forEach(i=>{const k=i.dataset.k;if(!k)return;const val=k==='glow'?cur.glow:k==='radius'?cur.radius:cur.pillOpacity,min=k==='pill'?60:k==='radius'?14:0;
+    i.value=val;i.style.setProperty('--v',(val-min)/(+i.max-min)*100+'%');
     const l=$(`[data-v="${k}"]`);if(l)l.textContent=val+(k==='pill'?'%':'')});
   if(bridge&&bridge.exportSettings)bridge.exportSettings().then(t=>{$('#exp').value=t}).catch(()=>{});
   else $('#exp').value=JSON.stringify({version:1,appearance:{...cur},general:{...gen}},null,2)+'\n';
@@ -270,6 +285,9 @@ function paint(){
 /* controls */
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;apply({...cur,accent:b.dataset.c},{write:true})});
 $('#themes').addEventListener('click',e=>{const b=e.target.closest('[data-thm]');if(b)pickTheme(b.dataset.thm)});
+$('#pillcolor').addEventListener('input',e=>apply({pillColor:e.target.value},{write:true}));
+$('#colreset').addEventListener('click',()=>apply({pillColor:''},{write:true}));
+document.querySelector('[data-t="radius"]').addEventListener('input',e=>apply({radius:+e.target.value},{write:true}));
 $$('.rng').forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;apply({...cur,[k==='glow'?'glow':'pillOpacity']:+i.value},{write:true})}));
 $('#copy').addEventListener('click',async()=>{const t=$('#exp').value;try{await navigator.clipboard.writeText(t);$('#expmsg').className='msg ok';$('#expmsg').textContent='Copied.'}catch(_){$('#expmsg').className='msg err';$('#expmsg').textContent='Clipboard unavailable - select and copy manually.'}});
 $('#doimp').addEventListener('click',async()=>{

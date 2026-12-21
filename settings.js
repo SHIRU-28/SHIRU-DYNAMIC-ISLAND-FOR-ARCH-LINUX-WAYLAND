@@ -16,6 +16,8 @@ const DEFAULTS = Object.freeze({
     glow: 35, // 0..100 glow intensity
     pillOpacity: 100, // 60..100 pill background opacity
     theme: 'default', // island surface theme id (renderer knows the list)
+    pillColor: '', // custom pill surface #RRGGBB ('' = theme colour)
+    radius: 22, // 14..30 px pill corner radius
   }),
   general: Object.freeze({
     h12: false, // 12-hour clock
@@ -110,6 +112,13 @@ function normalize(raw) {
     if (typeof a.theme === 'string' && a.theme.length > 0 && a.theme.length <= 24) value.appearance.theme = a.theme;
     else warnings.push(`appearance.theme ${show(a.theme)} is not a theme id; using default`);
   }
+  if (a.pillColor !== undefined) {
+    if (a.pillColor === '') value.appearance.pillColor = '';
+    else if (typeof a.pillColor === 'string' && ACCENT_RE.test(a.pillColor)) value.appearance.pillColor = a.pillColor.toUpperCase();
+    else warnings.push(`appearance.pillColor ${show(a.pillColor)} is not a #RRGGBB colour; using theme colour`);
+  }
+  const radius = num(a.radius, 14, 30, 'appearance.radius');
+  if (radius !== undefined) value.appearance.radius = Math.round(radius);
 
   const g = group('general');
   const bool = (v, name) => {

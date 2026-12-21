@@ -223,6 +223,13 @@ async function main() {
   await win.webContents.executeJavaScript(`APPEARANCE.theme='default'; APPEARANCE.accent='#00D100'; APPEARANCE.apply(); true`);
   await sleep(400);
 
+  // custom pill colour + radius
+  await win.webContents.executeJavaScript(`APPEARANCE.pillColor='#7C3AED'; APPEARANCE.radius=28; APPEARANCE.apply(); true`);
+  await sleep(400);
+  checkState('theme-custom', await capture(win));
+  await win.webContents.executeJavaScript(`APPEARANCE.pillColor=''; APPEARANCE.radius=22; APPEARANCE.apply(); true`);
+  await sleep(400);
+
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },
@@ -278,6 +285,28 @@ async function main() {
     return { accent, pill };
   })()`);
   check('theme picker applies accent + surface to the preview', thFacts.accent === '#38BDF8' && thFacts.pill === '8,20,38', JSON.stringify(thFacts));
+
+  // custom pill colour + radius controls
+  const customFacts = await win.webContents.executeJavaScript(`(() => {
+    const range = document.querySelector('[data-t="radius"]');
+    range.value = 28;
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    const color = document.querySelector('#pillcolor');
+    color.value = '#7c3aed';
+    color.dispatchEvent(new Event('input', { bubbles: true }));
+    const out = {
+      radius: getComputedStyle(document.documentElement).getPropertyValue('--pill-r').trim(),
+      rgb: getComputedStyle(document.documentElement).getPropertyValue('--pill-rgb').trim(),
+      miniRadius: getComputedStyle(document.querySelector('.mini')).borderRadius,
+      radiusLabel: document.querySelector('[data-v="radius"]').textContent,
+    };
+    document.querySelector('#colreset').click();
+    range.value = 22;
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    return out;
+  })()`);
+  check('custom pill colour + radius apply to the preview',
+    customFacts.radius === '28px' && customFacts.rgb === '124,58,237' && customFacts.miniRadius === '34px' && /28/.test(customFacts.radiusLabel), JSON.stringify(customFacts));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="table"]').click(); true`);
   await sleep(400);

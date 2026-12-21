@@ -45,7 +45,7 @@ test('values are validated and clamped', () => {
 
 test('unknown keys are dropped with a warning', () => {
   const { value, warnings } = normalize({ appearance: { accent: '#EF4444', evil: true }, backdoor: 1 });
-  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'glow', 'pillOpacity', 'theme']);
+  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'glow', 'pillColor', 'pillOpacity', 'radius', 'theme']);
   assert.ok(!('backdoor' in value));
   assert.strictEqual(warnings.filter((w) => /unknown setting/.test(w)).length, 2);
 });
@@ -214,4 +214,13 @@ test('theme ids are validated as short strings', () => {
   assert.strictEqual(normalize({ appearance: { theme: 42 } }).value.appearance.theme, 'default');
   assert.strictEqual(normalize({ appearance: { theme: 'x'.repeat(25) } }).value.appearance.theme, 'default');
   assert.strictEqual(normalize({ appearance: { theme: '' } }).value.appearance.theme, 'default');
+});
+
+test('custom pill colour and radius are validated', () => {
+  const { value } = normalize({ appearance: { pillColor: '#a1b2c3', radius: 99 } });
+  assert.strictEqual(value.appearance.pillColor, '#A1B2C3');
+  assert.strictEqual(value.appearance.radius, 30);
+  const bad = normalize({ appearance: { pillColor: 'red', radius: 2 } });
+  assert.strictEqual(bad.value.appearance.pillColor, '');
+  assert.strictEqual(bad.value.appearance.radius, 14);
 });
