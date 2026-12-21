@@ -305,18 +305,26 @@ async function main() {
   await win.webContents.executeJavaScript(`S.media = null; applyPillFace('full'); true`);
   await sleep(400);
 
-  // section icons open their own section; a click on the pill opens the table
+  // V2 interaction ruling: every pill icon (and the pill itself, and the
+  // transient chips) opens the one dropdown, never an icon's own panel
   const navFacts = await win.webContents.executeJavaScript(`(() => {
-    closePanel();
-    document.querySelector('#bell').click();
-    const afterBell = S.panel + ':' + S.tsection;
-    closePanel();
+    const out = {};
+    const open = (sel) => { document.querySelector(sel).click(); const v = S.panel + ':' + S.tsection; closePanel(); return v; };
+    for (const sel of ['#bell', '#stw', '#setb', '#sysb', '#btb']) out[sel] = open(sel);
+    S.media = { title: 'Chip', artist: 'X', dur: 1000, pos: 1, playing: true }; S.smonOn = true; sync();
+    out.media = open('.pl[data-k="media"]');
+    out.smon = open('.pl[data-k="smon"]');
+    S.media = null; S.smonOn = false; refresh();
     document.querySelector('#pill').click();
-    const afterPill = S.panel;
+    out.pill = S.panel;
     closePanel();
-    return { afterBell, afterPill };
+    document.querySelectorAll('#toast').forEach((t) => t.remove());
+    return out;
   })()`);
-  check('pill icons open the one dropdown (at their section) and so does the pill', navFacts.afterBell === 'table:notif' && navFacts.afterPill === 'table', JSON.stringify(navFacts));
+  check('pill icons open the one dropdown (at their section) and so does the pill',
+    navFacts['#bell'] === 'table:notif' && navFacts['#stw'] === 'table:sto' && navFacts['#setb'] === 'table:set' &&
+    navFacts['#sysb'] === 'table:sys' && navFacts['#btb'] === 'table:bt' &&
+    navFacts.media === 'table:media' && navFacts.smon === 'table:sys' && navFacts.pill === 'table', JSON.stringify(navFacts));
 
   // auto face follows playback; wheel cycles the faces
   const autoFacts = await win.webContents.executeJavaScript(`(() => {
