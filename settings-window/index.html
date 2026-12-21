@@ -428,7 +428,7 @@ function paint(){
   for(const[k,v]of Object.entries(th.v))mr.setProperty(k,v);
   if(/^#[0-9a-f]{6}$/i.test(cur.pillColor||'')){const n=parseInt(cur.pillColor.slice(1),16);mr.setProperty('--pill-rgb',[(n>>16)&255,(n>>8)&255,n&255].join(','))}
   mr.setProperty('--pill-r',cur.radius+'px');
-  const pc=document.querySelector('#pillcolor');if(pc&&cur.pillColor)pc.value=cur.pillColor;
+  const pc=document.querySelector('#pillcolor');if(pc)pc.value=cur.pillColor||'#111827';
   const rr=document.querySelector('[data-t="radius"]');if(rr){rr.value=cur.radius;rr.style.setProperty('--v',(cur.radius-14)/16*100+'%')}
   const rl=document.querySelector('[data-v="radius"]');if(rl)rl.textContent=cur.radius+' px';
   $$('.rng').forEach(i=>{const k=i.dataset.k;if(!k)return;const val=k==='glow'?cur.glow:k==='radius'?cur.radius:cur.pillOpacity,min=k==='pill'?60:k==='radius'?14:0;
