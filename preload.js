@@ -40,6 +40,9 @@ contextBridge.exposeInMainWorld('shiru', {
     importSettings: (json) => ipcRenderer.invoke('shiru:settings-import', json),
     onSettingsChanged: (cb) => ipcRenderer.on('shiru:settings-changed', (_e, s) => cb(s)),
     openSettings: () => ipcRenderer.send('shiru:open-settings'),
+    // About actions: open the settings folder / restart the island
+    openConfigFolder: () => ipcRenderer.invoke('shiru:open-config'),
+    restartIsland: () => ipcRenderer.invoke('shiru:restart-island'),
     onShortcut: (cb) => ipcRenderer.on('shiru:shortcut', (_e, s) => cb(s)),
     _mock_ping: () => ipcRenderer.invoke('shiru:ping'),
 });

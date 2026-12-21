@@ -48,6 +48,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);m
 .btn:hover{background:rgba(255,255,255,.14)}
 .btn:active{transform:scale(.97)}
 .btn.accent{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 textarea{width:100%;min-height:96px;resize:vertical;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--t1);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;outline:none}
 textarea:focus{border-color:var(--accent)}
 .msg{min-height:18px;font-size:12px;color:var(--t2);margin-top:6px}
@@ -223,6 +224,14 @@ a:hover{text-decoration:underline}
             <b>Settings file</b><span>~/.config/shiru-island/settings.json</span>
             <b>Source</b><a href="https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND" target="_blank" rel="noreferrer">GitHub</a>
             <b>License</b><span>MIT</span>
+          </div>
+          <div class="ctl" data-search="open config folder settings json directory">
+            <div class="lbl"><b>Open config folder</b></div>
+            <button class="btn" id="openconfig">Open config folder</button>
+          </div>
+          <div class="ctl" data-search="restart island relaunch service">
+            <div class="lbl"><b>Restart Island</b></div>
+            <button class="btn" id="restartisland">Restart Island</button>
           </div>
         </div>
       </section>
@@ -435,6 +444,13 @@ $('#doreset').addEventListener('click',async()=>{
   if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();apply(s&&s.appearance);applyGeneral(s&&s.general)}
   else{apply({...DEFAULTS});applyGeneral({...GDEFAULTS})}
   $('#impmsg').className='msg ok';$('#impmsg').textContent='Reset to defaults.';
+});
+
+/* About actions: only available in the app (bridge); disabled in a plain browser */
+[['#openconfig','openConfigFolder'],['#restartisland','restartIsland']].forEach(([sel,fn])=>{
+  const b=$(sel);
+  if(!bridge||!bridge[fn]){b.disabled=true;b.title='Only works in the app.';return}
+  b.addEventListener('click',()=>bridge[fn]());
 });
 
 /* sidebar + search */

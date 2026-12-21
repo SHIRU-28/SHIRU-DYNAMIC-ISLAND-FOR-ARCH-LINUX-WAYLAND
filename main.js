@@ -1,4 +1,4 @@
-const { app, BrowserWindow, screen, ipcMain, globalShortcut } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, globalShortcut, shell } = require('electron');
 const path = require('path');
 
 /* Phase 7: log-only global guards. A rejected D-Bus/subprocess/async call or a
@@ -46,6 +46,22 @@ ipcMain.handle('shiru:settings-set', (_e, partial) => settings.set(partial));
 ipcMain.handle('shiru:settings-reset', () => settings.reset());
 ipcMain.handle('shiru:settings-export', () => settings.export());
 ipcMain.handle('shiru:settings-import', (_e, json) => settings.import(json));
+
+// About actions from the settings window: reveal settings.json's folder, or
+// restart the island (systemd Restart=always brings it back; other windows
+// close with this process).
+ipcMain.handle('shiru:open-config', async () => {
+  const fs = require('fs');
+  let dir = path.dirname(settings.file);
+  if (!fs.existsSync(dir)) dir = path.dirname(dir);
+  const error = await shell.openPath(dir);
+  return error ? { ok: false, error } : { ok: true };
+});
+ipcMain.handle('shiru:restart-island', () => {
+  app.relaunch();
+  app.exit(0);
+  return { ok: true };
+});
 
 // Settings window: a separate, normal, resizable window (not the dock window).
 let settingsWin = null;
