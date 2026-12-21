@@ -48,6 +48,9 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);m
 .btn:hover{background:rgba(255,255,255,.14)}
 .btn:active{transform:scale(.97)}
 .btn.accent{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.btn.danger{background:color-mix(in srgb,#EF4444 14%,transparent);border-color:color-mix(in srgb,#EF4444 38%,transparent);color:#FCA5A5}
+.btn.danger:hover{background:color-mix(in srgb,#EF4444 24%,transparent)}
+.btn.danger.armed{background:color-mix(in srgb,#EF4444 42%,transparent);border-color:#EF4444;color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,#EF4444 20%,transparent)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 textarea{width:100%;min-height:96px;resize:vertical;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--t1);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;outline:none}
 textarea:focus{border-color:var(--accent)}
@@ -232,6 +235,12 @@ a:hover{text-decoration:underline}
           <div class="ctl" data-search="restart island relaunch service">
             <div class="lbl"><b>Restart Island</b></div>
             <button class="btn" id="restartisland">Restart Island</button>
+          </div>
+          <div class="ctl" data-search="restore safe defaults reset every setting appearance pill table notifications shortcuts calendar">
+            <div class="lbl"><b>Restore safe defaults</b></div>
+            <button class="btn danger" id="restoresafe">Restore safe defaults</button>
+            <div class="hint">Resets every setting: appearance, pill, table, notifications, shortcuts, calendar.</div>
+            <span class="msg" id="restoremsg" role="status"></span>
           </div>
         </div>
       </section>
@@ -424,6 +433,18 @@ function paint(){
   if(bridge&&bridge.exportSettings)bridge.exportSettings().then(t=>{$('#exp').value=t}).catch(()=>{});
   else $('#exp').value=JSON.stringify({version:1,appearance:{...cur},general:{...gen}},null,2)+'\n';
 }
+function applyAll(s){
+  if(!s||typeof s!=='object')return;
+  apply(s.appearance);
+  applyGeneral(s.general);
+  applyTableCfg(s.table);
+  applyFace(s.pill&&s.pill.face);
+  applyPillOpts(s.pill);
+  applyPillWidgets(s.pill&&s.pill.widgets);
+  applyQuiet(s.notifications&&s.notifications.quiet);
+  applyShortcuts(s.shortcuts);
+  applyPerPage(s.table&&s.table.perPage);
+}
 
 /* controls */
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;apply({...cur,accent:b.dataset.c},{write:true})});
@@ -452,6 +473,21 @@ $('#doreset').addEventListener('click',async()=>{
   if(!bridge||!bridge[fn]){b.disabled=true;b.title='Only works in the app.';return}
   b.addEventListener('click',()=>bridge[fn]());
 });
+
+/* Restore safe defaults: two-step confirm (3 s), then reset everything and re-apply */
+(()=>{
+  const b=$('#restoresafe'),m=$('#restoremsg');
+  if(!bridge||!bridge.resetSettings){b.disabled=true;b.title='Only works in the app.';return}
+  let timer=0;
+  const normal=()=>{clearTimeout(timer);timer=0;b.classList.remove('armed');b.textContent='Restore safe defaults'};
+  b.addEventListener('click',async()=>{
+    if(!timer){b.classList.add('armed');b.textContent='Click again to reset everything';timer=setTimeout(normal,3000);return}
+    normal();b.disabled=true;
+    try{applyAll(await bridge.resetSettings());m.className='msg ok';m.textContent='Settings restored'}
+    catch(_){m.className='msg err';m.textContent='Restore failed.'}
+    b.disabled=false;
+  });
+})();
 
 /* sidebar + search */
 function show(name){$$('nav button[data-nav]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav===name)));$$('section[data-sec]').forEach(s=>s.classList.toggle('on',s.dataset.sec===name));$('#nomatch').hidden=true}
@@ -483,7 +519,7 @@ document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=
 document.querySelector('#icspath').addEventListener('change',e=>{const v=e.target.value.trim();if(bridge&&bridge.setSettings)bridge.setSettings({calendar:{icsPath:v}})});
 document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()=>applyShortcuts({[i.dataset.sc]:i.dataset.sc==='enabled'?i.checked:i.value.trim()},{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage);const ip=document.querySelector('#icspath');if(ip&&s&&s.calendar)ip.value=s.calendar.icsPath||''});}
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>applyAll(s)).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{applyAll(s);const ip=document.querySelector('#icspath');if(ip&&s&&s.calendar)ip.value=s.calendar.icsPath||''});}
 else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
 </script>
 </body>
