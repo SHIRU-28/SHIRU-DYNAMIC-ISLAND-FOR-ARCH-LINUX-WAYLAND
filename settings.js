@@ -30,6 +30,7 @@ const DEFAULTS = Object.freeze({
     hidden: Object.freeze([]), // section ids hidden from the table
     columns: 1, // 1..2 card columns
     gap: 9, // 4..24 px between cards
+    layouts: Object.freeze({}), // saved presets: name -> { order, hidden, columns, gap }
   }),
 });
 
@@ -140,6 +141,28 @@ function normalize(raw) {
   if (columns !== undefined) value.table.columns = Math.round(columns);
   const gap = num(tb.gap, 4, 24, 'table.gap');
   if (gap !== undefined) value.table.gap = Math.round(gap);
+  if (tb.layouts !== undefined) {
+    if (!isObject(tb.layouts)) warnings.push('table.layouts is not an object; using default');
+    else {
+      const out = {};
+      let kept = 0;
+      for (const [name, l] of Object.entries(tb.layouts)) {
+        if (kept >= 12) { warnings.push('table.layouts has too many layouts; keeping 12'); break; }
+        if (typeof name !== 'string' || !name || name.length > 24) { warnings.push(`table.layouts: ignoring layout name ${show(name)}`); continue; }
+        if (!isObject(l)) { warnings.push(`table.layouts.${name} is not an object; ignored`); continue; }
+        const c = num(l.columns, 1, 2, `table.layouts.${name}.columns`);
+        const g = num(l.gap, 4, 24, `table.layouts.${name}.gap`);
+        out[name] = {
+          order: idList(l.order, `table.layouts.${name}.order`) || [],
+          hidden: idList(l.hidden, `table.layouts.${name}.hidden`) || [],
+          columns: c === undefined ? 1 : Math.round(c),
+          gap: g === undefined ? 9 : Math.round(g),
+        };
+        kept++;
+      }
+      value.table.layouts = out;
+    }
+  }
 
   const nt = group('notifications');
   const dnd = bool(nt.dnd, 'notifications.dnd');

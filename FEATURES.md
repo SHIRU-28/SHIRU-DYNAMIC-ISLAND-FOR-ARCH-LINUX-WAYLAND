@@ -42,7 +42,8 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Section icons open the same table with that section highlighted and scrolled into view; clicking the pill again (or Esc / an outside click) closes it. `npm test` (table-highlight) / manual
 - Small settings (gear) button at the top-left of the table opens the settings window (Appearance panel in the browser preview). manual
 - Customize (edit mode): drag cards to reorder, remove a section with its red badge, re-add hidden ones from the chip row, Done leaves the mode. `npm test` (table-edit + DOM check) / manual
-- Table layout (order, hidden sections, columns, card spacing) is persisted in the settings store. `node --test test/settings.test.js` / manual: restart
+- Saved layouts in edit mode: name + save the current layout, apply or delete a saved one, reset to the default layout. `npm test` (DOM check) / manual
+- Table layout (order, hidden sections, columns, card spacing, saved layouts) is persisted in the settings store. `node --test test/settings.test.js` / manual: restart
 - Columns (1-2) and card spacing (4-24 px) in the settings window's Table section; applied live. `npm test` (table-columns + DOM check, settings-window-table) / manual
 - Media controls, notification actions and middle-click mute still work inside it. manual
 

@@ -175,7 +175,7 @@ async function main() {
   checkState('table-focus', await capture(win));
 
   // edit mode: hide one section, show the chips, then reorder by drag and drop
-  await win.webContents.executeJavaScript(`TSET.hidden = ['media']; S.tedit = true; togglePanel('table', null, 'sys'); true`);
+  await win.webContents.executeJavaScript(`TSET.hidden = ['media']; S.tedit = true; togglePanel('table', null, 'sys'); document.querySelector('#pnc .pb').scrollTop = 1e6; true`);
   await sleep(SETTLE);
   checkState('table-edit', await capture(win));
   const editFacts = await win.webContents.executeJavaScript(`(() => {
@@ -185,11 +185,26 @@ async function main() {
     b.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     const order = [...document.querySelectorAll('#pnc .tcard[data-sec]')].map((c) => c.dataset.sec);
-    return { chips: document.querySelectorAll('.tchip').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
+    return { chips: document.querySelectorAll('.tchiprow .tchip').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
   })()`);
   check('edit mode: 9 chips, 8 remove badges, drag reorders and persists, media stays hidden',
     editFacts.chips === 9 && editFacts.rems === 8 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
-  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16 }; renderPanel(false); true`);
+
+  // saved layouts: save the current layout, change things, apply it back, delete it
+  const layFacts = await win.webContents.executeJavaScript(`(() => {
+    const click = (sel) => document.querySelector(sel).click();
+    document.querySelector('#tname').value = 'Compact';
+    click('[data-a="tsave"]');
+    const saved = TSET.layouts.Compact ? TSET.layouts.Compact.hidden.join(',') : null;
+    TSET.hidden = []; renderPanel(false);
+    click('[data-a="tapply"][data-id="Compact"]');
+    const reapplied = TSET.hidden.join(',');
+    const chips = document.querySelectorAll('[data-a="tapply"]').length;
+    click('[data-a="tdel"][data-id="Compact"]');
+    return { saved, reapplied, chips, afterDelete: Object.keys(TSET.layouts).length };
+  })()`);
+  check('saved layouts: save, apply and delete', layFacts.saved === 'media' && layFacts.reapplied === 'media' && layFacts.chips === 1 && layFacts.afterDelete === 0, JSON.stringify(layFacts));
+  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16 }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
   await sleep(SETTLE);
   checkState('table-columns', await capture(win));
   const colFacts = await win.webContents.executeJavaScript(`(() => {

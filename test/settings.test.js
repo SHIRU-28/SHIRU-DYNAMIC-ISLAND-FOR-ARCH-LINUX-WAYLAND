@@ -190,3 +190,21 @@ test('table columns and gap are clamped', () => {
   assert.strictEqual(low.value.table.columns, 1);
   assert.strictEqual(low.value.table.gap, 4);
 });
+
+test('saved table layouts are validated', () => {
+  const { value, warnings } = normalize({
+    table: {
+      layouts: {
+        Compact: { order: ['bt', 'notif', 'bt'], hidden: ['media'], columns: 9, gap: 1 },
+        '': { order: ['x'] },
+        Bad: 'nope',
+      },
+    },
+  });
+  assert.deepStrictEqual(Object.keys(value.table.layouts), ['Compact']);
+  assert.deepStrictEqual(value.table.layouts.Compact.order, ['bt', 'notif']);
+  assert.strictEqual(value.table.layouts.Compact.columns, 2);
+  assert.strictEqual(value.table.layouts.Compact.gap, 4);
+  assert.ok(warnings.length >= 3);
+  assert.deepStrictEqual(normalize({ table: { layouts: [] } }).value.table.layouts, {});
+});
