@@ -38,7 +38,7 @@ through **XWayland** on **Wayland** and behaves like a panel/dock - not like an 
 - 🔒 **Lock** — hides on logind lock, resumes on unlock
 - ⏱️ **Focus timer** — countdown pill, held notifications
 - 🖥️ **Click-through** — only the visible pill captures clicks; everything else passes through
-- 🎨 **Appearance** — gear in the pill opens a panel with accent color (6 swatches), glow intensity and pill opacity sliders, persisted in `localStorage`
+- 🎨 **Appearance** — gear in the pill opens a panel with accent color (6 swatches), glow intensity and pill opacity sliders, persisted in `~/.config/shiru-island/settings.json`
 - 🚀 **Autostart** — systemd user service with `Restart=always`
 
 ## Screenshots

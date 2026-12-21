@@ -397,12 +397,18 @@ const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100};
 /* the glow breathes via an animation: restart it so a changed --glow-op is picked up immediately */
 const restartGlow=()=>{const g=document.querySelector('.glow');if(g){g.style.animation='none';void g.offsetWidth;g.style.animation=''}};
 const APPEARANCE={...DEFAULTS,
- load(){try{const v=JSON.parse(localStorage.getItem('shiru.appearance.v1'));if(!v||typeof v!=='object')return;
-  if(ACCENTS.some(a=>a[0]===v.accent))APPEARANCE.accent=v.accent;
+ load(){const apply=v=>{if(!v||typeof v!=='object')return;const hit=ACCENTS.find(a=>a[0].toLowerCase()===String(v.accent||'').toLowerCase());if(hit)APPEARANCE.accent=hit[0];
   const g=+v.glow,p=+v.pillOpacity;
   if(Number.isFinite(g))APPEARANCE.glow=Math.max(0,Math.min(100,g));
-  if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p))}catch(_){/* no storage or bad JSON: keep defaults */}},
- save(){try{localStorage.setItem('shiru.appearance.v1',JSON.stringify({accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity}))}catch(_){/* storage unavailable: settings stay session-only */}},
+  if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p))};
+  const bridge=window.shiru;
+  if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);APPEARANCE.apply()}).catch(()=>{});
+   if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);APPEARANCE.apply()});return}
+  try{apply(JSON.parse(localStorage.getItem('shiru.appearance.v1')))}catch(_){/* no storage or bad JSON: keep defaults */}},
+ save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity};
+  const bridge=window.shiru;
+  if(bridge&&bridge.setSettings){clearTimeout(APPEARANCE._st);APPEARANCE._st=setTimeout(()=>bridge.setSettings({appearance:v}),120);return}
+  try{localStorage.setItem('shiru.appearance.v1',JSON.stringify(v))}catch(_){/* storage unavailable: settings stay session-only */}},
  apply(){const r=document.documentElement.style;r.setProperty('--accent',APPEARANCE.accent);r.setProperty('--glow-op',(APPEARANCE.glow/100).toFixed(3));r.setProperty('--pill-alpha',(APPEARANCE.pillOpacity/100).toFixed(3))},
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();

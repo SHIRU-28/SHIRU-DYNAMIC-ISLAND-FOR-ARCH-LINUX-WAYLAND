@@ -5,8 +5,13 @@
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 app.disableHardwareAcceleration();
+// isolated profile: a test run never touches the real Electron config
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'shiru-island-test-'));
+app.setPath('userData', userData);
+app.on('quit', () => { try { fs.rmSync(userData, { recursive: true, force: true }); } catch (_) {} });
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 
 const ROOT = path.join(__dirname, '..');

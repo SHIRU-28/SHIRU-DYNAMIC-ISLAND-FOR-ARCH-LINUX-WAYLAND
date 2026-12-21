@@ -26,6 +26,24 @@ app.commandLine.appendSwitch('enable-zero-copy');
 
 ipcMain.handle('shiru:ping', () => 'pong');
 
+// Settings store (main process): ~/.config/shiru-island/settings.json.
+// Validated, atomically written, applied live by broadcasting to every window.
+const { SettingsStore, defaultPath } = require('./settings');
+const settings = new SettingsStore(defaultPath());
+settings.load();
+if (settings.warnings.length) console.log('[settings] ' + settings.warnings.join('; '));
+settings.onChange((value) => {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send('shiru:settings-changed', value);
+  }
+});
+ipcMain.handle('shiru:settings-get', () => settings.get());
+ipcMain.handle('shiru:settings-set', (_e, partial) => settings.set(partial));
+ipcMain.handle('shiru:settings-reset', () => settings.reset());
+ipcMain.handle('shiru:settings-export', () => settings.export());
+ipcMain.handle('shiru:settings-import', (_e, json) => settings.import(json));
+
+
 let win = null;
 let currentDisplayId = null;
 let currentDisplay = null;          // set at startup + on display changes (for poll rate)

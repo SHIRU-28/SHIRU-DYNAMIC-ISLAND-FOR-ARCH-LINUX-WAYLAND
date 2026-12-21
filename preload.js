@@ -28,5 +28,12 @@ contextBridge.exposeInMainWorld('shiru', {
     openUpdates: () => ipcRenderer.send('shiru:open-updates'),
     onPrivacyState: (cb) => ipcRenderer.on('shiru:privacy-state', (_e, s) => cb(s)),
     onLockState: (cb) => ipcRenderer.on('shiru:lock-state', (_e, s) => cb(s)),
+    // Settings store (main process): get/set/reset/import/export + live changes
+    getSettings: () => ipcRenderer.invoke('shiru:settings-get'),
+    setSettings: (partial) => ipcRenderer.invoke('shiru:settings-set', partial),
+    resetSettings: () => ipcRenderer.invoke('shiru:settings-reset'),
+    exportSettings: () => ipcRenderer.invoke('shiru:settings-export'),
+    importSettings: (json) => ipcRenderer.invoke('shiru:settings-import', json),
+    onSettingsChanged: (cb) => ipcRenderer.on('shiru:settings-changed', (_e, s) => cb(s)),
     _mock_ping: () => ipcRenderer.invoke('shiru:ping'),
 });

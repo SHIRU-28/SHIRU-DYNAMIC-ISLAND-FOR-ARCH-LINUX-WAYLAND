@@ -1,0 +1,204 @@
+// Settings store for the Shiru Dynamic Island (main process).
+// Deliberately free of electron imports so it can be unit-tested with plain
+// node: `node --test test/settings.test.js`.
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const VERSION = 1;
+
+// Safe defaults. Every key here is guaranteed to exist in the stored value.
+const DEFAULTS = Object.freeze({
+  version: VERSION,
+  appearance: Object.freeze({
+    accent: '#00D100', // neon green, the shipped look
+    glow: 35, // 0..100 glow intensity
+    pillOpacity: 100, // 60..100 pill background opacity
+  }),
+});
+
+const ACCENT_RE = /^#[0-9a-f]{6}$/i;
+
+function clone(v) {
+  return JSON.parse(JSON.stringify(v));
+}
+function isObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+function clamp(n, lo, hi) {
+  return Math.max(lo, Math.min(hi, n));
+}
+
+// Validate one raw settings object against the schema. Never throws:
+// bad values fall back to the default and are reported as warnings.
+// Returns { value, warnings } where value always contains every key.
+function normalize(raw) {
+  const warnings = [];
+  const value = clone(DEFAULTS);
+  if (raw === undefined || raw === null) return { value, warnings };
+  if (!isObject(raw)) {
+    warnings.push('settings is not an object; using defaults');
+    return { value, warnings };
+  }
+  if (raw.version !== undefined && raw.version !== VERSION) {
+    warnings.push(`unsupported settings version ${JSON.stringify(raw.version)}; reading known fields only`);
+  }
+  for (const key of Object.keys(raw)) {
+    if (!(key in DEFAULTS)) warnings.push(`ignoring unknown setting "${key}"`);
+  }
+  if (raw.appearance !== undefined && !isObject(raw.appearance)) {
+    warnings.push('appearance is not an object; using defaults');
+    return { value, warnings };
+  }
+  const a = raw.appearance || {};
+  for (const key of Object.keys(a)) {
+    if (!(key in DEFAULTS.appearance)) warnings.push(`ignoring unknown setting "appearance.${key}"`);
+  }
+
+  if (a.accent !== undefined) {
+    if (typeof a.accent === 'string' && ACCENT_RE.test(a.accent)) value.appearance.accent = a.accent.toUpperCase();
+    else warnings.push(`appearance.accent ${JSON.stringify(a.accent)} is not a #RRGGBB colour; using default`);
+  }
+
+  const num = (v, lo, hi, name) => {
+    if (v === undefined) return undefined;
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    if (!Number.isFinite(n)) {
+      warnings.push(`${name} ${JSON.stringify(v)} is not a number; using default`);
+      return undefined;
+    }
+    const c = clamp(n, lo, hi);
+    if (c !== n) warnings.push(`${name} ${n} out of range ${lo}..${hi}; clamped to ${c}`);
+    return c;
+  };
+  const glow = num(a.glow, 0, 100, 'appearance.glow');
+  if (glow !== undefined) value.appearance.glow = glow;
+  const pill = num(a.pillOpacity, 60, 100, 'appearance.pillOpacity');
+  if (pill !== undefined) value.appearance.pillOpacity = pill;
+
+  return { value, warnings };
+}
+
+// Atomic write: a temp file in the same directory, fsync, then rename over
+// the target - a crash never leaves a half-written settings.json.
+function atomicWrite(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp-${process.pid}`;
+  const fd = fs.openSync(tmp, 'w', 0o600);
+  try {
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  try {
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch (_) {}
+    throw err;
+  }
+}
+
+// ~/.config/shiru-island/settings.json (XDG aware)
+function defaultPath(env = process.env, home = os.homedir()) {
+  const base = env.XDG_CONFIG_HOME || path.join(home, '.config');
+  return path.join(base, 'shiru-island', 'settings.json');
+}
+
+class SettingsStore {
+  constructor(file) {
+    this.file = file || defaultPath();
+    this.value = clone(DEFAULTS);
+    this.warnings = [];
+    this.listeners = new Set();
+  }
+
+  // Reads the file (creating it with defaults on first run).
+  load() {
+    let raw;
+    let exists = true;
+    const readWarnings = [];
+    try {
+      raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch (err) {
+      if (err.code === 'ENOENT') exists = false;
+      else readWarnings.push(`could not read settings: ${err.message}; using defaults`);
+    }
+    const { value, warnings } = normalize(raw);
+    this.value = value;
+    this.warnings = readWarnings.concat(warnings);
+    if (!exists) this.save();
+    return this.get();
+  }
+
+  get() {
+    return clone(this.value);
+  }
+
+  // Deep-merges a partial update, validates, persists and notifies.
+  set(partial) {
+    if (!isObject(partial)) throw new Error('settings.set expects an object');
+    const merged = Object.assign(clone(this.value), partial);
+    if (isObject(partial.appearance)) merged.appearance = Object.assign(clone(this.value.appearance), partial.appearance);
+    const { value, warnings } = normalize(merged);
+    this.value = value;
+    this.warnings = warnings;
+    this.save();
+    this.emit();
+    return this.get();
+  }
+
+  reset() {
+    this.value = clone(DEFAULTS);
+    this.warnings = [];
+    this.save();
+    this.emit();
+    return this.get();
+  }
+
+  export() {
+    return JSON.stringify(this.value, null, 2) + '\n';
+  }
+
+  // Imports a JSON string (export format). Invalid JSON throws and leaves the
+  // current settings untouched; bad fields fall back to defaults.
+  import(json) {
+    let parsed;
+    try {
+      parsed = typeof json === 'string' ? JSON.parse(json) : json;
+    } catch (_) {
+      throw new Error('import: not valid JSON');
+    }
+    const { value, warnings } = normalize(parsed);
+    this.value = value;
+    this.warnings = warnings;
+    this.save();
+    this.emit();
+    return this.get();
+  }
+
+  save() {
+    atomicWrite(this.file, this.export());
+  }
+
+  // cb(settings, warnings) on every change; returns an unsubscribe function.
+  onChange(cb) {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  emit() {
+    const snapshot = this.get();
+    const warnings = this.warnings.slice();
+    for (const cb of this.listeners) {
+      try {
+        cb(snapshot, warnings);
+      } catch (_) {}
+    }
+  }
+}
+
+module.exports = { VERSION, DEFAULTS, normalize, atomicWrite, defaultPath, SettingsStore };

@@ -1,0 +1,104 @@
+// Unit tests for settings.js - plain node:test, temp folders only.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { DEFAULTS, normalize, atomicWrite, defaultPath, SettingsStore } = require('../settings');
+
+function tmpSettings() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shiru-settings-'));
+  return { dir, file: path.join(dir, 'settings.json') };
+}
+
+test('first run creates the file with defaults', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  const v = s.load();
+  assert.deepStrictEqual(v, JSON.parse(JSON.stringify(DEFAULTS)));
+  const onDisk = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepStrictEqual(onDisk, v);
+  assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+});
+
+test('corrupt JSON falls back to defaults without throwing', () => {
+  const { file } = tmpSettings();
+  fs.writeFileSync(file, '{nope');
+  const s = new SettingsStore(file);
+  const v = s.load();
+  assert.strictEqual(v.appearance.accent, DEFAULTS.appearance.accent);
+  assert.ok(s.warnings.some((w) => /could not read settings/.test(w)));
+});
+
+test('values are validated and clamped', () => {
+  const { value, warnings } = normalize({ appearance: { accent: '#38bdf8', glow: 250, pillOpacity: 5 } });
+  assert.strictEqual(value.appearance.accent, '#38BDF8');
+  assert.strictEqual(value.appearance.glow, 100);
+  assert.strictEqual(value.appearance.pillOpacity, 60);
+  assert.strictEqual(warnings.length, 2);
+
+  const bad = normalize({ appearance: { accent: 'red', glow: 'loud' } });
+  assert.strictEqual(bad.value.appearance.accent, DEFAULTS.appearance.accent);
+  assert.strictEqual(bad.value.appearance.glow, DEFAULTS.appearance.glow);
+  assert.strictEqual(bad.value.appearance.pillOpacity, DEFAULTS.appearance.pillOpacity);
+});
+
+test('unknown keys are dropped with a warning', () => {
+  const { value, warnings } = normalize({ appearance: { accent: '#EF4444', evil: true }, backdoor: 1 });
+  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'glow', 'pillOpacity']);
+  assert.ok(!('backdoor' in value));
+  assert.strictEqual(warnings.filter((w) => /unknown setting/.test(w)).length, 2);
+});
+
+test('set() merges, persists and notifies once per change', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  const seen = [];
+  const off = s.onChange((v) => seen.push(v.appearance.glow));
+  const v = s.set({ appearance: { glow: 80 } });
+  assert.strictEqual(v.appearance.glow, 80);
+  assert.strictEqual(v.appearance.accent, DEFAULTS.appearance.accent);
+  assert.deepStrictEqual(seen, [80]);
+  assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).appearance.glow, 80);
+  off();
+  s.set({ appearance: { glow: 10 } });
+  assert.deepStrictEqual(seen, [80]);
+});
+
+test('reset() restores the defaults', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ appearance: { accent: '#EC4899', glow: 1 } });
+  const v = s.reset();
+  assert.deepStrictEqual(v, JSON.parse(JSON.stringify(DEFAULTS)));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), v);
+});
+
+test('export/import round-trips; bad import keeps the current value', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ appearance: { accent: '#A855F7', pillOpacity: 70 } });
+  const json = s.export();
+  s.reset();
+  const v = s.import(json);
+  assert.strictEqual(v.appearance.accent, '#A855F7');
+  assert.strictEqual(v.appearance.pillOpacity, 70);
+  assert.throws(() => s.import('{broken'), /not valid JSON/);
+  assert.strictEqual(s.get().appearance.accent, '#A855F7');
+});
+
+test('atomic writes leave no temp files behind', () => {
+  const { dir, file } = tmpSettings();
+  atomicWrite(file, '{"a":1}\n');
+  atomicWrite(file, '{"a":2}\n');
+  assert.deepStrictEqual(fs.readdirSync(dir), ['settings.json']);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), '{"a":2}\n');
+});
+
+test('defaultPath honours XDG_CONFIG_HOME', () => {
+  assert.strictEqual(defaultPath({ XDG_CONFIG_HOME: '/tmp/xdg' }, '/home/u'), '/tmp/xdg/shiru-island/settings.json');
+  assert.strictEqual(defaultPath({}, '/home/u'), '/home/u/.config/shiru-island/settings.json');
+});
