@@ -427,6 +427,25 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14);transition:transform .15s var(--sp)}
 .rng:active::-webkit-slider-thumb{transform:scale(1.15)}
 .rng::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+/* ===== V2 dropdown redesign: refined glass, rhythm and motion ===== */
+.tbar2{gap:8px;margin-bottom:10px}
+.ttitle{font-size:10.5px;letter-spacing:1.2px;font-weight:700;opacity:.8}
+.tframe{gap:12px}
+.trail{gap:4px;padding:4px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:14px}
+.trailit{width:32px;height:32px;border-radius:10px;border:0;background:transparent;position:relative}
+.trailit:hover{background:rgba(255,255,255,.08);color:var(--t2)}
+.trailit.on{background:color-mix(in srgb,var(--accent) 18%,transparent);border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.trailit.on::before{content:'';position:absolute;left:-5px;top:8px;bottom:8px;width:2.5px;border-radius:2px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.tcard{border-radius:18px;padding:14px 16px}
+.th{margin-bottom:10px}
+.th b{font-size:10px;letter-spacing:1px}
+.tcb{gap:9px}
+.tact{animation:tfade .24s var(--ez)}
+.tdock{gap:8px;margin-top:14px;padding-top:12px}
+.tdockit{min-width:48px;font-size:9.5px;gap:5px}
+.tdi{width:28px;height:28px;border-radius:9px;transition:transform .18s var(--sp)}
+.tdockit:hover .tdi{transform:translateY(-2px)}
+.tdot{box-shadow:0 0 8px var(--accent)}
 </style></head><body>
 <div id="strip"><i><em class="fl"><b></b></em><em class="fg"><b></b></em></i><span>HOVER ZONE</span></div>
 <!-- ISLAND CORE -->
