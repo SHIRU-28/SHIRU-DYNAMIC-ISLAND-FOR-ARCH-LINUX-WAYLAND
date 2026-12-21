@@ -8,3 +8,4 @@ pkg/
 cursorpos
 xinputregion
 x11skip
+test/output/
