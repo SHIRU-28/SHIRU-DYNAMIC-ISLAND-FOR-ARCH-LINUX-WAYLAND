@@ -1,0 +1,19 @@
+# NEEDS-CHECK - things only a real desktop session can verify
+
+The automated harness (`npm test`) renders `renderer/index.html` offscreen with
+mock data. Everything below needs you to try it on the real island.
+
+## Current
+- Accessibility (a11y commit f752301): with a screen reader, open a panel and
+  close it with Esc - does focus return to the button that opened it? Are
+  banner notifications announced (critical ones assertively)? Is the toast
+  announced? Is the panel announced as a dialog with its title?
+- Real dock window behaviour (click-through outside the pill, hover strip,
+  task bar hiding) is unchanged this cycle but is never covered by the harness.
+
+## How to check the visual baseline yourself
+    cd <repo> && npm test          # compares against test/baseline/*.png
+    npm run test:update           # accept the current look as the new baseline
+
+If a check fails it writes `test/output/<state>.actual.png` and
+`<state>.expected.png` so you can compare them side by side.

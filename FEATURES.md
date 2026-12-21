@@ -1,0 +1,80 @@
+# FEATURES
+
+Every user-facing feature of the island and how to check it. Check the list
+before each commit - the project only goes up.
+
+`npm test` = settings unit tests + visual harness states: `idle`, `banner`,
+`panel-notifications`, `panel-appearance`, `panel-system` (offscreen
+screenshots vs test/baseline). `manual:` = needs a real desktop session.
+
+## Pill and window
+- Top-center pill with clock/date, bell, storage ring, gear, battery, Bluetooth; breathing glow. `npm test` (idle)
+- Hover reveal (hint strip, 120ms dwell) and auto-hide 1s after the last event. manual
+- Transient pill row (media, transfers, updates, timer, status) with `+N` overflow. manual
+- Privacy cluster (mic/cam/screen icons) - click opens Privacy. manual
+- Storage ring turns red >90%, scan while busy. manual
+- Battery glyph (charging green, low red), Wi-Fi-independent AC icon. `npm test` (panel-system)
+- Bluetooth icon (blue connected, red dot low battery). manual
+- Click-through: only the pill/strip/toast captures input (X11 ShapeInput). manual: click beside the pill
+- Dock window: no Overview, task bar, pager or Alt-Tab entry, always on top, all workspaces. manual
+- Multi-display overlays close panels on outside click; repositions on display hotplug. manual
+- Single-instance guard (second launch focuses the running one). manual: `npm start` twice
+- Keyboard: Tab/arrows navigate, Esc closes the panel, focus returns to the opener. manual (screen reader)
+
+## Notifications (banner + panel)
+- Owns org.freedesktop.Notifications while free (waits for Plasma to release it). manual: `notify-send hi there`
+- Banner with avatar, title, body, 5s countdown; hover pauses, critical stays. `npm test` (banner)
+- Banner actions + default action; X dismiss; drag >30px to dismiss; long body scrolls with the wheel. manual
+- Grouping of same-app notifications within 3s, queue max 3 + "and N more". manual
+- Notification center: history (100), actions, per-row X, Delete/Backspace on focused row, clear all + Undo. `npm test` (panel-notifications)
+- Mute/DND (15m, 1h, 8h or indefinite), bell middle-click; history still updates. manual
+- Unread badge (caps 9+), clears 1s after opening the panel. `npm test` / manual
+- Close reasons: dismissed/app-closed removed, expired kept in history. manual
+
+## Media (MPRIS)
+- Media pill: artwork (artUrl, colour fallback), equalizer, mini controls, progress. manual
+- Media panel: large art, title/artist, seek bar (drag), prev / play-pause / next, LIVE badge. manual
+- Tracks all MPRIS players, prefers the playing one, re-reads status every second. manual: play music
+- Transport commands forwarded to the active player. manual
+
+## Panels (one at a time, togglePanel)
+- Media, Notifications, Storage, System, Transfers, Privacy, Bluetooth, Appearance.
+  `npm test` covers notifications/appearance/system; others manual
+- Animated page flip, height/width glide, Esc/×/same icon closes. manual
+- Storage panel: per-volume card, % bar (red >90%), total free. manual: compare `df -h`
+- System panel: battery/charging/time estimate, Wi-Fi SSID/signal, VPN. `npm test` (panel-system)
+- Bluetooth panel: devices with battery, expandable details, disconnect. manual
+- Appearance panel: 6 accent swatches, glow, pill opacity, reset. `npm test` (panel-appearance)
+- Privacy panel: active mic/cam/screen rows with app + start time. manual
+- Transfers panel: KIO jobs with progress, Cancel (KIO only), Open (finished). manual
+
+## System widgets
+- Storage: df-accurate volumes, 10s poll + mount-table watch. manual
+- System: UPower battery, NetworkManager Wi-Fi/VPN (signal-driven + fallback polls). `npm test` / manual
+- Transient status messages (BT connected/low, USB mount, storage low, battery, VPN...). manual
+- Updates: checkupdates every 30 min, pill with snooze, click opens Discover updates. manual
+- Privacy indicators: mic (pactl), camera (/dev/video*), screen share (pw-dump heuristic), 1s poll. manual
+- Lock: hides while locked, returns on unlock. manual: loginctl lock-session
+
+## Settings
+- Appearance (accent, glow, pill opacity) applies live and persists through the main-process settings store. `node --test test/settings.test.js` + manual
+- Settings file: `~/.config/shiru-island/settings.json`, defaults, validation/clamping, atomic writes, reset, import/export, change events. `node --test test/settings.test.js`
+- Mute/DND duration is session-only (not persisted). manual
+
+## Daemons & integrations
+- systemd user service (Restart=always) - installed copy only; the loop never touches it. manual
+- Setup script, KWin window rule, AUR packaging. manual
+- KIO transfer job tracking; `~/Downloads` watcher. manual
+- Lock handling via logind. manual
+
+## Known gaps (dead controls, not yet features)
+These exist in code but nothing in the UI reaches them - the loop fixes them
+before they can be listed as features:
+- Focus timer (`startFocus()` has no caller) - README lists it, UI cannot start it.
+- Notification history row click only writes a log line (no default action).
+- Transfers "Open" only logs; Cancel does nothing for `~/Downloads` rows.
+- Seek slider keyboard arrows move the thumb without sending a seek.
+- Dead toggles in code with no UI: 12h clock, long date, reduced motion, share mode, debug strip.
+- Bluetooth connect / adapter on-off are supported by the daemon but no button exposes them.
+- Mute is island-local and resets when the island restarts.
+- System panel "time left" is a heuristic, not UPower data.
