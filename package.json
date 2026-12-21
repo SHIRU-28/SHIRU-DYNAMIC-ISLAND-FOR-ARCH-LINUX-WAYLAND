@@ -35,7 +35,9 @@
   "license": "MIT",
   "scripts": {
     "start": "electron --ozone-platform-hint=x11 .",
-    "start-wayland": "electron --ozone-platform=wayland ."
+    "start-wayland": "electron --ozone-platform=wayland .",
+    "test": "electron test/run-tests.js --ozone-platform=headless",
+    "test:update": "electron test/run-tests.js --update --ozone-platform=headless"
   },
   "devDependencies": {
     "electron": "^33.0.0"

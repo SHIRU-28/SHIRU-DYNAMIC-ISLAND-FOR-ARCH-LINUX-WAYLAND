@@ -1,0 +1,188 @@
+// Visual test harness for the Shiru Dynamic Island renderer.
+// Run with: npm test   (or: electron test/run-tests.js --update to rewrite baselines)
+// Loads renderer/index.html offscreen, freezes time/animations, drives a few
+// states, captures screenshots and compares them with test/baseline/*.png.
+const { app, BrowserWindow } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('force-device-scale-factor', '1');
+
+const ROOT = path.join(__dirname, '..');
+const BASE = path.join(__dirname, 'baseline');
+const OUT = path.join(__dirname, 'output');
+const W = 1200;
+const H = 800;
+const UPDATE = process.argv.includes('--update');
+// max share of differing pixels before a screenshot counts as changed
+const MAX_DIFF = 0.001;
+// settle past the 1s unread-badge timer and panel focus timers before capturing
+const SETTLE = 1300;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const pageErrors = [];
+let consoleErrors = 0;
+
+function formatBytesKb(kb) {
+  return (kb / 1024).toFixed(1) + ' MB';
+}
+
+// BGRA bitmaps from nativeImage; count pixels that differ beyond a small tolerance
+function diffBitmaps(a, b) {
+  if (a.length !== b.length) return { ratio: 1, note: 'size differs' };
+  let bad = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (
+      Math.abs(a[i] - b[i]) > 2 ||
+      Math.abs(a[i + 1] - b[i + 1]) > 2 ||
+      Math.abs(a[i + 2] - b[i + 2]) > 2 ||
+      Math.abs(a[i + 3] - b[i + 3]) > 2
+    )
+      bad++;
+  }
+  return { ratio: bad / (a.length / 4), note: `${bad} px` };
+}
+
+function capture(win) {
+  return win.webContents.capturePage();
+}
+
+function checkState(name, img) {
+  const file = path.join(BASE, name + '.png');
+  const bitmap = img.toBitmap();
+  if (!fs.existsSync(file) || UPDATE) {
+    fs.mkdirSync(BASE, { recursive: true });
+    fs.writeFileSync(file, img.toPNG());
+    console.log(`  ${UPDATE && fs.existsSync(file) ? 'updated' : 'created'} baseline  ${name}.png`);
+    results.push({ name, ok: true, note: 'baseline written' });
+    return;
+  }
+  const baseline = require('electron').nativeImage.createFromPath(file);
+  const d = diffBitmaps(baseline.toBitmap(), bitmap);
+  const ok = d.ratio <= MAX_DIFF;
+  if (!ok) {
+    fs.mkdirSync(OUT, { recursive: true });
+    fs.writeFileSync(path.join(OUT, name + '.actual.png'), img.toPNG());
+    fs.copyFileSync(file, path.join(OUT, name + '.expected.png'));
+  }
+  console.log(`  ${ok ? 'ok   ' : 'FAIL '} ${name}  (diff ${(d.ratio * 100).toFixed(3)}% ${d.note})`);
+  results.push({ name, ok, note: d.note });
+}
+
+async function main() {
+  fs.mkdirSync(BASE, { recursive: true });
+  const win = new BrowserWindow({
+    width: W,
+    height: H,
+    show: false,
+    backgroundColor: '#05080a',
+    webPreferences: {
+      offscreen: true,
+      contextIsolation: false,
+      sandbox: false,
+      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload-test.js'),
+    },
+  });
+
+  win.webContents.on('console-message', (...args) => {
+    const e = args[0];
+    const level = e && e.level !== undefined ? e.level : args[1];
+    const message = e && e.message !== undefined ? e.message : args[2];
+    if (level === 'error' || level === 3) {
+      consoleErrors++;
+      console.error('  console error: ' + message);
+    }
+  });
+  win.webContents.on('preload-error', (_e, p, err) => pageErrors.push('preload: ' + err));
+
+  // headless ozone gives the window a 1x1 viewport until it is resized explicitly
+  win.setContentSize(W, H);
+
+  console.log('Loading renderer/index.html offscreen ...');
+  await win.loadFile(path.join(ROOT, 'renderer', 'index.html'));
+  await sleep(500);
+
+  // deterministic screenshots: no animations/transitions, no caret
+  await win.webContents.executeJavaScript(`(() => {
+    const s = document.createElement('style');
+    s.id = 'test-freeze';
+    s.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';
+    document.head.appendChild(s);
+    document.querySelectorAll('video,audio').forEach(m => m.pause());
+    return true;
+  })()`);
+  await sleep(400);
+
+  console.log('Capturing states:');
+  checkState('idle', await capture(win));
+
+  // banner: a notification pill with actions and a multi-line body
+  await win.webContents.executeJavaScript(`N({id:9001,app:'Mail',title:'Weekly summary',u:'normal',
+    body:'Fourteen pull requests were merged and three are waiting for your review. Open the notification center for the full list.',
+    actions:[{id:'reply',label:'Reply'},{id:'read',label:'Mark read'}]}); true`);
+  await sleep(SETTLE);
+  checkState('banner', await capture(win));
+
+  // notification center
+  await win.webContents.executeJavaScript(`dismissBanner(false); togglePanel('notif'); true`);
+  await sleep(SETTLE);
+  checkState('panel-notifications', await capture(win));
+
+  // appearance settings panel
+  await win.webContents.executeJavaScript(`togglePanel('set'); true`);
+  await sleep(SETTLE);
+  checkState('panel-appearance', await capture(win));
+
+  // system status panel
+  await win.webContents.executeJavaScript(`togglePanel('sys'); true`);
+  await sleep(SETTLE);
+  checkState('panel-system', await capture(win));
+
+  // collect page-level errors recorded by the preload
+  const pageErrs = await win.webContents.executeJavaScript('window.__testErrors || []');
+  pageErrors.push(...pageErrs);
+
+  // idle footprint (memory + CPU) after everything settles
+  await sleep(1500);
+  const metrics = app.getAppMetrics();
+  const memKb = metrics.reduce((a, p) => a + (p.memory ? p.memory.workingSetSize : 0), 0);
+  const cpu = metrics.reduce((a, p) => a + (p.cpu ? p.cpu.percentCPUUsage : 0), 0);
+  const current = { memoryMB: +(memKb / 1024).toFixed(1), cpuPercent: +cpu.toFixed(1) };
+  const metricsFile = path.join(BASE, 'metrics.json');
+  let baselineMetrics = null;
+  if (fs.existsSync(metricsFile)) baselineMetrics = JSON.parse(fs.readFileSync(metricsFile, 'utf8'));
+  if (!baselineMetrics || UPDATE) {
+    fs.writeFileSync(metricsFile, JSON.stringify(current, null, 2) + '\n');
+    console.log(`  metrics baseline: ${current.memoryMB} MB, ${current.cpuPercent}% CPU`);
+  } else {
+    console.log(
+      `  metrics: ${current.memoryMB} MB (baseline ${baselineMetrics.memoryMB} MB), ` +
+        `${current.cpuPercent}% CPU (baseline ${baselineMetrics.cpuPercent}%)`
+    );
+  }
+
+  // summary
+  const failed = results.filter((r) => !r.ok);
+  console.log('');
+  console.log(`${results.length - failed.length}/${results.length} visual checks passed`);
+  if (pageErrors.length) console.log('page errors:\n  ' + pageErrors.join('\n  '));
+  if (failed.length || pageErrors.length || consoleErrors) {
+    console.log('RESULT: FAIL');
+    process.exitCode = 1;
+    if (failed.length) console.log('see test/output/*.actual.png for the changed screenshots');
+  } else {
+    console.log('RESULT: PASS');
+    process.exitCode = 0;
+  }
+  win.destroy();
+  app.quit();
+}
+
+app.whenReady().then(main).catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+  app.quit();
+});
