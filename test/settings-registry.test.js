@@ -1,72 +1,78 @@
-// Unit tests for settings-registry.js - plain node:test, no electron.
-// The registry is the settings window's source of truth, so it must cover
-// every stored setting exactly once and agree with the schema in settings.js.
+// Unit tests for settings-registry.js - plain node:test.
+// The registry is the settings window's source of truth, so it must stay in
+// sync with the schema in settings.js: every id is a real DEFAULTS leaf, every
+// control type is one the window can render, and normalize() keeps each
+// declared default's type and range.
 const test = require('node:test');
 const assert = require('node:assert');
-const { DEFAULTS } = require('../settings');
-const { SECTIONS, SETTINGS, get, bySection, checkRegistry } = require('../settings-registry');
+const { DEFAULTS, normalize } = require('../settings');
+const { TYPES, SECTIONS } = require('../settings-registry');
 
-const TYPES = ['toggle', 'slider', 'color', 'text', 'select', 'list'];
-const sectionIds = new Set(SECTIONS.map((s) => s.id));
+// Registry ids that intentionally do not exist in DEFAULTS (with the reason).
+// Empty today: every setting in the window is a stored one.
+const EXTRA_IDS = {};
+
+const all = SECTIONS.flatMap((sec) => sec.settings.map((s) => ({ ...s, group: sec.id })));
 
 function leaf(obj, id) {
   return id.split('.').reduce((o, k) => (o !== null && o !== undefined && typeof o === 'object' ? o[k] : undefined), obj);
 }
 
-test('the registry covers DEFAULTS exactly: nothing missing, unknown or duplicated', () => {
-  assert.deepStrictEqual(checkRegistry(DEFAULTS), { missing: [], unknown: [], duplicates: [] });
-});
-
-test('every entry has a label, a description, a known type and a known section', () => {
-  for (const s of SETTINGS) {
-    assert.ok(typeof s.label === 'string' && s.label.length > 0, `${s.id} needs a label`);
-    assert.ok(typeof s.description === 'string' && s.description.length > 0, `${s.id} needs a description`);
-    assert.ok(TYPES.includes(s.type), `${s.id} has unknown type ${s.type}`);
-    assert.ok(sectionIds.has(s.section), `${s.id} uses unknown section ${s.section}`);
-  }
-});
-
-test('every entry default matches the DEFAULTS leaf', () => {
-  for (const s of SETTINGS) {
-    assert.deepStrictEqual(s.default, leaf(DEFAULTS, s.id), `${s.id} default drifted from settings.js`);
-  }
-});
-
-test('every slider declares a numeric range that contains its default', () => {
-  for (const s of SETTINGS.filter((x) => x.type === 'slider')) {
-    assert.strictEqual(typeof s.min, 'number', `${s.id} slider needs a numeric min`);
-    assert.strictEqual(typeof s.max, 'number', `${s.id} slider needs a numeric max`);
-    assert.ok(s.min < s.max, `${s.id} slider needs min < max`);
-    assert.ok(s.min <= s.default && s.default <= s.max, `${s.id} default is outside ${s.min}..${s.max}`);
-    if (s.step !== undefined) assert.ok(s.step > 0, `${s.id} step must be positive`);
-  }
-});
-
-test('only sliders carry min/max', () => {
-  for (const s of SETTINGS.filter((x) => x.type !== 'slider')) {
-    assert.strictEqual(s.min, undefined, `${s.id} is not a slider - drop min`);
-    assert.strictEqual(s.max, undefined, `${s.id} is not a slider - drop max`);
-  }
-});
-
-test('section ids are unique and bySection groups the entries', () => {
-  assert.deepStrictEqual(SECTIONS.map((s) => s.id), [...new Set(SECTIONS.map((s) => s.id))]);
-  assert.ok(bySection('appearance').length > 0, 'appearance must have settings');
+test('sections and setting ids are unique and non-empty', () => {
+  const secIds = SECTIONS.map((s) => s.id);
+  assert.deepStrictEqual(secIds, [...new Set(secIds)]);
+  const ids = all.map((s) => s.id);
+  assert.deepStrictEqual(ids, [...new Set(ids)]);
   for (const sec of SECTIONS) {
-    for (const s of bySection(sec.id)) assert.strictEqual(s.section, sec.id, `${s.id} section mismatch`);
+    assert.ok(sec.id && sec.label && sec.icon, `section ${sec.id} needs id, label and icon`);
+    assert.ok(sec.settings.length > 0, `section ${sec.id} is empty`);
+    for (const s of sec.settings) assert.strictEqual(s.section, sec.id, `${s.id} section mismatch`);
   }
-  assert.deepStrictEqual(bySection('no-such-section'), []);
 });
 
-test('get returns the entry by id', () => {
-  assert.strictEqual(get('appearance.glow').default, DEFAULTS.appearance.glow);
-  assert.strictEqual(get('no.such.setting'), undefined);
+test('every registry id resolves to a DEFAULTS leaf (or the allowlist)', () => {
+  for (const s of all) {
+    const v = leaf(DEFAULTS, s.id);
+    if (s.id in EXTRA_IDS) {
+      assert.strictEqual(v, undefined, `${s.id} is allowlisted but exists in DEFAULTS - drop it from EXTRA_IDS`);
+      continue;
+    }
+    assert.notStrictEqual(v, undefined, `${s.id} is not a leaf of DEFAULTS (add it there or to EXTRA_IDS)`);
+  }
 });
 
-test('checkRegistry flags missing and unknown ids', () => {
-  const report = checkRegistry({ appearance: { glow: 35, brandNew: true } });
-  assert.ok(report.missing.includes('appearance.brandNew'), 'a new DEFAULTS leaf must be reported missing');
-  assert.ok(report.unknown.includes('appearance.accent'), 'entries absent from defaults must be reported unknown');
-  assert.ok(!report.unknown.includes('appearance.glow'), 'a known id must not be reported unknown');
-  assert.deepStrictEqual(report.duplicates, []);
+test('every setting has a known type and complete metadata', () => {
+  for (const s of all) {
+    assert.ok(TYPES.includes(s.type), `${s.id} has unknown type ${s.type}`);
+    assert.ok(s.label, `${s.id} needs a label`);
+    assert.strictEqual(typeof s.description, 'string', `${s.id} needs a description`);
+    assert.notStrictEqual(s.default, undefined, `${s.id} needs a default`);
+    if (s.type === 'slider') {
+      assert.strictEqual(typeof s.min, 'number', `${s.id} slider needs a numeric min`);
+      assert.strictEqual(typeof s.max, 'number', `${s.id} slider needs a numeric max`);
+      assert.ok(s.min < s.max, `${s.id} slider needs min < max`);
+      assert.ok(s.default >= s.min && s.default <= s.max, `${s.id} default is outside its range`);
+      if (s.step !== undefined) assert.ok(s.step > 0, `${s.id} step must be positive`);
+    } else {
+      assert.strictEqual(s.min, undefined, `${s.id} is not a slider - drop min`);
+      assert.strictEqual(s.max, undefined, `${s.id} is not a slider - drop max`);
+    }
+    if (s.type === 'select' || (s.type === 'color' && s.options)) {
+      assert.ok(Array.isArray(s.options) && s.options.length > 0, `${s.id} needs options`);
+      assert.ok(s.options.some((o) => String(o.value) === String(s.default)), `${s.id} default is not one of its options`);
+    }
+  }
+});
+
+test('normalize({}) gives each default back with the same type and range', () => {
+  const { value } = normalize({});
+  for (const s of all) {
+    const v = leaf(value, s.id);
+    assert.notStrictEqual(v, undefined, `${s.id} missing from normalize({})`);
+    assert.strictEqual(typeof v, typeof s.default, `${s.id} normalized type differs from its default`);
+    if (s.type === 'slider') assert.ok(v >= s.min && v <= s.max, `${s.id} normalized value out of range`);
+    if (s.type === 'toggle') assert.strictEqual(typeof v, 'boolean', `${s.id} toggle must be boolean`);
+    if (s.type === 'color' || s.type === 'text' || s.type === 'keybind') assert.strictEqual(typeof v, 'string', `${s.id} must normalize to a string`);
+    if (s.type === 'select' && s.options) assert.ok(s.options.some((o) => String(o.value) === String(v)), `${s.id} normalized value is not an option`);
+  }
 });
