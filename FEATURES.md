@@ -67,6 +67,8 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Lock: hides while locked, returns on unlock. manual: loginctl lock-session
 
 ## Settings
+- Island themes: Default, Deep blue, Green, Pure black, Liquid glass - picked from the Appearance panel or the settings window; a theme also sets its accent (swatches still win afterwards). `npm test` (theme-blue, settings-window DOM check) / manual
+- Note: real desktop blur is not available to this XWayland window, so "Liquid glass" is a translucent lit surface, not backdrop blur.
 - Settings window: separate, normal, resizable window (sidebar, search, live preview of the pill, import/export/reset). `npm test` (settings-window, settings-window-appearance, settings-window-search); live apply manual
 - General preferences: 12-hour clock, long date, reduced motion - in the settings window, applied live to the island. `npm test` (settings-window) / manual
 - Appearance (accent, glow, pill opacity) applies live and persists through the main-process settings store. `node --test test/settings.test.js` + manual
