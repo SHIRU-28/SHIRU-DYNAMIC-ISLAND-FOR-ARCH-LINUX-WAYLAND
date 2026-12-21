@@ -52,7 +52,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Bluetooth panel: connected + paired-but-disconnected devices, Connect/Disconnect per row, adapter on/off toggle, expandable details. `npm test` (panel-bt) / manual for real hardware
 - Appearance panel: 6 accent swatches, glow, pill opacity, reset. `npm test` (panel-appearance)
 - Privacy panel: active mic/cam/screen rows with app + start time. manual
-- Transfers panel: KIO jobs with progress, Cancel (KIO only), Open (finished). manual
+- Transfers panel: KIO jobs with progress and Cancel, finished downloads with Open (launches the file from ~/Downloads only; path guard in daemon/paths.js), no Cancel for downloads we did not start. `npm test` (panel-transfers + DOM check) / manual: real download
 
 ## System widgets
 - Storage: df-accurate volumes, 10s poll + mount-table watch. manual

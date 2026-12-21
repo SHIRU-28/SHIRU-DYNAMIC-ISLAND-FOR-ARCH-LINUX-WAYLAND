@@ -7,10 +7,11 @@
 //    *.download, *.tmp) show up as download jobs with their size; completion
 //    is the rename to the final name.
 const dbus = require('dbus-next');
-const { ipcMain } = require('electron');
+const { ipcMain, shell } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { isInside } = require('./paths');
 
 const KS_NAME = 'org.kde.JobViewServer';
 const KS_PATH = '/JobViewServer';
@@ -35,7 +36,7 @@ const unwrap = (v) => {
 };
 
 function pushState () {
-  const list = [...jobs.values()].map(j => ({ id: j.id, kind: j.kind, name: j.name, pct: j.pct, st: j.st, sizeMB: j.sizeMB }));
+  const list = [...jobs.values()].map(j => ({ id: j.id, kind: j.kind, name: j.name, pct: j.pct, st: j.st, sizeMB: j.sizeMB, ...(j.dl ? { dl: true, file: j.path } : {}) }));
   const h = JSON.stringify(list);
   if (h === lastHash) return;
   lastHash = h;
@@ -209,6 +210,7 @@ async function cancel (id) {
   const entry = [...jobs.entries()].find(([, j]) => j.id === id);
   if (!entry) return;
   const [key, j] = entry;
+  if (j.dl) return log('cancel ignored for a local download (not started by us):', j.name);
   if (!bus) return log('cancel ignored, bus not ready:', key);
   try {
     const obj = await bus.getProxyObject(j.name0, j.path);
@@ -227,6 +229,21 @@ async function cancel (id) {
 
 /* ── ~/Downloads watcher ─────────────────────────────────────────────────── */
 const DL_DIR = path.join(os.homedir(), 'Downloads');
+
+/* Open a download with the default app. Refuses anything outside ~/Downloads
+   (and anything that does not exist) - no arbitrary command execution. */
+async function openFile (id) {
+  const j = [...jobs.values()].find((x) => x.id === id);
+  if (!j || !j.dl || !j.path) return log('open: no such download', id);
+  if (!isInside(DL_DIR, j.path)) return log('open refused, outside Downloads:', j.path);
+  try {
+    if (!fs.existsSync(j.path)) return log('open: file is gone', j.path);
+    const err = await shell.openPath(j.path);
+    log(err ? 'open failed: ' + err : 'opened ' + j.path);
+  } catch (e) {
+    log('open failed:', e.message);
+  }
+}
 const PARTIAL_RE = /\.(part|crdownload|download|tmp)$/i;
 const dlActive = new Set();   // full paths of partial files seen last scan
 let dlTimer = null;
@@ -283,7 +300,8 @@ function dlScan () {
       pct: null,
       st: 'run',
       sizeMB,
-      dl: true
+      dl: true,
+      path: full
     });
     dlActive.add(full);
     pushState();
@@ -300,7 +318,7 @@ function dlScan () {
     let done = false;
     try { done = fs.readdirSync(DL_DIR).includes(base); } catch (e) {}
     j.st = done ? 'done' : 'fail';
-    if (done) j.pct = 100;
+    if (done) { j.pct = 100; j.path = path.join(DL_DIR, base); }
     pushState();
     log('download', done ? 'finished' : 'failed', base);
     setTimeout(() => {
@@ -341,6 +359,7 @@ function init (webContents) {
     if (event.sender !== wc) return;
     const { cmd, id } = msg || {};
     if (cmd === 'cancel') cancel(Number(id)).catch(e => log('cancel failed:', e && e.message));
+    if (cmd === 'open') openFile(Number(id)).catch(e => log('open failed:', e && e.message));
   });
   setup().catch(e => { log('setup failed:', e.message); pushState(); });
   startDownloads();

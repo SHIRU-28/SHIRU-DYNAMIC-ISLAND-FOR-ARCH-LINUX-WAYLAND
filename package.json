@@ -36,7 +36,7 @@
   "scripts": {
     "start": "electron --ozone-platform-hint=x11 .",
     "start-wayland": "electron --ozone-platform=wayland .",
-    "test": "node --test test/settings.test.js && electron test/run-tests.js --ozone-platform=headless",
+    "test": "node --test test/settings.test.js test/paths.test.js && electron test/run-tests.js --ozone-platform=headless",
     "test:update": "electron test/run-tests.js --update --ozone-platform=headless",
     "test:visual": "electron test/run-tests.js --ozone-platform=headless"
   },

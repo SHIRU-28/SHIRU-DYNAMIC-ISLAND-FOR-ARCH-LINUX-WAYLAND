@@ -54,6 +54,11 @@ function capture(win) {
   return win.webContents.capturePage();
 }
 
+function check(name, ok, note = '') {
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${note ? '  (' + note + ')' : ''}`);
+  results.push({ name, ok, note });
+}
+
 function checkState(name, img) {
   const file = path.join(BASE, name + '.png');
   const bitmap = img.toBitmap();
@@ -168,12 +173,32 @@ async function main() {
   checkState('table-focus', await capture(win));
 
   // bluetooth panel: one connected, one paired-but-disconnected device
-  await win.webContents.executeJavaScript(`S.bt = { on: true, dev: [
+  await win.webContents.executeJavaScript(`S.xf = [
+    { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },
+    { id: 8, kind: 'dl', name: 'ubuntu-24.04-desktop-amd64.iso', st: 'run', pct: 42, sizeMB: 1300, dl: true, file: '/home/user/Downloads/ubuntu-24.04-desktop-amd64.iso.part' },
+    { id: 9, kind: 'ul', name: 'photos_backup_2026.zip', st: 'run', pct: 18, sizeMB: 640 }
+  ]; togglePanel('xf'); true`);
+  await sleep(SETTLE);
+  checkState('panel-transfers', await capture(win));
+  const xfFacts = await win.webContents.executeJavaScript(`(() => {
+    const p = document.querySelector('#pnc'), rows = [...p.querySelectorAll('.card[data-id]')], by = (id) => rows.find((r) => r.dataset.id === String(id));
+    return { openDone: !!(by(7) && by(7).querySelector('[data-a="open"]')), cancelDl: !!(by(8) && by(8).querySelector('[data-a="cancel"]')), cancelKio: !!(by(9) && by(9).querySelector('[data-a="cancel"]')) };
+  })()`);
+  check('transfers: Open on a finished download, no Cancel for local downloads, Cancel for KIO jobs', xfFacts.openDone && !xfFacts.cancelDl && xfFacts.cancelKio, JSON.stringify(xfFacts));
+  await win.webContents.executeJavaScript(`togglePanel('bt'); true`);
+  await sleep(SETTLE);
+
+  await win.webContents.executeJavaScript(`S.xf = []; S.bt = { on: true, dev: [
     { id: 'AA:BB:CC:DD:EE:01', n: 'QuietComfort', t: 'earbuds', b: 78, l: 80, r: 76, c: 90, rssi: -52, codec: 'AAC', since: now(), mac: 'AA:BB:CC:DD:EE:01', connected: true },
     { id: 'AA:BB:CC:DD:EE:02', n: 'MX Master 3', t: 'mouse', b: 64, rssi: 0, since: 0, mac: 'AA:BB:CC:DD:EE:02', connected: false }
-  ] }; togglePanel('bt'); true`);
+  ] }; renderPanel(false); true`);
   await sleep(SETTLE);
   checkState('panel-bt', await capture(win));
+  const btFacts = await win.webContents.executeJavaScript(`(() => {
+    const p = document.querySelector('#pnc');
+    return { devices: p.querySelectorAll('.dv').length, connect: !!p.querySelector('[data-a="conn"]'), disconnect: !!p.querySelector('[data-a="disc"]'), adapter: !!p.querySelector('[data-a="adapter"]') };
+  })()`);
+  check('bt panel: 2 devices with Connect + Disconnect and the adapter toggle', btFacts.devices === 2 && btFacts.connect && btFacts.disconnect && btFacts.adapter, JSON.stringify(btFacts));
 
   // collect page-level errors recorded by the preload
   await collectErrors();
