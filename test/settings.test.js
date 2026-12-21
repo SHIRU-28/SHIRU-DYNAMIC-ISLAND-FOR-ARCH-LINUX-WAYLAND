@@ -159,3 +159,13 @@ test('notifications group is validated', () => {
   assert.strictEqual(bad.value.notifications.mutedUntil, 0);
   assert.strictEqual(bad.warnings.filter((w) => /notifications\./.test(w)).length, 2);
 });
+
+test('table layout lists are sanitized', () => {
+  const { value, warnings } = normalize({ table: { order: ['bt', 'bt', 'notif', 42, ''], hidden: ['media'] } });
+  assert.deepStrictEqual(value.table.order, ['bt', 'notif']);
+  assert.deepStrictEqual(value.table.hidden, ['media']);
+  assert.ok(warnings.length >= 2);
+  const bad = normalize({ table: { order: 'nope' } });
+  assert.deepStrictEqual(bad.value.table.order, []);
+  assert.deepStrictEqual(bad.value.table.hidden, []);
+});

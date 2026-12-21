@@ -25,6 +25,10 @@ const DEFAULTS = Object.freeze({
     dnd: false, // do not disturb
     mutedUntil: 0, // epoch ms; 0 with dnd = muted until turned off
   }),
+  table: Object.freeze({
+    order: Object.freeze([]), // section ids, first shown first; [] = built-in order
+    hidden: Object.freeze([]), // section ids hidden from the table
+  }),
 });
 
 const ACCENT_RE = /^#[0-9a-f]{6}$/i;
@@ -110,6 +114,26 @@ function normalize(raw) {
     const b = bool(g[key], 'general.' + key);
     if (b !== undefined) value.general[key] = b;
   }
+
+  const tb = group('table');
+  const idList = (v, name) => {
+    if (v === undefined) return undefined;
+    if (!Array.isArray(v)) {
+      warnings.push(`${name} is not a list; using default`);
+      return undefined;
+    }
+    const out = [];
+    for (const x of v) {
+      if (typeof x !== 'string' || !x || x.length > 40) warnings.push(`${name}: ignoring ${show(x)}`);
+      else if (!out.includes(x)) out.push(x);
+    }
+    if (out.length > 40) warnings.push(`${name} has too many entries; keeping 40`);
+    return out.slice(0, 40);
+  };
+  const order = idList(tb.order, 'table.order');
+  if (order !== undefined) value.table.order = order;
+  const hidden = idList(tb.hidden, 'table.hidden');
+  if (hidden !== undefined) value.table.hidden = hidden;
 
   const nt = group('notifications');
   const dnd = bool(nt.dnd, 'notifications.dnd');

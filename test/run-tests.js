@@ -174,6 +174,23 @@ async function main() {
   await sleep(SETTLE);
   checkState('table-focus', await capture(win));
 
+  // edit mode: hide one section, show the chips, then reorder by drag and drop
+  await win.webContents.executeJavaScript(`TSET.hidden = ['media']; S.tedit = true; togglePanel('table', null, 'sys'); true`);
+  await sleep(SETTLE);
+  checkState('table-edit', await capture(win));
+  const editFacts = await win.webContents.executeJavaScript(`(() => {
+    const dt = new DataTransfer();
+    const a = document.querySelector('#sec-sys'), b = document.querySelector('#sec-notif');
+    a.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    b.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    const order = [...document.querySelectorAll('#pnc .tcard[data-sec]')].map((c) => c.dataset.sec);
+    return { chips: document.querySelectorAll('.tchip').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
+  })()`);
+  check('edit mode: 9 chips, 8 remove badges, drag reorders and persists, media stays hidden',
+    editFacts.chips === 9 && editFacts.rems === 8 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
+  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [] }; true`);
+
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },

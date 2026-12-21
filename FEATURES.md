@@ -41,6 +41,8 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Left click on the pill opens ONE table with every section together (notifications, media, storage, system, Bluetooth, privacy, transfers, appearance). `npm test` (table)
 - Section icons open the same table with that section highlighted and scrolled into view; clicking the pill again (or Esc / an outside click) closes it. `npm test` (table-highlight) / manual
 - Small settings (gear) button at the top-left of the table opens the settings window (Appearance panel in the browser preview). manual
+- Customize (edit mode): drag cards to reorder, remove a section with its red badge, re-add hidden ones from the chip row, Done leaves the mode. `npm test` (table-edit + DOM check) / manual
+- Table layout (order + hidden sections) is persisted in the settings store. `node --test test/settings.test.js` / manual: restart
 - Media controls, notification actions and middle-click mute still work inside it. manual
 
 ## Panels (single-section views, still available)
