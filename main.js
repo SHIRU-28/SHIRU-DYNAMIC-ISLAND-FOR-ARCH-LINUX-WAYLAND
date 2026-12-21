@@ -341,7 +341,7 @@ app.whenReady().then(() => {
     // tracking run in the main process and talk to the renderer over IPC.
     // init() is idempotent: a renderer reload only refreshes the target
     // webContents, it never re-registers ipcMain handlers.
-    const DAEMONS = ['notifications', 'mpris', 'bluetooth', 'storage', 'system', 'transfers', 'updates', 'privacy', 'lock'];
+    const DAEMONS = ['notifications', 'mpris', 'bluetooth', 'storage', 'system', 'transfers', 'updates', 'privacy', 'lock', 'sysmon'];
     let daemonsStopped = false;
     // Real shutdown only (window closed / app quit): each daemon's stop() is
     // idempotent and clears its own timers, watchers, D-Bus listeners and
@@ -364,6 +364,18 @@ app.whenReady().then(() => {
             try { require('./daemon/' + name).init(win.webContents); }
             catch (e) { console.error('[main] daemon init failed:', name, '-', e && e.stack ? e.stack : e); }
         }
+        /* daemons that poll only while a feature is on get the current settings
+           now and again on every change */
+        const configureDaemons = (value) => {
+            for (const name of DAEMONS) {
+                try {
+                    const d = require('./daemon/' + name);
+                    if (typeof d.configure === 'function') d.configure(value);
+                } catch (e) {}
+            }
+        };
+        configureDaemons(settings.get());
+        settings.onChange(configureDaemons);
     });
 
     // ── Click-through (Phase 4E-1.7, input-shape fix in Phase 7) ─────────────

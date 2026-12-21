@@ -32,6 +32,7 @@ const DEFAULTS = Object.freeze({
     face: 'full', // full | minimal | media | auto (renderer knows the list)
     offsetY: 0, // -20..40 px from the top edge
     hideDelay: 1000, // 500..5000 ms before the pill auto-hides
+    widgets: Object.freeze({ sysmon: false }), // extra pill widgets (cpu/ram/net)
   }),
   table: Object.freeze({
     order: Object.freeze([]), // section ids, first shown first; [] = built-in order
@@ -109,6 +110,12 @@ function normalize(raw) {
     if (c !== n) warnings.push(`${name} ${n} out of range ${lo}..${hi}; clamped to ${c}`);
     return c;
   };
+  const bool = (v, name) => {
+    if (v === undefined) return undefined;
+    if (typeof v === 'boolean') return v;
+    warnings.push(`${name} ${show(v)} is not a boolean; using default`);
+    return undefined;
+  };
   const glow = num(a.glow, 0, 100, 'appearance.glow');
   if (glow !== undefined) value.appearance.glow = glow;
   const pill = num(a.pillOpacity, 60, 100, 'appearance.pillOpacity');
@@ -126,12 +133,6 @@ function normalize(raw) {
   if (radius !== undefined) value.appearance.radius = Math.round(radius);
 
   const g = group('general');
-  const bool = (v, name) => {
-    if (v === undefined) return undefined;
-    if (typeof v === 'boolean') return v;
-    warnings.push(`${name} ${show(v)} is not a boolean; using default`);
-    return undefined;
-  };
   for (const key of ['h12', 'longDate', 'reducedMotion']) {
     const b = bool(g[key], 'general.' + key);
     if (b !== undefined) value.general[key] = b;
@@ -146,6 +147,15 @@ function normalize(raw) {
   if (offY !== undefined) value.pill.offsetY = Math.round(offY);
   const hideDelay = num(pl.hideDelay, 500, 5000, 'pill.hideDelay');
   if (hideDelay !== undefined) value.pill.hideDelay = Math.round(hideDelay);
+  if (pl.widgets !== undefined && !isObject(pl.widgets)) warnings.push('pill.widgets is not an object; using defaults');
+  const wg = isObject(pl.widgets) ? pl.widgets : {};
+  for (const key of Object.keys(wg)) {
+    if (!Object.prototype.hasOwnProperty.call(DEFAULTS.pill.widgets, key)) warnings.push(`ignoring unknown setting "pill.widgets.${key}"`);
+  }
+  for (const key of Object.keys(DEFAULTS.pill.widgets)) {
+    const bv = bool(wg[key], 'pill.widgets.' + key);
+    if (bv !== undefined) value.pill.widgets[key] = bv;
+  }
 
   const tb = group('table');
   const idList = (v, name) => {

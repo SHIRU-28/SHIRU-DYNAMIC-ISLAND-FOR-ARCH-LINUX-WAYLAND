@@ -64,6 +64,10 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Privacy panel: active mic/cam/screen rows with app + start time. manual
 - Transfers panel: KIO jobs with progress and Cancel, finished downloads with Open (launches the file from ~/Downloads only; path guard in daemon/paths.js), no Cancel for downloads we did not start. `npm test` (panel-transfers + DOM check) / manual: real download
 
+## Pill widgets
+- System monitor widget (off by default): CPU %, RAM % and network up/down speed from daemon/sysmon.js, shown as a pill-row chip and as cards in the System panel; click the chip to open it. Enabled in the settings window's Pill section. `npm test` (panel-system-sysmon + DOM check) / manual
+- The sysmon daemon only polls (/proc every 2 s) while the widget is switched on; switching it off stops the timer.
+
 ## System widgets
 - Storage: df-accurate volumes, 10s poll + mount-table watch. manual
 - System: UPower battery, NetworkManager Wi-Fi/VPN (signal-driven + fallback polls). `npm test` / manual

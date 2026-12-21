@@ -230,3 +230,20 @@ test('pill face is validated as a short string', () => {
   assert.strictEqual(normalize({ pill: { face: 3 } }).value.pill.face, 'full');
   assert.strictEqual(normalize({ pill: { face: '' } }).value.pill.face, 'full');
 });
+
+test('pill widget switches are validated', () => {
+  const { value, warnings } = normalize({ pill: { widgets: { sysmon: true, evil: 1 } } });
+  assert.strictEqual(value.pill.widgets.sysmon, true);
+  assert.deepStrictEqual(Object.keys(value.pill.widgets), ['sysmon']);
+  assert.ok(warnings.some((w) => /pill\.widgets\.evil/.test(w)));
+  const bad = normalize({ pill: { widgets: { sysmon: 'yes' } } });
+  assert.strictEqual(bad.value.pill.widgets.sysmon, false);
+  // partial group updates keep the other pill options
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ pill: { offsetY: 12 } });
+  const v = s.set({ pill: { widgets: { sysmon: true } } });
+  assert.strictEqual(v.pill.offsetY, 12);
+  assert.strictEqual(v.pill.widgets.sysmon, true);
+});

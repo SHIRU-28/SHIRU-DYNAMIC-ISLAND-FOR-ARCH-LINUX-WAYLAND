@@ -421,7 +421,7 @@ for(const k in T)document.documentElement.style.setProperty('--'+k,T[k]+'ms');do
 const $=s=>document.querySelector(s),pick=a=>a[Math.random()*a.length|0],now=()=>Date.now();
 const html=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h}};/* skip identical writes: no DOM churn, no restarted child animations */
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),strip=s=>String(s).replace(/<[^>]*>/g,'');
-const P={sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',bell:'M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 003.4 0',bt:'M7 7l10 10-5 5V2l5 5L7 17',mic:'M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2M12 19v3',cam:'M23 7l-7 5 7 5V7zM3 5h11a2 2 0 012 2v10a2 2 0 01-2 2H3a2 2 0 01-2-2V7a2 2 0 012-2z',scr:'M2 4h20v13H2zM8 21h8M12 17v4',down:'M12 3v12m0 0l-5-5m5 5l5-5M4 21h16',folder:'M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z',check:'M4 12l5 5L20 6',x:'M6 6l12 12M18 6L6 18',bat:'M3 7h15a1 1 0 011 1v8a1 1 0 01-1 1H3a1 1 0 01-1-1V8a1 1 0 011-1zM22 11v2M6 10v4',wifi:'M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M12 20h.01',wifix:'M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M3 3l18 18',vpn:'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z',head:'M4 15v-3a8 8 0 0116 0v3M4 15a2 2 0 012-2h1v6H6a2 2 0 01-2-2zM20 15a2 2 0 00-2-2h-1v6h1a2 2 0 002-2z',spk:'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M19 5a9 9 0 010 14',moon:'M21 13A9 9 0 1111 3a7 7 0 0010 10z',ear:'M7 4a3 3 0 00-3 3v4a3 3 0 003 3h.5v6h2v-6H10V7a3 3 0 00-3-3zM17 4a3 3 0 013 3v4a3 3 0 01-3 3h-.5v6h-2v-6H14V7a3 3 0 013-3z',mouse:'M12 2a6 6 0 016 6v8a6 6 0 01-12 0V8a6 6 0 016-6zM12 2v7',kbd:'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',pad:'M6 12h4M8 10v4M15 13h.01M18 11h.01M17.3 5H6.7a4 4 0 00-3.9 3.1L1.5 15a3 3 0 005.2 2.4L8 16h8l1.3 1.4a3 3 0 005.2-2.4l-1.3-6.9A4 4 0 0017.3 5z',chev:'M9 6l6 6-6 6',spkx:'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6',timer:'M10 2h4M12 14l3-3M12 22a8 8 0 100-16 8 8 0 000 16z',play:'M7 4l13 8-13 8z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',next:'M5 4l10 8-10 8zM17 4h2v16h-2z',prev:'M19 4L9 12l10 8zM5 4h2v16H5z'};
+const P={pulse:'M3 12h4l2-6 4 12 2-6h6',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',bell:'M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 003.4 0',bt:'M7 7l10 10-5 5V2l5 5L7 17',mic:'M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2M12 19v3',cam:'M23 7l-7 5 7 5V7zM3 5h11a2 2 0 012 2v10a2 2 0 01-2 2H3a2 2 0 01-2-2V7a2 2 0 012-2z',scr:'M2 4h20v13H2zM8 21h8M12 17v4',down:'M12 3v12m0 0l-5-5m5 5l5-5M4 21h16',folder:'M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z',check:'M4 12l5 5L20 6',x:'M6 6l12 12M18 6L6 18',bat:'M3 7h15a1 1 0 011 1v8a1 1 0 01-1 1H3a1 1 0 01-1-1V8a1 1 0 011-1zM22 11v2M6 10v4',wifi:'M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M12 20h.01',wifix:'M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M3 3l18 18',vpn:'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z',head:'M4 15v-3a8 8 0 0116 0v3M4 15a2 2 0 012-2h1v6H6a2 2 0 01-2-2zM20 15a2 2 0 00-2-2h-1v6h1a2 2 0 002-2z',spk:'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M19 5a9 9 0 010 14',moon:'M21 13A9 9 0 1111 3a7 7 0 0010 10z',ear:'M7 4a3 3 0 00-3 3v4a3 3 0 003 3h.5v6h2v-6H10V7a3 3 0 00-3-3zM17 4a3 3 0 013 3v4a3 3 0 01-3 3h-.5v6h-2v-6H14V7a3 3 0 013-3z',mouse:'M12 2a6 6 0 016 6v8a6 6 0 01-12 0V8a6 6 0 016-6zM12 2v7',kbd:'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',pad:'M6 12h4M8 10v4M15 13h.01M18 11h.01M17.3 5H6.7a4 4 0 00-3.9 3.1L1.5 15a3 3 0 005.2 2.4L8 16h8l1.3 1.4a3 3 0 005.2-2.4l-1.3-6.9A4 4 0 0017.3 5z',chev:'M9 6l6 6-6 6',spkx:'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6',timer:'M10 2h4M12 14l3-3M12 22a8 8 0 100-16 8 8 0 000 16z',play:'M7 4l13 8-13 8z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',next:'M5 4l10 8-10 8zM17 4h2v16h-2z',prev:'M19 4L9 12l10 8zM5 4h2v16H5z'};
 P.drive='M4 14h16v6H4zM6 14l2-8h8l2 8M8 17h.01M12 17h4';const FILL={play:1,pause:1,next:1,prev:1};
 const ic=(n,s=20,c='currentColor')=>{const dyn=String(c).includes('var(');return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" ${dyn?`style="stroke:${c};fill:${FILL[n]?c:'none'}"`:`fill="${FILL[n]?c:'none'}" stroke="${c}"`} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]||P.bell}"/></svg>`};
 const PAL=['#38BDF8'];
@@ -435,6 +435,7 @@ function mid(s,m=20){if(s.length<=m)return s;const e=s.lastIndexOf('.'),x=e>0?s.
 const rel=t=>{const m=(now()-t)/6e4|0;return m<1?'now':m<60?m+'m ago':m<1440?(m/60|0)+'h ago':'Yesterday'};
 const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
 const hm=s=>{const m=Math.round(s/60);return (m/60|0)+'h '+(m%60)+'m'};
+const fmtRate=b=>b>=1e6?(b/1e6).toFixed(1)+' MB/s':b>=1e3?Math.round(b/1e3)+' kB/s':(b|0)+' B/s';
 /* ===== APPEARANCE (persisted theme settings, applied as CSS custom properties) ===== */
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
 /* Island themes: surface tints on top of the accent/glow/opacity knobs. `accent`
@@ -487,7 +488,7 @@ const APPEARANCE={...DEFAULTS,
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
-const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,etaSec:0,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
+const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,etaSec:0,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,smonOn:false,smon:{cpu:0,mem:0,usedMB:0,totalMB:0,rx:0,tx:0},share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
 const isl=$('#isl'),top_=$('#top');
 /* pixel-snap: keep the island's edges on whole pixels at rest so the ring + glass corners stay smooth */
 let snapX=0;
@@ -549,6 +550,7 @@ function items(){const a=[],m=S.media;
  if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}">${artImg(m.art)}</span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'var(--t1)')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('media')});
  S.xf.forEach((x,i)=>{const ac=x.st==='fail'?'#EF4444':x.st==='done'?'#00D100':'#38BDF8',g=x.st==='fail'?'x':x.st==='done'?'check':x.kind==='dl'?'down':'folder';
   a.push({k:'x'+x.id,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('xf')})});
+ if(S.smonOn)a.push({k:'smon',ac:'#38BDF8',tx:'CPU '+S.smon.cpu+'% · RAM '+S.smon.mem+'%',h:`${ic('pulse',14,'#38BDF8')}<span class="tx"></span>`,click:()=>togglePanel('sys')});
  if(S.timer){const l=Math.max(0,S.timer.end-now());a.push({k:'timer',ac:'#38BDF8',tx:'Focus '+mmss(Math.ceil(l/1000)),pct:100-l/S.timer.tot*100,h:`${ic('timer',14,'#38BDF8')}<span class="tx"></span><i class="bar"></i>`,click:()=>{S.timer=null;refresh();toast('Focus session ended')}})}
  if(S.upd.show)a.push({k:'upd',ac:'#38BDF8',tx:'Update available',h:`${ic('down',14,'#38BDF8')}<span class="tx"></span><button class="mini" data-a="snooze" aria-label="Snooze update">${ic('x',12)}</button>`,click:()=>{if(window.shiru&&window.shiru.openUpdates)window.shiru.openUpdates();else toast('Opening update manager…');snooze()}});
  S.tr.forEach(t=>a.push({k:'t'+t.k,ac:t.col,tx:t.label,pct:t.pct,click:t.k==='vol'?()=>togglePanel('sys'):null,h:`${ic(t.ic,14,t.col)}<span class="tx"></span>${t.pct!=null?'<i class="bar"></i>':''}${t.dis?`<button class="mini" data-a="dis" data-id="${t.k}" aria-label="Dismiss">${ic('x',12)}</button>`:''}`}));
@@ -678,7 +680,7 @@ function secBody(p){const E=m=>`<div class="empty">${m}</div>`;
  if(p==='bt'){const d=S.bt.dev;return{x:`<button class="tb" data-a="adapter">${S.bt.on?'Turn off':'Turn on'}</button>`,b:!S.bt.on?E('Bluetooth is off.'):d.length?d.map(devRow).join(''):E('No paired devices.')}}
  if(p==='priv'){const titles={mic:'Microphone',cam:'Camera',scr:'Screen sharing'},r=['mic','cam','scr'].filter(k=>S.pv[k]);return{b:r.length?r.map((k,i)=>`<div class="card" ${stag(i)}>${ic(k,18,'#38BDF8')}<div style="flex:1"><b>${titles[k]}</b><div class="dim">${esc((S.pvSrc&&S.pvSrc[k])||'Unknown')}</div></div><span class="dim">Started ${rel(S.pv[k])}</span></div>`).join(''):E('No active privacy sources.')}}
  if(p==='xf'){const ov=S.over.filter(o=>!/^x/.test(o.k));return{b:(S.over.length?'<div class="dim" style="text-align:center">…</div>':'')+ov.map(o=>`<div class="card" ${stag(0)}><span style="flex:1">${o.h.replace(/<button.*?<\/button>/g,'')}</span></div>`).join('')+(S.xf.length?S.xf.map((x,i)=>`<div class="card" ${stag(i)} data-id="${x.id}">${ic(x.kind==='dl'?'down':'folder',18,'#38BDF8')}<div style="flex:1;min-width:0"><b class="el" style="font-size:13px">${esc(mid(x.name,26))}</b><div class="dim" data-pct="${x.id}">${x.st==='fail'?'Failed':x.st==='done'?'Complete':x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'}</div></div>${x.st==='run'&&!x.dl?`<button class="pb2" data-a="cancel" data-id="${x.id}">Cancel</button>`:x.st==='done'?`<button class="pb2" data-a="open" data-id="${x.id}">Open</button>`:''}</div>`).join(''):ov.length?'':E('No active transfers.'))}}
- if(p==='sys'){const y=S.sys;return{b:`<div class="card" ${stag(0)}>${y.hasBattery?ic('bat',20,y.chg?'#00D100':y.bat<=15?'#EF4444':'var(--t1)'):ic('bat',20,'#FFFFFF')}<div style="flex:1"><b>${y.hasBattery?`${y.bat}% · ${y.chg?'Charging':'On battery'}`:'AC power'}</b><div class="dim">${y.hasBattery?(y.etaSec>0?(y.chg?'Full in ':'')+hm(y.etaSec)+(y.chg?'':' left'):(y.chg?'Charging':(y.bat*3.4/60|0)+'h '+((y.bat*3.4|0)%60)+'m left (est.)')):'No laptop battery detected'}</div></div></div><div class="card" ${stag(1)}>${ic(y.wifiConnected?'wifi':'wifix',20,y.wifiConnected?'#38BDF8':'#EF4444')}<div style="flex:1"><b>${y.wifiConnected?esc(y.wifiSsid):'Wi-Fi disconnected'}</b><div class="dim">${y.wifiConnected?'Signal '+y.wifiSignal+'%'+(y.vpnConnected?' · VPN: '+esc(y.vpnName):''):'Offline'}</div></div></div>`}}
+ if(p==='sys'){const y=S.sys,smon=S.smonOn?`<div class="card" ${stag(2)}>${ic('pulse',20,'#38BDF8')}<div style="flex:1"><b>CPU ${S.smon.cpu}% · RAM ${S.smon.mem}%</b><div class="dim">${S.smon.usedMB} of ${S.smon.totalMB} MB used · ↓ ${fmtRate(S.smon.rx)} ↑ ${fmtRate(S.smon.tx)}</div></div></div>`:'';return{b:`<div class="card" ${stag(0)}>${y.hasBattery?ic('bat',20,y.chg?'#00D100':y.bat<=15?'#EF4444':'var(--t1)'):ic('bat',20,'#FFFFFF')}<div style="flex:1"><b>${y.hasBattery?`${y.bat}% · ${y.chg?'Charging':'On battery'}`:'AC power'}</b><div class="dim">${y.hasBattery?(y.etaSec>0?(y.chg?'Full in ':'')+hm(y.etaSec)+(y.chg?'':' left'):(y.chg?'Charging':(y.bat*3.4/60|0)+'h '+((y.bat*3.4|0)%60)+'m left (est.)')):'No laptop battery detected'}</div></div></div><div class="card" ${stag(1)}>${ic(y.wifiConnected?'wifi':'wifix',20,y.wifiConnected?'#38BDF8':'#EF4444')}<div style="flex:1"><b>${y.wifiConnected?esc(y.wifiSsid):'Wi-Fi disconnected'}</b><div class="dim">${y.wifiConnected?'Signal '+y.wifiSignal+'%'+(y.vpnConnected?' · VPN: '+esc(y.vpnName):''):'Offline'}</div></div></div>${smon}`}}
  if(p==='set')return{b:setBody()};
  if(p==='focus'){const t=S.timer,left=t?Math.max(0,t.end-now()):0;
   return{b:t?`<div class="card" style="align-items:center;gap:10px"><span id="focusleft" style="font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">${mmss(Math.ceil(left/1000))}</span><span class="dim" style="flex:1">left${t.held?' · '+t.held+' held':''}</span><button class="pb2" data-a="focusend">End</button></div><div class="prog"><i id="focusbar" style="width:${(1-left/t.tot)*100}%;background:#38BDF8"></i></div>`
@@ -817,7 +819,8 @@ function applyPillFace(f){PSET=FACES.includes(f)?f:'full';PFACE=faceFor(PSET);do
 function applyPillOpts(o){if(!o||typeof o!=='object')return;
  const y=+o.offsetY,d=+o.hideDelay;
  if(Number.isFinite(y))document.documentElement.style.setProperty('--pill-offset',Math.max(-20,Math.min(40,y))+'px');
- if(Number.isFinite(d))C.HIDE=Math.max(500,Math.min(5000,d))}
+ if(Number.isFinite(d))C.HIDE=Math.max(500,Math.min(5000,d));
+ S.smonOn=!!(o.widgets&&o.widgets.sysmon);refresh()}
 function cycleFace(){const o=FACES,i=o.indexOf(PSET);applyPillFace(o[(i+1)%o.length]);const br=window.shiru;if(br&&br.setSettings)br.setSettings({pill:{face:PSET}}).catch(()=>{});toast('Pill face: '+PSET)}
 function applyGeneral(g){if(!g||typeof g!=='object')return;S.h12=!!g.h12;S.longDate=!!g.longDate;S.rm=!!g.reducedMotion;document.body.classList.toggle('rm',S.rm);refresh()}
 function nextTrack(d){if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand(d>0?'next':'prev');return}ti=(ti+d+TRK.length)%TRK.length;setTrack()}
@@ -1281,6 +1284,13 @@ if (window.shiru && window.shiru.onStorageState) {
         if (S.panel === 'sto') renderPanel(false);
     });
 }
+if (window.shiru && window.shiru.onSysmonState) {
+    window.shiru.onSysmonState((state) => {
+        if (!state) return;
+        Object.assign(S.smon, state);
+        refresh();
+    });
+}
 if (window.shiru && window.shiru.onSysState) {
     let prevSys = null;
     window.shiru.onSysState((state) => {
@@ -1319,6 +1329,13 @@ if (window.shiru && window.shiru.onSysState) {
 }
 
 // ── Transfers / updates / privacy / lock state (Phase 4E-2d) ──────────────
+if (!(window.shiru && window.shiru.onSysmonState)) {
+    setInterval(() => {
+        if (!S.smonOn) return;
+        S.smon = { cpu: 12 + (Math.random() * 30 | 0), mem: 36 + (Math.random() * 12 | 0), usedMB: 6100 + (Math.random() * 400 | 0), totalMB: 16000, rx: 200000 + (Math.random() * 2e6 | 0), tx: 40000 + (Math.random() * 3e5 | 0) };
+        refresh();
+    }, 2000);
+}
 if (window.shiru && window.shiru.onTransfersState) {
     window.shiru.onTransfersState((state) => {
         if (!state) return;

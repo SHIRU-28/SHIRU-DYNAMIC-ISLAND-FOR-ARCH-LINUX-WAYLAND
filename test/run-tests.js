@@ -161,6 +161,15 @@ async function main() {
   const sysText = await win.webContents.executeJavaScript(`document.querySelector('#pnc').textContent`);
   check('system panel shows the UPower estimate (2h 5m left)', /2h 5m left/.test(sysText), sysText.replace(/\s+/g, ' ').slice(0, 70));
 
+  // system monitor widget (cpu/ram/net) in the System panel and the pill row
+  await win.webContents.executeJavaScript(`S.smonOn = true; S.smon = { cpu: 23, mem: 41, usedMB: 6800, totalMB: 16000, rx: 1250000, tx: 340000 }; refresh(); renderPanel(false); true`);
+  await sleep(SETTLE);
+  checkState('panel-system-sysmon', await capture(win));
+  const smonFacts = await win.webContents.executeJavaScript(`(() => ({ cpuText: document.querySelector('#pnc').textContent.includes('CPU 23%'), pill: document.querySelectorAll('#top .pl[data-k="smon"]').length }))()`);
+  check('sysmon widget shows in the panel and the pill row', smonFacts.cpuText && smonFacts.pill === 1, JSON.stringify(smonFacts));
+  await win.webContents.executeJavaScript(`S.smonOn = false; S.smon = { cpu: 0, mem: 0, usedMB: 0, totalMB: 0, rx: 0, tx: 0 }; refresh(); true`);
+  await sleep(300);
+
   // drop-down table: every section at once, then one section highlighted
   await win.webContents.executeJavaScript(`togglePanel('table'); true`);
   await sleep(SETTLE);
