@@ -5,8 +5,8 @@
 **A Dynamic Island for Linux** - a top-center system widget for **Arch Linux + KDE Plasma 6 + Wayland**
 (running through XWayland). Notifications, media (MPRIS), Bluetooth, storage, battery/Wi-Fi,
 updates, privacy indicators and a focus timer - all in one solid dark pill with a breathing
-neon-green outline. No app window: it runs as a systemd user service and behaves like a panel
-widget, not an application.
+neon-green outline (accent color and pill opacity are adjustable). No app window: it runs
+as a systemd user service and behaves like a panel widget, not an application.
 
 [![Arch Linux](https://img.shields.io/badge/Arch%20Linux-AUR-1793d1?logo=archlinux&logoColor=white)](https://aur.archlinux.org/packages/shiru-island-git)
 [![KDE Plasma 6](https://img.shields.io/badge/KDE%20Plasma-6-1d99f3?logo=kde&logoColor=white)](https://kde.org/plasma-desktop/)
@@ -27,8 +27,8 @@ through **XWayland** on **Wayland** and behaves like a panel/dock - not like an 
 
 ## Features
 
-- 🔔 **Notification daemon** — owns `org.freedesktop.Notifications`; replaces Plasma popups with a banner + history panel, grouping, critical urgency, actions, per-row dismiss
-- 🎵 **Media** — MPRIS pill: artwork color, timeline, seek, play/pause, prev/next
+- 🔔 **Notification daemon** — owns `org.freedesktop.Notifications`; replaces Plasma popups with a banner + history panel, grouping, critical urgency, actions, per-row dismiss; long bodies scroll with the wheel, Delete/Backspace dismisses a focused entry
+- 🎵 **Media** — MPRIS pill: album artwork from `artUrl` (hashed-color fallback), timeline, seek, play/pause, prev/next
 - 🔵 **Bluetooth** — connected devices, battery, connect/disconnect
 - 💾 **Storage** — live `df`-accurate usage, per-volume bars, low-space warnings
 - ⚡ **System** — battery/AC (UPower), Wi-Fi/VPN (NetworkManager) — no volume UI (KDE's OSD handles that)
@@ -38,6 +38,7 @@ through **XWayland** on **Wayland** and behaves like a panel/dock - not like an 
 - 🔒 **Lock** — hides on logind lock, resumes on unlock
 - ⏱️ **Focus timer** — countdown pill, held notifications
 - 🖥️ **Click-through** — only the visible pill captures clicks; everything else passes through
+- 🎨 **Appearance** — gear in the pill opens a panel with accent color (6 swatches), glow intensity and pill opacity sliders, persisted in `localStorage`
 - 🚀 **Autostart** — systemd user service with `Restart=always`
 
 ## Screenshots
@@ -123,7 +124,7 @@ states, so it never appears in the Overview, task bar or Alt-Tab.
 - Transfers: `org.kde.kuiserver` is defunct on current Plasma — only the `~/Downloads` watcher works
 - Screen-share privacy detection is heuristic (untested live)
 - USB mount transient is implemented but untested (no USB drive at test time)
-- Electron 44 on the test machine ran software rendering; `electron39` keeps GPU compositing if animations feel choppy
+- If animations feel choppy the GPU may be falling back to software rendering (check the `[GPU]` lines in the journal): the app requests GPU compositing, but some drivers still force software rendering
 
 ## License
 
