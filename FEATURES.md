@@ -40,7 +40,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 ## Drop-down table (one table for everything)
 - Left click on the pill opens ONE table with every section together (notifications, media, storage, system, Bluetooth, privacy, transfers, appearance). `npm test` (table)
 - Section icons open the same table with that section highlighted and scrolled into view; clicking the pill again (or Esc / an outside click) closes it. `npm test` (table-highlight) / manual
-- Small settings (gear) button at the top-left of the table opens the Appearance panel. manual
+- Small settings (gear) button at the top-left of the table opens the settings window (Appearance panel in the browser preview). manual
 - Media controls, notification actions and middle-click mute still work inside it. manual
 
 ## Panels (single-section views, still available)
@@ -63,6 +63,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Lock: hides while locked, returns on unlock. manual: loginctl lock-session
 
 ## Settings
+- Settings window: separate, normal, resizable window (sidebar, search, live preview of the pill, import/export/reset). `npm test` (settings-window, settings-window-search); live apply manual
 - Appearance (accent, glow, pill opacity) applies live and persists through the main-process settings store. `node --test test/settings.test.js` + manual
 - Settings file: `~/.config/shiru-island/settings.json`, defaults, validation/clamping, atomic writes, reset, import/export, change events. `node --test test/settings.test.js`
 - Mute/DND duration is session-only (not persisted). manual

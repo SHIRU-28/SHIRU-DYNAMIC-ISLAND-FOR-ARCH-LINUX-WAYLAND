@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shiru Island Settings</title>
+<style>
+:root{--accent:#00D100;--glow-op:.35;--pill-alpha:1;--bg:#05080a;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--t1:#fff;--t2:rgba(255,255,255,.64);--t3:rgba(255,255,255,.42);--sp:cubic-bezier(.34,1.56,.64,1);--ez:cubic-bezier(.32,.72,.24,1)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 500px at 50% -10%,rgba(255,255,255,.05),transparent 60%),var(--bg);color:var(--t1);overflow:hidden}
+#app{display:grid;grid-template-rows:auto 1fr;height:100%}
+header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line)}
+header h1{font-size:14px;margin:0;letter-spacing:.2px;white-space:nowrap}
+header h1 span{color:var(--accent)}
+#q{flex:1;max-width:360px;margin-left:auto;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--t1);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+#q:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+#q::placeholder{color:var(--t3)}
+#main{display:grid;grid-template-columns:190px 1fr;min-height:0}
+nav{padding:14px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;color:var(--t2);padding:9px 12px;border-radius:9px;font:inherit;cursor:pointer;transition:background .15s,color .15s,transform .15s var(--sp)}
+nav button:hover{background:rgba(255,255,255,.05);color:var(--t1)}
+nav button:active{transform:scale(.98)}
+nav button[aria-current=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--t1);box-shadow:inset 2px 0 0 var(--accent)}
+nav .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+nav .foot{margin-top:auto;padding:10px 12px;color:var(--t3);font-size:11px}
+#content{overflow:auto;padding:18px 22px 30px;min-width:0}
+section[data-sec]{display:none;animation:fadein .25s var(--ez)}
+section[data-sec].on{display:block}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.ctl{padding:12px 0;border-bottom:1px solid var(--line)}
+.ctl:last-child{border-bottom:0;padding-bottom:2px}
+.ctl:first-child{padding-top:0}
+.ctl .lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.ctl .lbl b{font-weight:600;font-size:13px}
+.ctl .lbl span{color:var(--t2);font-variant-numeric:tabular-nums}
+.ctl .hint{color:var(--t3);font-size:11.5px;margin-top:6px}
+.sw-row{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:28px;height:28px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;transition:transform .15s var(--sp)}
+.sw:hover{transform:scale(1.1)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #0b0f14,0 0 0 4px var(--c)}
+.sw[aria-pressed=true]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:rgba(0,0,0,.62)}
+.rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--v,0%),rgba(255,255,255,.14) var(--v,0%));outline:none;cursor:pointer}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14)}
+.btn{background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:7px 14px;font:inherit;cursor:pointer;transition:background .15s,transform .15s var(--sp)}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn:active{transform:scale(.97)}
+.btn.accent{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+textarea{width:100%;min-height:96px;resize:vertical;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--t1);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;outline:none}
+textarea:focus{border-color:var(--accent)}
+.msg{min-height:18px;font-size:12px;color:var(--t2);margin-top:6px}
+.msg.err{color:#EF4444}
+.msg.ok{color:var(--accent)}
+.preview{display:flex;align-items:center;justify-content:center;padding:26px 10px 30px;position:relative}
+.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:28px;background:rgba(8,10,14,var(--pill-alpha));box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
+.mini b{font-size:15px;letter-spacing:.3px;font-variant-numeric:tabular-nums}
+.mini .sub{color:var(--t2);font-size:11px}
+.mini .bell{width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:var(--glow-op)}
+.mini::before{content:'';position:absolute;inset:-1px;border-radius:inherit;border:1.5px solid var(--accent);opacity:calc(var(--glow-op) * .9);pointer-events:none}
+.mini::after{content:'';position:absolute;inset:-14px;border-radius:36px;background:radial-gradient(closest-side,var(--accent),transparent 72%);opacity:calc(var(--glow-op) * .35);filter:blur(10px);z-index:-1;pointer-events:none;animation:breathe 3.4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:calc(var(--glow-op) * .12)}}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;color:var(--t2)}
+.kv b{color:var(--t1);font-weight:500}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.empty{padding:30px 6px;color:var(--t3);text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Shiru Island <span>Settings</span></h1>
+    <input id="q" type="search" placeholder="Search settings…" aria-label="Search settings">
+  </header>
+  <div id="main">
+    <nav aria-label="Settings sections">
+      <button data-nav="appearance" aria-current="true"><span class="dot"></span>Appearance</button>
+      <button data-nav="backup"><span class="dot"></span>Backup</button>
+      <button data-nav="about"><span class="dot"></span>About</button>
+      <div class="foot">Changes apply live.</div>
+    </nav>
+    <div id="content">
+      <div class="preview" aria-hidden="true">
+        <div class="mini"><span class="bell"></span><b>10:24</b><span class="sub">Mon, Jun 15</span></div>
+      </div>
+
+      <section data-sec="appearance" class="on">
+        <h2>Appearance</h2>
+        <div class="card">
+          <div class="ctl" data-search="accent color theme swatch">
+            <div class="lbl"><b>Accent color</b></div>
+            <div class="sw-row" id="swatches"></div>
+          </div>
+          <div class="ctl" data-search="glow intensity brightness">
+            <div class="lbl"><b>Glow intensity</b><span data-v="glow"></span></div>
+            <input class="rng" type="range" min="0" max="100" data-k="glow" aria-label="Glow intensity">
+          </div>
+          <div class="ctl" data-search="pill opacity transparency background">
+            <div class="lbl"><b>Pill opacity</b><span data-v="pill"></span></div>
+            <input class="rng" type="range" min="60" max="100" data-k="pill" aria-label="Pill opacity">
+          </div>
+        </div>
+      </section>
+
+      <section data-sec="backup">
+        <h2>Backup</h2>
+        <div class="card" data-search="export copy json backup">
+          <div class="ctl">
+            <div class="lbl"><b>Export settings</b></div>
+            <textarea id="exp" readonly aria-label="Exported settings"></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="copy">Copy</button><span class="msg" id="expmsg"></span></div>
+          </div>
+          <div class="ctl" data-search="import paste json restore">
+            <div class="lbl"><b>Import settings</b></div>
+            <textarea id="imp" placeholder='Paste exported JSON here, e.g. {"version":1,"appearance":{…}}' aria-label="Settings JSON to import"></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px"><button class="btn accent" id="doimp">Import</button><span class="msg" id="impmsg"></span></div>
+          </div>
+          <div class="ctl" data-search="reset defaults restore">
+            <div class="lbl"><b>Reset to defaults</b></div>
+            <button class="btn" id="doreset">Reset</button>
+            <div class="hint">Neon green accent, glow 35, pill opacity 100.</div>
+          </div>
+        </div>
+      </section>
+
+      <section data-sec="about">
+        <h2>About</h2>
+        <div class="card">
+          <div class="kv">
+            <b>App</b><span>Shiru Dynamic Island</span>
+            <b>Version</b><span>0.1.0</span>
+            <b>Settings file</b><span>~/.config/shiru-island/settings.json</span>
+            <b>Source</b><a href="https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND" target="_blank" rel="noreferrer">GitHub</a>
+            <b>License</b><span>MIT</span>
+          </div>
+        </div>
+      </section>
+      <div class="empty" id="nomatch" hidden>No settings match your search.</div>
+    </div>
+  </div>
+</div>
+<script>
+const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
+const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100};
+const bridge=window.shiru;
+let cur={...DEFAULTS};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+function apply(v,{write=false}={}){
+  if(!v||typeof v!=='object')return;
+  const hit=ACCENTS.find(a=>a[0].toLowerCase()===String(v.accent||'').toLowerCase());if(hit)cur.accent=hit[0];
+  const g=+v.glow,p=+v.pillOpacity;
+  if(Number.isFinite(g))cur.glow=Math.max(0,Math.min(100,g));
+  if(Number.isFinite(p))cur.pillOpacity=Math.max(60,Math.min(100,p));
+  paint();
+  if(write)push();
+}
+function push(){
+  if(bridge&&bridge.setSettings)bridge.setSettings({appearance:{...cur}});
+}
+function paint(){
+  const r=document.documentElement.style;
+  r.setProperty('--accent',cur.accent);
+  r.setProperty('--glow-op',(cur.glow/100).toFixed(3));
+  r.setProperty('--pill-alpha',(cur.pillOpacity/100).toFixed(3));
+  $('#swatches').innerHTML=ACCENTS.map(([c,n])=>`<button class="sw" data-c="${c}" aria-label="${n}" aria-pressed="${cur.accent===c}" style="--c:${c}"></button>`).join('');
+  $$('.rng').forEach(i=>{const k=i.dataset.k,val=k==='glow'?cur.glow:cur.pillOpacity,min=k==='pill'?60:0;
+    i.value=val;i.style.setProperty('--v',(val-min)/(100-min)*100+'%');
+    const l=$(`[data-v="${k}"]`);if(l)l.textContent=val+(k==='pill'?'%':'')});
+  if(bridge&&bridge.exportSettings)bridge.exportSettings().then(t=>{$('#exp').value=t}).catch(()=>{});
+  else $('#exp').value=JSON.stringify({version:1,appearance:{...cur}},null,2)+'\n';
+}
+
+/* controls */
+$('#swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;apply({...cur,accent:b.dataset.c},{write:true})});
+$$('.rng').forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;apply({...cur,[k==='glow'?'glow':'pillOpacity']:+i.value},{write:true})}));
+$('#copy').addEventListener('click',async()=>{const t=$('#exp').value;try{await navigator.clipboard.writeText(t);$('#expmsg').className='msg ok';$('#expmsg').textContent='Copied.'}catch(_){$('#expmsg').className='msg err';$('#expmsg').textContent='Clipboard unavailable - select and copy manually.'}});
+$('#doimp').addEventListener('click',async()=>{
+  const t=$('#imp').value.trim();if(!t){$('#impmsg').className='msg err';$('#impmsg').textContent='Paste JSON first.';return}
+  try{
+    if(bridge&&bridge.importSettings){const s=await bridge.importSettings(t);apply(s&&s.appearance);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
+    else{const v=JSON.parse(t);apply(v&&v.appearance);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
+  }catch(err){$('#impmsg').className='msg err';$('#impmsg').textContent=String(err&&err.message||'Import failed.').replace(/^Error invoking remote method '[^']+': /,'')}
+});
+$('#doreset').addEventListener('click',async()=>{
+  if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();apply(s&&s.appearance)}
+  else apply({...DEFAULTS});
+  $('#impmsg').className='msg ok';$('#impmsg').textContent='Reset to defaults.';
+});
+
+/* sidebar + search */
+function show(name){$$('nav button[data-nav]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav===name)));$$('section[data-sec]').forEach(s=>s.classList.toggle('on',s.dataset.sec===name));$('#nomatch').hidden=true}
+$$('nav button[data-nav]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.nav)));
+$('#q').addEventListener('input',()=>{
+  const q=$('#q').value.trim().toLowerCase();
+  let any=false;
+  $$('section[data-sec]').forEach(sec=>{sec.classList.add('on')});
+  $$('[data-search]').forEach(el=>{const hit=!q||el.dataset.search.includes(q)||el.textContent.toLowerCase().includes(q);el.style.display=hit?'':'none';if(hit)any=true});
+  if(q){$$('section[data-sec]').forEach(sec=>{const vis=[...sec.querySelectorAll('[data-search]')].some(el=>el.style.display!=='none');sec.classList.toggle('on',vis)});}
+  $('#nomatch').hidden=any||!q;
+});
+
+/* live settings: bridge in the real app, in-memory defaults in the browser/test */
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>apply(s&&s.appearance)).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>apply(s&&s.appearance));}
+else paint();
+</script>
+</body>
+</html>

@@ -35,5 +35,6 @@ contextBridge.exposeInMainWorld('shiru', {
     exportSettings: () => ipcRenderer.invoke('shiru:settings-export'),
     importSettings: (json) => ipcRenderer.invoke('shiru:settings-import', json),
     onSettingsChanged: (cb) => ipcRenderer.on('shiru:settings-changed', (_e, s) => cb(s)),
+    openSettings: () => ipcRenderer.send('shiru:open-settings'),
     _mock_ping: () => ipcRenderer.invoke('shiru:ping'),
 });

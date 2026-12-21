@@ -43,6 +43,36 @@ ipcMain.handle('shiru:settings-reset', () => settings.reset());
 ipcMain.handle('shiru:settings-export', () => settings.export());
 ipcMain.handle('shiru:settings-import', (_e, json) => settings.import(json));
 
+// Settings window: a separate, normal, resizable window (not the dock window).
+let settingsWin = null;
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.show();
+    settingsWin.focus();
+    return;
+  }
+  settingsWin = new BrowserWindow({
+    width: 880,
+    height: 640,
+    minWidth: 620,
+    minHeight: 420,
+    title: 'Shiru Island Settings',
+    backgroundColor: '#05080a',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  settingsWin.loadFile(path.join(__dirname, 'settings-window', 'index.html'));
+  settingsWin.on('closed', () => {
+    settingsWin = null;
+  });
+}
+ipcMain.on('shiru:open-settings', () => openSettingsWindow());
+
+
 
 let win = null;
 let currentDisplayId = null;

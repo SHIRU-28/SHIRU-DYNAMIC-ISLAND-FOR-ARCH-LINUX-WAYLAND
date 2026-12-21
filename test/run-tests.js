@@ -111,15 +111,22 @@ async function main() {
   await sleep(500);
 
   // deterministic screenshots: no animations/transitions, no caret
-  await win.webContents.executeJavaScript(`(() => {
-    const s = document.createElement('style');
-    s.id = 'test-freeze';
-    s.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';
-    document.head.appendChild(s);
-    document.querySelectorAll('video,audio').forEach(m => m.pause());
-    return true;
-  })()`);
-  await sleep(400);
+  const freeze = async () => {
+    await win.webContents.executeJavaScript(`(() => {
+      const s = document.createElement('style');
+      s.id = 'test-freeze';
+      s.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';
+      document.head.appendChild(s);
+      document.querySelectorAll('video,audio').forEach(m => m.pause());
+      return true;
+    })()`);
+    await sleep(400);
+  };
+  const collectErrors = async () => {
+    const errs = await win.webContents.executeJavaScript('window.__testErrors || []');
+    pageErrors.push(...errs);
+  };
+  await freeze();
 
   console.log('Capturing states:');
   checkState('idle', await capture(win));
@@ -156,8 +163,24 @@ async function main() {
   checkState('table-highlight', await capture(win));
 
   // collect page-level errors recorded by the preload
-  const pageErrs = await win.webContents.executeJavaScript('window.__testErrors || []');
-  pageErrors.push(...pageErrs);
+  await collectErrors();
+
+  // settings window page (no bridge in the harness: in-memory defaults)
+  console.log('Loading settings-window/index.html offscreen ...');
+  await win.loadFile(path.join(ROOT, 'settings-window', 'index.html'));
+  await sleep(500);
+  await freeze();
+  checkState('settings-window', await capture(win));
+
+  await win.webContents.executeJavaScript(`(() => {
+    const q = document.querySelector('#q');
+    q.value = 'glow';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(400);
+  checkState('settings-window-search', await capture(win));
+  await collectErrors();
 
   // idle footprint (memory + CPU) after everything settles
   await sleep(1500);
