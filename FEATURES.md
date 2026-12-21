@@ -34,6 +34,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Grouping of same-app notifications within 3s, queue max 3 + "and N more". manual
 - Notification center: history (100), actions, per-row X, Delete/Backspace on focused row, clear all + Undo. `npm test` (panel-notifications)
 - Mute/DND (15m, 1h, 8h or indefinite), bell middle-click; history still updates. manual
+- Quiet hours: a daily time range (crossing midnight allowed) with no banners - history still fills and the bell shows the moon. In the settings window's Notifications section, persisted (`notifications.quiet`). `npm test` (DOM check) / manual
 - Unread badge (caps 9+), clears 1s after opening the panel. `npm test` / manual
 - Close reasons: dismissed/app-closed removed, expired kept in history. manual
 

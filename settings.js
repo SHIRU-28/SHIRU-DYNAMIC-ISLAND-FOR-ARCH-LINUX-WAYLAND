@@ -27,6 +27,11 @@ const DEFAULTS = Object.freeze({
   notifications: Object.freeze({
     dnd: false, // do not disturb
     mutedUntil: 0, // epoch ms; 0 with dnd = muted until turned off
+    quiet: Object.freeze({
+      enabled: false, // silence banners during a daily time range
+      from: '22:00', // HH:MM local
+      to: '08:00',
+    }),
   }),
   pill: Object.freeze({
     face: 'full', // full | minimal | media | auto (renderer knows the list)
@@ -206,6 +211,23 @@ function normalize(raw) {
   const nt = group('notifications');
   const dnd = bool(nt.dnd, 'notifications.dnd');
   if (dnd !== undefined) value.notifications.dnd = dnd;
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (nt.quiet !== undefined) {
+    if (!isObject(nt.quiet)) warnings.push('notifications.quiet is not an object; using defaults');
+    else {
+      for (const key of Object.keys(nt.quiet)) {
+        if (!Object.prototype.hasOwnProperty.call(DEFAULTS.notifications.quiet, key)) warnings.push(`ignoring unknown setting "notifications.quiet.${key}"`);
+      }
+      const q = nt.quiet;
+      const en = bool(q.enabled, 'notifications.quiet.enabled');
+      if (en !== undefined) value.notifications.quiet.enabled = en;
+      for (const key of ['from', 'to']) {
+        if (q[key] === undefined) continue;
+        if (typeof q[key] === 'string' && TIME_RE.test(q[key])) value.notifications.quiet[key] = q[key];
+        else warnings.push(`notifications.quiet.${key} ${show(q[key])} is not HH:MM; using default`);
+      }
+    }
+  }
   if (nt.mutedUntil !== undefined) {
     const n = typeof nt.mutedUntil === 'number' ? nt.mutedUntil : NaN;
     if (!Number.isFinite(n) || n < 0) warnings.push(`notifications.mutedUntil ${show(nt.mutedUntil)} is not a timestamp; using default`);

@@ -314,6 +314,20 @@ async function main() {
   })()`);
   check('wheel over the pill cycles the face', wheelFacts.a === 'minimal' && wheelFacts.b === 'media', JSON.stringify(wheelFacts));
 
+  // quiet hours: no banner, but the notification still lands in history
+  // (the frozen test clock is 15 Jun 2026, 10:24)
+  const quietFacts = await win.webContents.executeJavaScript(`(() => {
+    dismissBanner(false);
+    const before = S.hist.length;
+    S.quiet = { enabled: true, from: '10:00', to: '11:00' };
+    const quiet = inQuiet();
+    N({ id: 9500, app: 'Quiet', title: 'Should not banner', body: 'held by quiet hours' });
+    const out = { quiet, historyGrew: S.hist.length === before + 1, banner: !!S.banner };
+    S.quiet = { enabled: false, from: '22:00', to: '08:00' };
+    return out;
+  })()`);
+  check('quiet hours suppress the banner but keep history', quietFacts.quiet && quietFacts.historyGrew && !quietFacts.banner, JSON.stringify(quietFacts));
+
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {
     applyPillOpts({ offsetY: 30, hideDelay: 2500 });
@@ -379,7 +393,7 @@ async function main() {
   await freeze();
   checkState('settings-window', await capture(win));
   const alive = await win.webContents.executeJavaScript(`({ accents: document.querySelectorAll('#swatches .sw').length, themes: document.querySelectorAll('[data-thm]').length, toggles: document.querySelectorAll('[data-g]').length, navs: document.querySelectorAll('[data-nav]').length })`);
-  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 3 && alive.navs === 6, JSON.stringify(alive));
+  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 3 && alive.navs === 7, JSON.stringify(alive));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
   await sleep(400);

@@ -88,6 +88,7 @@ a:hover{text-decoration:underline}
   <div id="main">
     <nav aria-label="Settings sections">
       <button data-nav="general" aria-current="true"><span class="dot"></span>General</button>
+      <button data-nav="notif"><span class="dot"></span>Notifications</button>
       <button data-nav="appearance"><span class="dot"></span>Appearance</button>
       <button data-nav="pill"><span class="dot"></span>Pill</button>
       <button data-nav="table"><span class="dot"></span>Table</button>
@@ -111,6 +112,19 @@ a:hover{text-decoration:underline}
           </div>
           <div class="ctl" data-search="reduced motion animation accessibility">
             <div class="tog"><div class="tt"><b>Reduced motion</b><span>Turn off animations and transitions</span></div><input class="sw2" type="checkbox" data-g="reducedMotion" aria-label="Reduced motion"></div>
+          </div>
+        </div>
+      </section>
+
+      <section data-sec="notif">
+        <h2>Notifications</h2>
+        <div class="card">
+          <div class="ctl" data-search="quiet hours silence schedule night do not disturb">
+            <div class="tog"><div class="tt"><b>Quiet hours</b><span>No notification banners during a daily range - the history still fills</span></div><input class="sw2" type="checkbox" data-q="enabled" aria-label="Quiet hours"></div>
+            <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+              <label class="dim" for="qfrom">From</label><input id="qfrom" type="time" data-q="from" style="background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:6px 10px;font:inherit">
+              <label class="dim" for="qto">To</label><input id="qto" type="time" data-q="to" style="background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:6px 10px;font:inherit">
+            </div>
           </div>
         </div>
       </section>
@@ -248,6 +262,7 @@ let tbl={...TDEFAULTS};
 let face='full';
 let popts={offsetY:0,hideDelay:1000};
 let pwidgets={sysmon:false,clipboard:false};
+let qstate={enabled:false,from:'22:00',to:'08:00'};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function apply(v,{write=false}={}){
@@ -293,6 +308,17 @@ function applyPillWidgets(w,{write=false}={}){
   for(const k of Object.keys(pwidgets))if(typeof w[k]==='boolean')pwidgets[k]=w[k];
   document.querySelectorAll('[data-w]').forEach(cb=>{cb.checked=!!pwidgets[cb.dataset.w]});
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{widgets:{...pwidgets}}});
+}
+function applyQuiet(q,{write=false}={}){
+  if(!q||typeof q!=='object')return;
+  const tre=/^([01]\d|2[0-3]):[0-5]\d$/;
+  if(typeof q.enabled==='boolean')qstate.enabled=q.enabled;
+  for(const k of ['from','to'])if(typeof q[k]==='string'&&tre.test(q[k]))qstate[k]=q[k];
+  paintQuiet();
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({notifications:{quiet:{...qstate}}});
+}
+function paintQuiet(){
+  document.querySelectorAll('[data-q]').forEach(i=>{const k=i.dataset.q;if(k==='enabled')i.checked=!!qstate.enabled;else i.value=qstate[k]});
 }
 function paintPillOpts(){
   document.querySelectorAll('[data-p]').forEach(i=>{
@@ -387,9 +413,10 @@ document.querySelectorAll('[data-col]').forEach(b=>b.addEventListener('click',()
 document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',()=>applyFace(b.dataset.face,{write:true})));
 document.querySelectorAll('[data-p]').forEach(i=>i.addEventListener('input',()=>applyPillOpts({[i.dataset.p]:+i.value},{write:true})));
 document.querySelectorAll('[data-w]').forEach(i=>i.addEventListener('change',()=>applyPillWidgets({[i.dataset.w]:i.checked},{write:true})));
+document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=>applyQuiet({[i.dataset.q]:i.dataset.q==='enabled'?i.checked:i.value},{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets)});}
-else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();}
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet)});}
+else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();}
 </script>
 </body>
 </html>

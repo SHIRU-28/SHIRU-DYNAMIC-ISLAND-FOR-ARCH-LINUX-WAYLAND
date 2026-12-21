@@ -488,7 +488,7 @@ const APPEARANCE={...DEFAULTS,
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
-const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,etaSec:0,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,smonOn:false,smon:{cpu:0,mem:0,usedMB:0,totalMB:0,rx:0,tx:0},clip:[],clipOn:false,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
+const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,etaSec:0,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,smonOn:false,smon:{cpu:0,mem:0,usedMB:0,totalMB:0,rx:0,tx:0},clip:[],clipOn:false,quiet:{enabled:false,from:'22:00',to:'08:00'},share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
 const isl=$('#isl'),top_=$('#top');
 /* pixel-snap: keep the island's edges on whole pixels at rest so the ring + glass corners stay smooth */
 let snapX=0;
@@ -603,7 +603,7 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
  const hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=PFACE==='media'?esc(S.media?mid(S.media.title,18):'Nothing playing'):n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
  const ck=`<b>${hm.replace(':','<u>:</u>')}</b><i></i><span>${dt}</span>`;if(S._ck!==ck){S._ck=ck;$('#clock').innerHTML=ck}
  const bc=S.unread?'#38BDF8':S.dnd?'var(--t3)':'var(--t1)';
- html($('#bell'),ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:''));$('#bell').setAttribute('aria-label',S.unread?'Notifications, '+S.unread+' unread':'Notifications');
+ html($('#bell'),ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd||inQuiet()?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:''));$('#bell').setAttribute('aria-label',S.unread?'Notifications, '+S.unread+' unread':'Notifications');
  const dv=S.bt.on?S.bt.dev.filter(d=>d.connected):[];html($('#sysb'),batSvg());html($('#btb'),ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':''));ringUpdate()}
 const list0=()=>Object.keys(S.map).length;
 function refresh(){sync();chrome();scheduleHide();patchPanel()}
@@ -619,7 +619,7 @@ function N(o={}){const n={id:o.id||++nid,app:o.app||pick(APPS),title:strip(o.tit
  else{
   const qi=S.q.find(x=>x.id===n.id);
   if(qi&&i>=0)Object.assign(qi,n);
-  else if(n.u!=='low'&&!S.dnd&&!S.lock&&i<0){
+  else if(n.u!=='low'&&!S.dnd&&!inQuiet()&&!S.lock&&i<0){
    if(S.timer&&n.u!=='critical')S.timer.held++;
    else enqueue({...n});
   }
@@ -733,9 +733,14 @@ function setAppearanceRange(k,val){const v=+val;if(k==='color'){APPEARANCE.pillC
 /* MUTE: timed or indefinite; banners suppressed, history + badge still update */
 const mleft=()=>{if(!S.muteUntil)return'until you unmute';const m=Math.max(1,Math.ceil((S.muteUntil-now())/6e4));return(m>=60?(m/60|0)+'h '+m%60+'m':m+'m')+' left'};
 const muteBar=()=>S.dnd?`<div class="mute"><span>${ic('moon',14,'#38BDF8')} Muted · <span id="mleft">${mleft()}</span></span><button class="tb" data-a="unmute">Unmute</button></div>`:S.muteMenu?`<div class="mute chips">${[[15,'15 min'],[60,'1 hour'],[480,'8 hours'],[0,'Until I turn it off']].map(o=>`<button class="tb" data-a="mute" data-id="${o[0]}">${o[1]}</button>`).join('')}</div>`:'';
+const tmin=t=>{const[h,m]=String(t).split(':').map(Number);return (Number.isFinite(h)?h:0)*60+(Number.isFinite(m)?m:0)};
+/* daily quiet range; handles ranges crossing midnight */
+function inQuiet(){const q=S.quiet;if(!q||!q.enabled)return false;const d=new Date(),m=d.getHours()*60+d.getMinutes(),a=tmin(q.from),b=tmin(q.to);if(a===b)return false;return a<b?(m>=a&&m<b):(m>=a||m<b)}
 function saveDnd(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({notifications:{dnd:S.dnd,mutedUntil:S.muteUntil}}).catch(()=>{})}
 /* applies DND from the settings store (startup + live changes from other windows) */
-function applyDnd(n){if(!n||typeof n!=='object')return;S.dnd=!!n.dnd;S.muteUntil=Number.isFinite(+n.mutedUntil)?Math.max(0,+n.mutedUntil):0;if(S.dnd&&S.muteUntil&&now()>=S.muteUntil){S.dnd=false;S.muteUntil=0}refresh()}
+function applyDnd(n){if(!n||typeof n!=='object')return;S.dnd=!!n.dnd;S.muteUntil=Number.isFinite(+n.mutedUntil)?Math.max(0,+n.mutedUntil):0;if(S.dnd&&S.muteUntil&&now()>=S.muteUntil){S.dnd=false;S.muteUntil=0}
+ if(n.quiet&&typeof n.quiet==='object')S.quiet={enabled:!!n.quiet.enabled,from:/^([01]\d|2[0-3]):[0-5]\d$/.test(n.quiet.from)?n.quiet.from:'22:00',to:/^([01]\d|2[0-3]):[0-5]\d$/.test(n.quiet.to)?n.quiet.to:'08:00'};
+ refresh()}
 function setMute(m){S.dnd=true;S.muteUntil=m?now()+m*6e4:0;S.muteMenu=false;S.q=[];S.more=0;dismissBanner(false);toast(m?'Muted for '+(m>=60?m/60+' h':m+' min'):'Muted until you turn it off');saveDnd();refresh()}
 function unmute(){S.dnd=false;S.muteUntil=0;S.muteMenu=false;toast('Notifications unmuted');saveDnd();refresh()}
 /* ===== STORAGE + BLUETOOTH INSIGHT + LIVE SIM ===== */

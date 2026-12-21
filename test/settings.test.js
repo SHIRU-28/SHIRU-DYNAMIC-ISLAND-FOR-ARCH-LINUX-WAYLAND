@@ -247,3 +247,13 @@ test('pill widget switches are validated', () => {
   assert.strictEqual(v.pill.offsetY, 12);
   assert.strictEqual(v.pill.widgets.sysmon, true);
 });
+
+test('quiet hours are validated', () => {
+  const { value, warnings } = normalize({ notifications: { quiet: { enabled: true, from: '23:30', to: '7:00' } } });
+  assert.strictEqual(value.notifications.quiet.enabled, true);
+  assert.strictEqual(value.notifications.quiet.from, '23:30');
+  assert.strictEqual(value.notifications.quiet.to, '08:00'); // invalid -> default
+  assert.ok(warnings.some((w) => /quiet\.to/.test(w)));
+  const bad = normalize({ notifications: { quiet: 'nope' } });
+  assert.strictEqual(bad.value.notifications.quiet.enabled, false);
+});
