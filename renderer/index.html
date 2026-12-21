@@ -22,7 +22,7 @@ body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sa
 #strip{position:fixed;top:0;left:50%;transform:translateX(-50%);width:340px;height:6px;z-index:9}
 #strip.dbg{background:#00D100;height:1px}
 button{font:inherit;color:inherit;transition:transform .15s var(--sp),background .2s,box-shadow .2s,filter .2s}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
-:focus-visible{outline:2px solid #00D100;outline-offset:2px;animation:fr 120ms ease-out}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;animation:fr 120ms ease-out}
 @keyframes fr{from{opacity:0}}
 /* ===== ISLAND CORE ===== */
 #isl{position:fixed;top:10px;left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp),width 420ms var(--ez)}
@@ -34,16 +34,16 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
    icons dead while visible (computed pointer-events:none with no matching rule). */
 #isl.hid{opacity:0;transform:translate(-50%,-12px) scale(.92);transition:opacity 320ms ease-in 170ms,transform 560ms cubic-bezier(.55,0,.25,1)}
 /* GLOW: solid #00D100 halo behind the pill, opacity-only breathe 0.35 <-> 0.55. Paused while hidden (QML: visible:false). */
-.glow{position:absolute;inset:-4px -10px;border-radius:30px;background:#00D100;filter:blur(20px);opacity:.35;animation:br 4s ease-in-out infinite;z-index:0}
+.glow{position:absolute;inset:-4px -10px;border-radius:30px;background:var(--accent);filter:blur(20px);opacity:var(--glow-op);animation:br 4s ease-in-out infinite;z-index:0}
 .hid .glow{animation-play-state:paused}.glow.fl{animation:br 4s ease-in-out infinite,fl 700ms ease-out}
-@keyframes br{0%,100%{opacity:.35}50%{opacity:.55}}@keyframes fl{30%{opacity:.95;transform:scale(1.06)}}
+@keyframes br{0%,100%{opacity:var(--glow-op)}50%{opacity:calc(var(--glow-op)*11/7)}}@keyframes fl{30%{opacity:.95;transform:scale(1.06)}}
 /* QML: solid fill + native outline; no backdrop blur. */
-#pill{position:relative;z-index:1;min-height:36px;border-radius:18px;border:0;background:#111827;overflow:hidden;transition:border-radius 420ms var(--ez)}
+#pill{position:relative;z-index:1;min-height:36px;border-radius:18px;border:0;background:rgba(17,24,39,var(--pill-alpha));overflow:hidden;transition:border-radius 420ms var(--ez)}
 .two #pill,.pn #pill,.bnr #pill{border-radius:22px}
 /* FRAME RING: a real 3px #00D100 border (antialiased, follows the pill radius)
    whose opacity breathes in sync with the glow - a single colour, no seam, and
    the pulse is an opacity animation (composited). Paused when hidden. */
-.ring{position:absolute;inset:0;border:3px solid #00D100;border-radius:inherit;pointer-events:none;z-index:2;opacity:.55;animation:ringPulse 4s ease-in-out infinite}
+.ring{position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;pointer-events:none;z-index:2;opacity:.55;animation:ringPulse 4s ease-in-out infinite}
 .hid .ring{animation-play-state:paused}.rm .ring{animation:none;opacity:.8}
 @keyframes ringPulse{0%,100%{opacity:.55}50%{opacity:1}}
 #top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez)}
@@ -103,7 +103,7 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 .prog[data-a=seek]{height:6px;touch-action:none}.prog[data-a=seek]::before{content:'';position:absolute;inset:-9px 0}.prog[data-a=seek] i::after{content:'';position:absolute;right:-6px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:scale(0);transition:transform .18s var(--sp)}.prog[data-a=seek]:hover i::after,.prog.drag i::after{transform:scale(1)}.prog.drag{height:8px}
 .mc{display:flex;gap:16px;justify-content:center;margin-top:12px}.mc .ib{width:36px;height:36px}
 .live{font-size:10px;background:#EF4444;border-radius:4px;padding:1px 6px;font-weight:700}
-#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);background:#111827;border:1px solid #00D100;border-radius:14px;padding:8px 14px 10px;display:flex;gap:12px;align-items:center;z-index:8;pointer-events:auto;animation:tin 340ms var(--sp)}
+#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);background:#111827;border:1px solid var(--accent);border-radius:14px;padding:8px 14px 10px;display:flex;gap:12px;align-items:center;z-index:8;pointer-events:auto;animation:tin 340ms var(--sp)}
 #toast .tb{pointer-events:auto}
 @keyframes tin{from{opacity:0;transform:translate(-50%,-16px) scale(.86,.72)}}
 .rm *{animation-duration:1ms!important;animation-iteration-count:1!important}.rm .glow,.rm .dot{animation:none!important}
@@ -128,7 +128,7 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 #pill{min-height:44px;border-radius:22px}
 .two #pill,.pn #pill,.bnr #pill{border-radius:26px}
 .hid .scan{animation-play-state:paused}
-.two #top{height:34px}#bot{height:44px}#bell{top:10px}#btw{top:10px}#stw{position:absolute;left:46px;top:10px}#clock{height:44px;max-width:calc(100% - 200px)}.two #clock{left:78px}#clock b{font-size:14px}
+.two #top{height:34px}#bot{height:44px}#bell{top:10px}#btw{top:10px}#stw{position:absolute;left:46px;top:10px}#setb{position:absolute;left:80px;top:10px}#clock{height:44px;max-width:calc(100% - 200px)}.two #clock{left:112px}#clock b{font-size:14px}
 #clock u{text-decoration:none;animation:cb 2.4s ease-in-out infinite}@keyframes cb{50%{opacity:.35}}.hid #clock u{animation-play-state:paused}
 .pl{height:24px;max-width:180px;border-radius:12px;background:#1F2937;box-shadow:inset 0 0 0 1px rgba(56,189,248,.45)}
 .pl .art{width:24px;height:24px}
@@ -144,7 +144,7 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 #strip i em{display:block;position:absolute;overflow:hidden;pointer-events:none}
 #strip i .fl{inset:0;border-radius:inherit}
 #strip i .fg{inset:-4px -10px;border-radius:8px;filter:blur(9px);opacity:.65}
-#strip i em b{display:block;position:absolute;left:0;top:0;bottom:0;width:400%;background:#00D100;animation:flowx 6s linear infinite;will-change:transform}
+#strip i em b{display:block;position:absolute;left:0;top:0;bottom:0;width:400%;background:var(--accent);animation:flowx 6s linear infinite;will-change:transform}
 body:has(#isl:not(.hid)) #strip i{opacity:0}
 body:has(#isl:not(.hid)) #strip i em b{animation:none}
 /* 4E-1.9-PRE: island <-> hint line hide/reveal choreography (shared-element morph).
@@ -246,7 +246,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 #rg{filter:none}
 /* toast: 3s lifetime, live-anchored below the island (see toast()/anchorToasts),
    with a straight timing line underneath that drains over the 3s */
-#toast{background:#111827;border:1px solid #00D100;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:tin .34s var(--sp),tout .3s ease-in 2.7s forwards}
+#toast{background:#111827;border:1px solid var(--accent);box-shadow:0 12px 30px rgba(0,0,0,.5);animation:tin .34s var(--sp),tout .3s ease-in 2.7s forwards}
 @keyframes tout{to{opacity:0;transform:translate(-50%,10px) scale(.94)}}
 #toast .tline{position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;background:#38BDF8;box-shadow:0 0 6px rgba(56,189,248,.6);transform-origin:left center;pointer-events:none;animation:tline 3s linear forwards}
 @keyframes tline{to{transform:scaleX(0)}}
@@ -264,17 +264,18 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* icons: spring on hover/press, play/pause pops, close turns */
 .ib svg{transition:transform .3s var(--sp)}.ib:hover svg{transform:scale(1.14)}.ib:active svg{transform:scale(.86)}
 /* hover feedback for the top-row icons: springy pop + soft glow */
-#bell:hover,#stw:hover,#sysb:hover,#btb:hover{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+#bell:hover,#stw:hover,#sysb:hover,#btb:hover,#setb:hover{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 #bell:hover svg{transform:rotate(-12deg) scale(1.16)}
 #stw:hover svg{transform:rotate(14deg) scale(1.18)}
 #sysb:hover svg{transform:scale(1.22)}
 #btb:hover svg{transform:rotate(10deg) scale(1.22)}
 /* selected icon of the open panel: keeps the hover look (chip + pop) while its panel is open */
-#bell.sel,#stw.sel,#sysb.sel,#btb.sel{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+#bell.sel,#stw.sel,#sysb.sel,#btb.sel,#setb.sel{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
 #bell.sel svg{transform:rotate(-12deg) scale(1.16)}
 #stw.sel svg{transform:rotate(14deg) scale(1.18)}
 #sysb.sel svg{transform:scale(1.22)}
 #btb.sel svg{transform:rotate(10deg) scale(1.22)}
+#setb.sel svg,#setb:hover svg{transform:rotate(30deg) scale(1.16)}
 [data-a=close]:hover svg{transform:rotate(90deg)}
 /* right-side icons are tiny (22px) and sit next to the pill's rounded corner:
    give them an invisible hit slop out to the pill edge so near-misses right/above
@@ -296,7 +297,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .empty::before{content:'';display:block;width:28px;height:28px;margin:0 auto 10px;border-radius:50%;background:#1F2937;border:1px solid rgba(255,255,255,.08);box-shadow:none;animation:bub 3.4s ease-in-out infinite}
 @keyframes bub{50%{transform:translateY(-5px) scale(1.06,.95)}}
 /* focus ring */
-:focus-visible{outline:2px solid #00D100;box-shadow:0 0 0 4px rgba(0,209,0,.35)}
+:focus-visible{outline:2px solid var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
 @media (prefers-reduced-motion:reduce){.empty::before{animation:none!important}}
 .rm .empty::before{animation:none!important}
 
@@ -326,6 +327,18 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* ===== 4E-1.9-PRE B2: will-change on transform/opacity-animated elements ===== */
 #isl,.pl,.bn,.wave,#toast,.card,#pill{will-change:transform,opacity}
 .glow{will-change:transform,opacity}
+
+/* ===== APPEARANCE SETTINGS ===== */
+/* live theme knobs, applied by JS (APPEARANCE.apply() sets these on <html>) */
+:root{--accent:#00D100;--glow-op:.35;--pill-alpha:1}
+.sw-row{display:flex;gap:9px;flex-wrap:wrap;padding:2px 0}
+.sw{width:26px;height:26px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;flex:none}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #1F2937,0 0 0 4px var(--c)}
+.sw[aria-pressed=true]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:rgba(0,0,0,.6)}
+.rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;margin:5px 0;background:linear-gradient(90deg,var(--accent) var(--v,0%),rgba(255,255,255,.14) var(--v,0%));outline:none;cursor:pointer}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14);transition:transform .15s var(--sp)}
+.rng:active::-webkit-slider-thumb{transform:scale(1.15)}
+.rng::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 </style></head><body>
 <div id="strip"><i><em class="fl"><b></b></em><em class="fg"><b></b></em></i><span>HOVER ZONE</span></div>
 <!-- ISLAND CORE -->
@@ -335,6 +348,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
   <div id="bot">
    <button id="bell" class="ib" data-a="bell" aria-label="Notifications"></button>
    <button id="stw" class="ib" data-a="sto" aria-label="Storage"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="12" r="8" stroke="rgba(255,255,255,.2)"/><circle id="rg" cx="12" cy="12" r="8" stroke="#38BDF8" stroke-dasharray="50.27" stroke-dashoffset="50.27" transform="rotate(-90 12 12)"/></svg><svg class="scan" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="#38BDF8" stroke-opacity=".22"/><circle cx="12" cy="12" r="8" stroke="#38BDF8" stroke-dasharray="9 41.27"/></svg></button>
+   <button id="setb" class="ib" data-a="set" aria-label="Appearance settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
    <div id="clock"></div>
    <div id="btw"><button id="sysb" class="ib" data-a="sys" aria-label="System status"></button><button id="btb" class="ib" data-a="bt" aria-label="Bluetooth" style="width:auto;padding:0 2px"></button></div>
   </div>
@@ -361,6 +375,19 @@ const av=a=>`<span class="av" style="background:${hc(a)}">${esc((a||'?')[0].toUp
 function mid(s,m=20){if(s.length<=m)return s;const e=s.lastIndexOf('.'),x=e>0?s.slice(e):'',b=e>0?s.slice(0,e):s,k=m-x.length-1,h=Math.ceil(k*.65),t=k-h;return b.slice(0,h)+'…'+b.slice(b.length-t)+x}
 const rel=t=>{const m=(now()-t)/6e4|0;return m<1?'now':m<60?m+'m ago':m<1440?(m/60|0)+'h ago':'Yesterday'};
 const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
+/* ===== APPEARANCE (persisted theme settings, applied as CSS custom properties) ===== */
+const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
+const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100};
+const APPEARANCE={...DEFAULTS,
+ load(){try{const v=JSON.parse(localStorage.getItem('shiru.appearance.v1'));if(!v||typeof v!=='object')return;
+  if(ACCENTS.some(a=>a[0]===v.accent))APPEARANCE.accent=v.accent;
+  const g=+v.glow,p=+v.pillOpacity;
+  if(Number.isFinite(g))APPEARANCE.glow=Math.max(0,Math.min(100,g));
+  if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p))}catch(_){/* no storage or bad JSON: keep defaults */}},
+ save(){try{localStorage.setItem('shiru.appearance.v1',JSON.stringify({accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity}))}catch(_){/* storage unavailable: settings stay session-only */}},
+ apply(){const r=document.documentElement.style;r.setProperty('--accent',APPEARANCE.accent);r.setProperty('--glow-op',(APPEARANCE.glow/100).toFixed(3));r.setProperty('--pill-alpha',(APPEARANCE.pillOpacity/100).toFixed(3))},
+ reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save()}};
+APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
 const S={vis:false,hover:false,panel:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
 const isl=$('#isl'),top_=$('#top');
@@ -469,8 +496,8 @@ let flashT=0;
 /* ===== CHROME (bell, bt, clock, classes) ===== */
 function chrome(){const n=new Date(),two=list0()||anyPv();
  /* selected icon for the open panel (subtle underline indicator) */
- const selMap={notif:'bell',sto:'stw',bt:'btb',sys:'sysb'};
- for(const id of ['bell','stw','btb','sysb']){const e=document.getElementById(id);if(e)e.classList.toggle('sel',selMap[S.panel]===id)}
+ const selMap={notif:'bell',sto:'stw',bt:'btb',sys:'sysb',set:'setb'};
+ for(const id of ['bell','stw','btb','sysb','setb']){const e=document.getElementById(id);if(e)e.classList.toggle('sel',selMap[S.panel]===id)}
  isl.classList.toggle('hid',!S.vis||S.lock);isl.inert=!S.vis||S.lock;isl.classList.toggle('two',!!two);isl.classList.toggle('pn',!!S.panel);isl.classList.toggle('bnr',!!S.banner&&!S.panel);isl.classList.toggle('ld',S.longDate);
  const pn=$('#pnl'),bn=$('#ban');if(pn)pn.inert=!S.panel;if(bn)bn.inert=!S.banner;
  const hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
@@ -523,7 +550,7 @@ function wireBanner(){const bn=$('#banc .bn');if(!bn)return;let y0=null,dy=0;
   if(d>30)dismissBanner();else if(d<5){const b=S.banner;if(b.more){dismissBanner(false);togglePanel('notif')}else{log('default action: focus '+b.app);if(b.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(b.id,'default');dismissBanner()}}}}
 function clearAll(){if(window.shiru&&window.shiru.notifyClearAll)window.shiru.notifyClearAll();undoSnap={h:S.hist.slice(),u:S.unread};S.hist=[];S.unread=0;S.q=[];S.more=0;dismissBanner(false);refresh();toast('Notifications cleared',1)}
 /* ===== PANELS ===== */
-const PT={sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers'};
+const PT={sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',set:'Appearance'};
 function togglePanel(n){if(S.panel===n)return closePanel();if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
  clearTimeout(unreadT);if(n==='notif')unreadT=setTimeout(()=>{if(S.panel==='notif'){S.unread=0;refresh()}},C.UNREAD);refresh();
  setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({focusVisible:true})},50)}
@@ -535,8 +562,26 @@ function body(){const p=S.panel;if(p==='sto')return stoBody();const E=m=>`<div c
  if(p==='priv'){const titles={mic:'Microphone',cam:'Camera',scr:'Screen sharing'},r=['mic','cam','scr'].filter(k=>S.pv[k]);return{b:r.length?r.map((k,i)=>`<div class="card" ${stag(i)}>${ic(k,18,'#38BDF8')}<div style="flex:1"><b>${titles[k]}</b><div class="dim">${esc((S.pvSrc&&S.pvSrc[k])||'Unknown')}</div></div><span class="dim">Started ${rel(S.pv[k])}</span></div>`).join(''):E('No active privacy sources.')}}
  if(p==='xf'){const ov=S.over.filter(o=>!/^x/.test(o.k));return{b:(S.over.length?'<div class="dim" style="text-align:center">…</div>':'')+ov.map(o=>`<div class="card" ${stag(0)}><span style="flex:1">${o.h.replace(/<button.*?<\/button>/g,'')}</span></div>`).join('')+(S.xf.length?S.xf.map((x,i)=>`<div class="card" ${stag(i)} data-id="${x.id}">${ic(x.kind==='dl'?'down':'folder',18,'#38BDF8')}<div style="flex:1;min-width:0"><b class="el" style="font-size:13px">${esc(mid(x.name,26))}</b><div class="dim" data-pct="${x.id}">${x.st==='fail'?'Failed':x.st==='done'?'Complete':x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'}</div></div>${x.st==='run'?`<button class="pb2" data-a="cancel" data-id="${x.id}">Cancel</button>`:x.st==='done'?`<button class="pb2" data-a="open" data-id="${x.id}">Open</button>`:''}</div>`).join(''):ov.length?'':E('No active transfers.'))}}
  if(p==='sys'){const y=S.sys;return{b:`<div class="card" ${stag(0)}>${y.hasBattery?ic('bat',20,y.chg?'#00D100':y.bat<=15?'#EF4444':'#FFFFFF'):ic('bat',20,'#FFFFFF')}<div style="flex:1"><b>${y.hasBattery?`${y.bat}% · ${y.chg?'Charging':'On battery'}`:'AC power'}</b><div class="dim">${y.hasBattery?(y.chg?'Charging':(y.bat*3.4/60|0)+'h '+((y.bat*3.4|0)%60)+'m left'):'No laptop battery detected'}</div></div></div><div class="card" ${stag(1)}>${ic(y.wifiConnected?'wifi':'wifix',20,y.wifiConnected?'#38BDF8':'#EF4444')}<div style="flex:1"><b>${y.wifiConnected?esc(y.wifiSsid):'Wi-Fi disconnected'}</b><div class="dim">${y.wifiConnected?'Signal '+y.wifiSignal+'%'+(y.vpnConnected?' · VPN: '+esc(y.vpnName):''):'Offline'}</div></div></div>`}}
+ if(p==='set')return{b:setBody()};
  const m=S.media;if(!m)return{b:''};
  return{b:`<div class="card" style="align-items:flex-start;gap:12px"><span class="alb ${m.playing?'on':''}" style="width:64px;height:64px;flex:none;background:${hc(m.title)};--g:${hc(m.title)}"></span><div style="min-width:0;flex:1"><b class="el">${esc(m.title)}</b><div style="color:var(--t2)">${esc(m.artist)}</div>${m.dur?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="dim" id="mpos">${mmss(m.pos/1000)}</span><div class="prog" data-a="seek" role="slider" tabindex="0" aria-label="Seek"><i id="mbar" style="width:${m.pos/m.dur*100}%"></i></div><span class="dim">${mmss(m.dur/1000)}</span></div>`:'<div style="margin-top:12px"><span class="live">LIVE</span></div>'}</div></div><div class="mc"><button class="ib" data-a="prev" aria-label="Previous">${ic('prev',18)}</button><button class="ib" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',18)}</button><button class="ib" data-a="next" aria-label="Next">${ic('next',18)}</button></div>`}}
+/* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
+function setBody(){
+ const sw=ACCENTS.map(([c,n])=>`<button class="sw" data-a="acc" data-id="${c}" aria-label="${n}" aria-pressed="${APPEARANCE.accent===c}" style="--c:${c}"></button>`).join('');
+ const rng=(k,label,min,max,v,unit)=>`<div class="card" style="flex-direction:column;align-items:stretch;gap:7px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">${label}</b><span class="dim" data-v="${k}">${v}${unit}</span></div><input class="rng" type="range" min="${min}" max="${max}" value="${v}" data-k="${k}" aria-label="${label}" style="--v:${(v-min)/(max-min)*100}%"></div>`;
+ return `<div class="card" style="flex-direction:column;align-items:stretch;gap:9px"><b style="font-size:13px">Accent color</b><div class="sw-row">${sw}</div></div>`
+  +rng('glow','Glow intensity',0,100,APPEARANCE.glow,'')
+  +rng('pill','Pill opacity',60,100,APPEARANCE.pillOpacity,'%')
+  +`<button class="tb" data-a="setreset" style="align-self:center">Reset to defaults</button>`}
+function setAccent(c){if(!ACCENTS.some(a=>a[0]===c))return;APPEARANCE.accent=c;APPEARANCE.apply();APPEARANCE.save();
+ document.querySelectorAll('#pnc .sw').forEach(s=>s.setAttribute('aria-pressed',String(s.dataset.id===c)))}
+function setAppearanceRange(k,v){v=+v;if(!Number.isFinite(v))return;const min=k==='pill'?60:0;
+ if(k==='glow')APPEARANCE.glow=v;else if(k==='pill')APPEARANCE.pillOpacity=v;else return;
+ APPEARANCE.apply();APPEARANCE.save();
+ /* the glow breathes via an animation: restart it so the new --glow-op is picked up immediately */
+ if(k==='glow'){const g=document.querySelector('.glow');if(g){g.style.animation='none';void g.offsetWidth;g.style.animation=''}}
+ const l=$(`#pnc [data-v="${k}"]`);if(l)l.textContent=v+(k==='pill'?'%':'');
+ const r=$(`#pnc input[data-k="${k}"]`);if(r)r.style.setProperty('--v',(v-min)/(100-min)*100+'%')}
 /* MUTE: timed or indefinite; banners suppressed, history + badge still update */
 const mleft=()=>{if(!S.muteUntil)return'until you unmute';const m=Math.max(1,Math.ceil((S.muteUntil-now())/6e4));return(m>=60?(m/60|0)+'h '+m%60+'m':m+'m')+' left'};
 const muteBar=()=>S.dnd?`<div class="mute"><span>${ic('moon',14,'#38BDF8')} Muted · <span id="mleft">${mleft()}</span></span><button class="tb" data-a="unmute">Unmute</button></div>`:S.muteMenu?`<div class="mute chips">${[[15,'15 min'],[60,'1 hour'],[480,'8 hours'],[0,'Until I turn it off']].map(o=>`<button class="tb" data-a="mute" data-id="${o[0]}">${o[1]}</button>`).join('')}</div>`:'';
@@ -571,13 +616,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePan
  const ae=document.activeElement,k=ae&&ae.dataset&&ae.dataset.a;
  if((e.key==='Enter'||e.key===' ')&&(k==='dvt'||k==='nrow')){e.preventDefault();return ae.click()}
  if(k==='seek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;if(S.media){S.media.pos=Math.max(0,Math.min(S.media.dur,S.media.pos+d*5));paintSeek()}return}
- const f=[...$('#pnc').querySelectorAll('button,[tabindex="0"]')];if(!f.length)return;const i=f.indexOf(document.activeElement);
+ const f=[...$('#pnc').querySelectorAll('button,[tabindex="0"],input')];if(!f.length)return;const i=f.indexOf(document.activeElement);
  if(e.key==='Tab'){e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus({focusVisible:true})}
  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
 /* ===== ACTIONS (delegated) ===== */
 isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=b&&b.dataset.id;
- if(a){e.stopPropagation();({bell:()=>togglePanel('notif'),bt:()=>togglePanel('bt'),priv:()=>togglePanel('priv'),more:()=>togglePanel('xf'),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
+ if(a){e.stopPropagation();({bell:()=>togglePanel('notif'),set:()=>togglePanel('set'),bt:()=>togglePanel('bt'),priv:()=>togglePanel('priv'),more:()=>togglePanel('xf'),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
   mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('sto'),sys:()=>togglePanel('sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
+  acc:()=>setAccent(id),setreset:()=>{APPEARANCE.reset();renderPanel(false)},
   nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app))},
   ndis:()=>{const r=b.closest('.card');r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)},
   disc:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'disconnect',id:id});else rmDev(+id)},cancel:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'cancel',id:+id});else{S.xf=S.xf.filter(x=>x.id!=id);refresh()}},open:()=>log('open file')}[a]||(()=>0))();return}
@@ -658,6 +704,8 @@ function devRow(v,i){const o=S.btOpen===v.id,hr=v.rssi<0,sg=!hr?0:v.rssi>-55?4:v
 let sk=null;
 const paintSeek=()=>{const m=S.media;if(m&&m.dur&&$('#mpos')){$('#mpos').textContent=mmss(m.pos/1000);$('#mbar').style.width=m.pos/m.dur*100+'%'}};
 function seekAt(e,p){if(!p)return;const r=p.getBoundingClientRect();if(!r.width)return;const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));if(S.media&&S.media.dur){S.media.pos=Math.round(f*S.media.dur);paintSeek()}}
+/* appearance sliders: live value + fill while dragging, persisted on every step */
+$('#pnc').addEventListener('input',e=>{const r=e.target;if(r&&r.dataset&&r.dataset.k)setAppearanceRange(r.dataset.k,r.value)});
 $('#pnc').addEventListener('pointerdown',e=>{if(e.button!==0)return;const p=e.target.closest('.prog[data-a=seek]');if(!p)return;sk=p;try{p.setPointerCapture(e.pointerId)}catch(_){}p.classList.add('drag');seekAt(e,p)});
 $('#pnc').addEventListener('pointermove',e=>{if(!sk)return;if(!sk.isConnected){sk=null;return}seekAt(e,sk)});
 $('#pnc').addEventListener('pointerup',()=>{if(!sk)return;sk.classList.remove('drag');if(sk.dataset.a==='seek'&&S.media){log('seek to '+mmss(S.media.pos/1000));if(S.media.dur&&window.shiru&&window.shiru.mediaCommand)window.shiru.mediaCommand('seek',S.media.pos)}sk=null});
@@ -689,7 +737,7 @@ seekAt=function(e,p){_sa(e,p);const r=p.getBoundingClientRect(),f=Math.min(1,Mat
 chrome();
 
 /* ===== v7: directional panel travel, ghost-out of the old panel ===== */
-const ORD=['notif','sto','media','xf','priv','sys','bt'];
+const ORD=['notif','sto','media','xf','priv','sys','set','bt'];
 const _tp=togglePanel;
 togglePanel=function(n){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n)};
 const _rp=renderPanel;
@@ -776,6 +824,7 @@ const wm = (() => {
     add($id('inner'), 'transform', `scaleX(${i0})`, `scaleX(${i1})`);
     add($id('bell'), 'translate', `${s0}px 0`, `${s1}px 0`);
     add($id('stw'), 'translate', `${s0}px 0`, `${s1}px 0`);
+    add($id('setb'), 'translate', `${s0}px 0`, `${s1}px 0`);
     add($id('btw'), 'translate', `${-s0}px 0`, `${-s1}px 0`);
     add($id('top'), 'translate', `${s0}px 0`, `${s1}px 0`);
     add($id('priv'), 'translate', `${-2 * s0}px 0`, `${-2 * s1}px 0`);
