@@ -169,3 +169,24 @@ test('table layout lists are sanitized', () => {
   assert.deepStrictEqual(bad.value.table.order, []);
   assert.deepStrictEqual(bad.value.table.hidden, []);
 });
+
+test('partial groups merge instead of replacing their siblings', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ table: { order: ['bt', 'notif'], hidden: ['media'] } });
+  const v = s.set({ table: { columns: 2 } });
+  assert.deepStrictEqual(v.table.order, ['bt', 'notif']);
+  assert.deepStrictEqual(v.table.hidden, ['media']);
+  assert.strictEqual(v.table.columns, 2);
+  assert.strictEqual(v.table.gap, 9);
+});
+
+test('table columns and gap are clamped', () => {
+  const { value } = normalize({ table: { columns: 7.6, gap: 900 } });
+  assert.strictEqual(value.table.columns, 2);
+  assert.strictEqual(value.table.gap, 24);
+  const low = normalize({ table: { columns: 0, gap: 1 } });
+  assert.strictEqual(low.value.table.columns, 1);
+  assert.strictEqual(low.value.table.gap, 4);
+});

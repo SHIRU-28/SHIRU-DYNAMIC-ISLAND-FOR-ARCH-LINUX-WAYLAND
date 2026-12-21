@@ -28,6 +28,8 @@ const DEFAULTS = Object.freeze({
   table: Object.freeze({
     order: Object.freeze([]), // section ids, first shown first; [] = built-in order
     hidden: Object.freeze([]), // section ids hidden from the table
+    columns: 1, // 1..2 card columns
+    gap: 9, // 4..24 px between cards
   }),
 });
 
@@ -134,6 +136,10 @@ function normalize(raw) {
   if (order !== undefined) value.table.order = order;
   const hidden = idList(tb.hidden, 'table.hidden');
   if (hidden !== undefined) value.table.hidden = hidden;
+  const columns = num(tb.columns, 1, 2, 'table.columns');
+  if (columns !== undefined) value.table.columns = Math.round(columns);
+  const gap = num(tb.gap, 4, 24, 'table.gap');
+  if (gap !== undefined) value.table.gap = Math.round(gap);
 
   const nt = group('notifications');
   const dnd = bool(nt.dnd, 'notifications.dnd');
@@ -218,7 +224,11 @@ class SettingsStore {
   set(partial) {
     if (!isObject(partial)) throw new Error('settings.set expects an object');
     const merged = Object.assign(clone(this.value), partial);
-    if (isObject(partial.appearance)) merged.appearance = Object.assign(clone(this.value.appearance), partial.appearance);
+    /* partial groups are merged, not replaced: setting table.columns must not
+       wipe table.order */
+    for (const key of Object.keys(partial)) {
+      if (isObject(partial[key]) && isObject(merged[key])) merged[key] = Object.assign(clone(this.value[key]), partial[key]);
+    }
     const { value, warnings } = normalize(merged);
     this.commit(value, warnings);
     return this.get();

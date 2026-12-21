@@ -189,7 +189,16 @@ async function main() {
   })()`);
   check('edit mode: 9 chips, 8 remove badges, drag reorders and persists, media stays hidden',
     editFacts.chips === 9 && editFacts.rems === 8 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
-  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [] }; true`);
+  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16 }; renderPanel(false); true`);
+  await sleep(SETTLE);
+  checkState('table-columns', await capture(win));
+  const colFacts = await win.webContents.executeJavaScript(`(() => {
+    const g = document.querySelector('#pnc .tgrid');
+    const cs = getComputedStyle(g);
+    return { cols: cs.gridTemplateColumns.split(' ').length, gap: cs.gap };
+  })()`);
+  check('two columns with 16px spacing', colFacts.cols === 2 && colFacts.gap === '16px', JSON.stringify(colFacts));
+  await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9 }; true`);
 
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
@@ -232,6 +241,10 @@ async function main() {
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
   await sleep(400);
   checkState('settings-window-appearance', await capture(win));
+
+  await win.webContents.executeJavaScript(`document.querySelector('[data-nav="table"]').click(); true`);
+  await sleep(400);
+  checkState('settings-window-table', await capture(win));
 
   await win.webContents.executeJavaScript(`(() => {
     const q = document.querySelector('#q');

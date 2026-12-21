@@ -75,6 +75,8 @@ a:hover{text-decoration:underline}
 .tog{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .tog .tt b{display:block;font-weight:600;font-size:13px}
 .tog .tt span{color:var(--t3);font-size:11.5px}
+.seg{display:flex;gap:8px}
+.seg .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 </style>
 </head>
 <body>
@@ -87,6 +89,7 @@ a:hover{text-decoration:underline}
     <nav aria-label="Settings sections">
       <button data-nav="general" aria-current="true"><span class="dot"></span>General</button>
       <button data-nav="appearance"><span class="dot"></span>Appearance</button>
+      <button data-nav="table"><span class="dot"></span>Table</button>
       <button data-nav="backup"><span class="dot"></span>Backup</button>
       <button data-nav="about"><span class="dot"></span>About</button>
       <div class="foot">Changes apply live.</div>
@@ -125,6 +128,23 @@ a:hover{text-decoration:underline}
           <div class="ctl" data-search="pill opacity transparency background">
             <div class="lbl"><b>Pill opacity</b><span data-v="pill"></span></div>
             <input class="rng" type="range" min="60" max="100" data-k="pill" aria-label="Pill opacity">
+          </div>
+        </div>
+      </section>
+
+      <section data-sec="table">
+        <h2>Table</h2>
+        <div class="card">
+          <div class="ctl" data-search="columns layout grid">
+            <div class="lbl"><b>Columns</b></div>
+            <div class="seg" role="group" aria-label="Columns">
+              <button class="btn" data-col="1" aria-pressed="true">1 column</button>
+              <button class="btn" data-col="2" aria-pressed="false">2 columns</button>
+            </div>
+          </div>
+          <div class="ctl" data-search="spacing gap between cards">
+            <div class="lbl"><b>Card spacing</b><span data-v="gap"></span></div>
+            <input class="rng" type="range" min="4" max="24" data-t="gap" aria-label="Card spacing">
           </div>
         </div>
       </section>
@@ -173,6 +193,8 @@ const GDEFAULTS={h12:false,longDate:false,reducedMotion:false};
 const bridge=window.shiru;
 let cur={...DEFAULTS};
 let gen={...GDEFAULTS};
+const TDEFAULTS={columns:1,gap:9};
+let tbl={...TDEFAULTS};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function apply(v,{write=false}={}){
@@ -192,6 +214,19 @@ function applyGeneral(g,{write=false}={}){
   for(const k of Object.keys(GDEFAULTS))if(typeof g[k]==='boolean')gen[k]=g[k];
   paintGeneral();
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({general:{...gen}});
+}
+function applyTableCfg(t,{write=false}={}){
+  if(!t||typeof t!=='object')return;
+  if(Number.isFinite(+t.columns))tbl.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));
+  if(Number.isFinite(+t.gap))tbl.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));
+  paintTable();
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{columns:tbl.columns,gap:tbl.gap}});
+}
+function paintTable(){
+  document.querySelectorAll('[data-col]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.col===tbl.columns)));
+  const g=document.querySelector('[data-t="gap"]');
+  if(g){g.value=tbl.gap;g.style.setProperty('--v',(tbl.gap-4)/20*100+'%')}
+  const l=document.querySelector('[data-v="gap"]');if(l)l.textContent=tbl.gap+' px';
 }
 function paintGeneral(){
   document.querySelectorAll('[data-g]').forEach(i=>{i.checked=!!gen[i.dataset.g]});
@@ -243,8 +278,10 @@ $('#q').addEventListener('input',()=>{
 
 /* live settings: bridge in the real app, in-memory defaults in the browser/test */
 document.querySelectorAll('[data-g]').forEach(i=>i.addEventListener('change',()=>applyGeneral({[i.dataset.g]:i.checked},{write:true})));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general)});}
-else{paint();paintGeneral();}
+document.querySelectorAll('[data-col]').forEach(b=>b.addEventListener('click',()=>applyTableCfg({columns:+b.dataset.col},{write:true})));
+document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table)});}
+else{paint();paintGeneral();paintTable();}
 </script>
 </body>
 </html>
