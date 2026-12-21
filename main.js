@@ -32,6 +32,25 @@ let currentDisplay = null;          // set at startup + on display changes (for 
 let restartCursorPoll = () => {};   // replaced in window setup; restarts poll at new display's rate
 let refreshPanelBounds = () => {};  // replaced in window setup; re-applies all-displays fullscreen on hotplug
 
+/* Single-instance guard: the island normally runs as one systemd --user
+   service, so a stray second launch must hand off to the running instance
+   instead of fighting over org.freedesktop.Notifications. Acquire the lock
+   before any window or daemon is created; if it is not acquired, quit and do
+   nothing else (CommonJS top-level return ends this module). */
+if (!app.requestSingleInstanceLock()) {
+    console.log('[main] another instance is already running - quitting');
+    app.quit();
+    return;
+}
+
+// A second launch was redirected to us: reveal the existing island.
+app.on('second-instance', () => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+});
+
 function pickDisplay() {
     const displays = screen.getAllDisplays();
     // HDMI-A-1 is primary per Phase 1 audit. getPrimaryDisplay handles HDMI→eDP fallback.
