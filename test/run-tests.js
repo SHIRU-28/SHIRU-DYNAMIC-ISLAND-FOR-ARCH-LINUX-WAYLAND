@@ -445,6 +445,30 @@ async function main() {
   })()`);
   check('dropdown reopens on the last-used section', rememberedFacts.opened === 'bt' && rememberedFacts.persisted === 'bt' && rememberedFacts.reopened === 'bt', JSON.stringify(rememberedFacts));
 
+  // V2 5.5: the gear can keep the dropdown open while Settings is in use.
+  // No real bridge in the harness: stub openSettings (it opens nothing) and
+  // assert on the dropdown's panel state only.
+  const keepFacts = await win.webContents.executeJavaScript(`(() => {
+    const real = window.shiru;
+    let opened = 0;
+    window.shiru = { openSettings: () => { opened++; } };
+    const gear = () => document.querySelector('#pnc [data-a="tset"]').click();
+    TSET.keepOpen = true;
+    togglePanel('table', null, 'notif');
+    gear();
+    const kept = { panel: S.panel, opened };
+    closePanel();
+    TSET.keepOpen = false;
+    togglePanel('table', null, 'notif');
+    gear();
+    const closed = { panel: S.panel, opened };
+    if (real === undefined) delete window.shiru; else window.shiru = real;
+    return { kept, closed };
+  })()`);
+  check('gear keeps the dropdown open only when Keep open is set',
+    keepFacts.kept.panel === 'table' && keepFacts.kept.opened === 1 && keepFacts.closed.panel === null && keepFacts.closed.opened === 2,
+    JSON.stringify(keepFacts));
+
   // dock quick actions (focus / mute) share the shortcut handlers
   const dockFacts = await win.webContents.executeJavaScript(`(() => {
     togglePanel('table', null, 'notif');

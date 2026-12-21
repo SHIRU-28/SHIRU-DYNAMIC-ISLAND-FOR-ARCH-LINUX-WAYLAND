@@ -194,6 +194,9 @@ a:hover{text-decoration:underline}
             <div class="lbl"><b>Card spacing</b><span data-v="gap"></span></div>
             <input class="rng" type="range" min="4" max="24" data-t="gap" aria-label="Card spacing">
           </div>
+          <div class="ctl" data-search="keep open dropdown settings window">
+            <div class="tog"><div class="tt"><b>Keep dropdown open while using Settings</b><span>The table stays visible behind the settings window</span></div><input class="sw2" type="checkbox" data-t5="keepOpen" aria-label="Keep dropdown open while using Settings"></div>
+          </div>
         </div>
       </section>
 
@@ -267,6 +270,7 @@ const TDEFAULTS={columns:1,gap:9};
 let tbl={...TDEFAULTS};
 let twidth=860;
 let tperpage=0;
+let tkeepopen=false;
 let face='full';
 let popts={offsetY:0,hideDelay:1000};
 let pwidgets={sysmon:false,clipboard:false};
@@ -400,11 +404,18 @@ function applyTableCfg(t,{write=false}={}){
   paintTable();
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{columns:tbl.columns,gap:tbl.gap}});
 }
+function applyKeepOpen(v,{write=false}={}){
+  if(typeof v==='boolean')tkeepopen=v;
+  const cb=document.querySelector('[data-t5="keepOpen"]');
+  if(cb)cb.checked=tkeepopen;
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{keepOpen:tkeepopen}});
+}
 function paintTable(){
   document.querySelectorAll('[data-col]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.col===tbl.columns)));
   const g=document.querySelector('[data-t="gap"]');
   if(g){g.value=tbl.gap;g.style.setProperty('--v',(tbl.gap-4)/20*100+'%')}
   const l=document.querySelector('[data-v="gap"]');if(l)l.textContent=tbl.gap+' px';
+  const ko=document.querySelector('[data-t5="keepOpen"]');if(ko)ko.checked=tkeepopen;
 }
 function paintGeneral(){
   document.querySelectorAll('[data-g]').forEach(i=>{i.checked=!!gen[i.dataset.g]});
@@ -444,6 +455,7 @@ function applyAll(s){
   applyQuiet(s.notifications&&s.notifications.quiet);
   applyShortcuts(s.shortcuts);
   applyPerPage(s.table&&s.table.perPage);
+  applyKeepOpen(s.table&&s.table.keepOpen);
 }
 
 /* controls */
@@ -519,6 +531,7 @@ document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=
 document.querySelector('#icspath').addEventListener('change',e=>{const v=e.target.value.trim();if(bridge&&bridge.setSettings)bridge.setSettings({calendar:{icsPath:v}})});
 document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()=>applyShortcuts({[i.dataset.sc]:i.dataset.sc==='enabled'?i.checked:i.value.trim()},{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
+document.querySelector('[data-t5="keepOpen"]').addEventListener('change',e=>applyKeepOpen(e.target.checked,{write:true}));
 if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>applyAll(s)).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{applyAll(s);const ip=document.querySelector('#icspath');if(ip&&s&&s.calendar)ip.value=s.calendar.icsPath||''});}
 else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
 </script>

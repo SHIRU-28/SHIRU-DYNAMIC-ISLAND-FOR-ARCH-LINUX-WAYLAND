@@ -58,6 +58,7 @@ const DEFAULTS = Object.freeze({
     perPage: 0, // 0 = all sections on one page, 2..6 = sections per page
     layouts: Object.freeze({}), // saved presets: name -> { order, hidden, columns, gap }
     lastSection: '', // section id the rail was last on ('' = first section)
+    keepOpen: false, // keep the dropdown open while the settings window is in use
   }),
 });
 
@@ -247,6 +248,8 @@ function normalize(raw) {
     if (typeof tb.lastSection === 'string' && tb.lastSection.length <= 24) value.table.lastSection = tb.lastSection;
     else warnings.push(`table.lastSection ${show(tb.lastSection)} is not a section id; using default`);
   }
+  const keepOpen = bool(tb.keepOpen, 'table.keepOpen');
+  if (keepOpen !== undefined) value.table.keepOpen = keepOpen;
 
   const nt = group('notifications');
   const dnd = bool(nt.dnd, 'notifications.dnd');
