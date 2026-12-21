@@ -3,6 +3,14 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## Small verified fixes after Loop 2f (2026-12-22)
+- a11y: the dropdown rail is a real tablist (`role=tab`, `aria-selected`,
+  `aria-controls` pointing at the single tabpanel) and arrow keys move and
+  activate its tabs; the active dock item carries `aria-current="page"`.
+- fix(settings): the search ignores the exported JSON in the Backup textarea
+  (it used to match every setting name).
+- Each was covered by a harness DOM check; npm test green after every step.
+
 ## V2 Loop 2f - settings window Escape (2026-12-22)
 - Escape clears the settings search, or closes the window when the search is
   already empty. DOM check in the harness; npm test green (31 unit tests).
