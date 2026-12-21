@@ -412,10 +412,12 @@ async function main() {
     document.querySelector('.trailit.on').focus();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     const arrowAfter = document.querySelector('.trailit.on').dataset.id;
+    const dockCurrent = (document.querySelector('.tdockit[aria-current="page"]') || {}).dataset;
+    const dockAfter = dockCurrent ? dockCurrent.id : null;
     closePanel();
-    return { before, after, shown, arrowAfter };
+    return { before, after, shown, arrowAfter, dockAfter };
   })()`);
-  check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
+  check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv' && railFacts.dockAfter === 'priv', JSON.stringify(railFacts));
 
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {
