@@ -138,6 +138,8 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 #clock u{text-decoration:none;animation:cb 2.4s ease-in-out infinite}@keyframes cb{50%{opacity:.35}}.hid #clock u{animation-play-state:paused}
 .pl{height:24px;max-width:180px;border-radius:12px;background:#1F2937;box-shadow:inset 0 0 0 1px rgba(56,189,248,.45)}
 .pl .art{width:24px;height:24px}
+/* album art fills the hashed-color square; on load error the <img> removes itself */
+.pl .art img,.alb img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 @keyframes pout{to{opacity:0;transform:scale(.72)}}
 .card{background:#1F2937;border:1px solid rgba(255,255,255,.08);box-shadow:none;border-radius:16px}.card:hover{background:#273244}
 .pb{max-height:260px}
@@ -383,6 +385,9 @@ const PAL=['#38BDF8'];
 const hc=s=>PAL[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%PAL.length];
 /* icon chain: themed icon (QML) -> category glyph -> letter avatar (only the last is needed in a browser) */
 const av=a=>`<span class="av" style="background:${hc(a)}">${esc((a||'?')[0].toUpperCase())}</span>`;
+/* album art (MPRIS artUrl): an <img> on top of the hashed-color square; a broken or
+   blocked URL removes itself on error, leaving the color fallback visible */
+const artImg=a=>a?`<img src="${esc(a)}" alt="" onerror="this.remove()">`:'';
 function mid(s,m=20){if(s.length<=m)return s;const e=s.lastIndexOf('.'),x=e>0?s.slice(e):'',b=e>0?s.slice(0,e):s,k=m-x.length-1,h=Math.ceil(k*.65),t=k-h;return b.slice(0,h)+'…'+b.slice(b.length-t)+x}
 const rel=t=>{const m=(now()-t)/6e4|0;return m<1?'now':m<60?m+'m ago':m<1440?(m/60|0)+'h ago':'Yesterday'};
 const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
@@ -461,7 +466,7 @@ document.documentElement.addEventListener('pointerleave',()=>{disarmDwell();if(S
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#isl,#strip,#toast'))return;if(S.panel)closePanel();else if(S.banner)dismissBanner()});
 /* ===== TRANSIENT ITEMS ===== */
 function items(){const a=[],m=S.media;
- if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}"></span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'#FFFFFF')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('media')});
+ if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}">${artImg(m.art)}</span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'#FFFFFF')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('media')});
  S.xf.forEach((x,i)=>{const ac=x.st==='fail'?'#EF4444':x.st==='done'?'#00D100':'#38BDF8',g=x.st==='fail'?'x':x.st==='done'?'check':x.kind==='dl'?'down':'folder';
   a.push({k:'x'+x.id,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('xf')})});
  if(S.timer){const l=Math.max(0,S.timer.end-now());a.push({k:'timer',ac:'#38BDF8',tx:'Focus '+mmss(Math.ceil(l/1000)),pct:100-l/S.timer.tot*100,h:`${ic('timer',14,'#38BDF8')}<span class="tx"></span><i class="bar"></i>`,click:()=>{S.timer=null;refresh();toast('Focus session ended')}})}
@@ -584,7 +589,7 @@ function body(){const p=S.panel;if(p==='sto')return stoBody();const E=m=>`<div c
  if(p==='sys'){const y=S.sys;return{b:`<div class="card" ${stag(0)}>${y.hasBattery?ic('bat',20,y.chg?'#00D100':y.bat<=15?'#EF4444':'#FFFFFF'):ic('bat',20,'#FFFFFF')}<div style="flex:1"><b>${y.hasBattery?`${y.bat}% · ${y.chg?'Charging':'On battery'}`:'AC power'}</b><div class="dim">${y.hasBattery?(y.chg?'Charging':(y.bat*3.4/60|0)+'h '+((y.bat*3.4|0)%60)+'m left'):'No laptop battery detected'}</div></div></div><div class="card" ${stag(1)}>${ic(y.wifiConnected?'wifi':'wifix',20,y.wifiConnected?'#38BDF8':'#EF4444')}<div style="flex:1"><b>${y.wifiConnected?esc(y.wifiSsid):'Wi-Fi disconnected'}</b><div class="dim">${y.wifiConnected?'Signal '+y.wifiSignal+'%'+(y.vpnConnected?' · VPN: '+esc(y.vpnName):''):'Offline'}</div></div></div>`}}
  if(p==='set')return{b:setBody()};
  const m=S.media;if(!m)return{b:''};
- return{b:`<div class="card" style="align-items:flex-start;gap:12px"><span class="alb ${m.playing?'on':''}" style="width:64px;height:64px;flex:none;background:${hc(m.title)};--g:${hc(m.title)}"></span><div style="min-width:0;flex:1"><b class="el">${esc(m.title)}</b><div style="color:var(--t2)">${esc(m.artist)}</div>${m.dur?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="dim" id="mpos">${mmss(m.pos/1000)}</span><div class="prog" data-a="seek" role="slider" tabindex="0" aria-label="Seek"><i id="mbar" style="width:${m.pos/m.dur*100}%"></i></div><span class="dim">${mmss(m.dur/1000)}</span></div>`:'<div style="margin-top:12px"><span class="live">LIVE</span></div>'}</div></div><div class="mc"><button class="ib" data-a="prev" aria-label="Previous">${ic('prev',18)}</button><button class="ib" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',18)}</button><button class="ib" data-a="next" aria-label="Next">${ic('next',18)}</button></div>`}}
+ return{b:`<div class="card" style="align-items:flex-start;gap:12px"><span class="alb ${m.playing?'on':''}" style="width:64px;height:64px;flex:none;background:${hc(m.title)};--g:${hc(m.title)}">${artImg(m.art)}</span><div style="min-width:0;flex:1"><b class="el">${esc(m.title)}</b><div style="color:var(--t2)">${esc(m.artist)}</div>${m.dur?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="dim" id="mpos">${mmss(m.pos/1000)}</span><div class="prog" data-a="seek" role="slider" tabindex="0" aria-label="Seek"><i id="mbar" style="width:${m.pos/m.dur*100}%"></i></div><span class="dim">${mmss(m.dur/1000)}</span></div>`:'<div style="margin-top:12px"><span class="live">LIVE</span></div>'}</div></div><div class="mc"><button class="ib" data-a="prev" aria-label="Previous">${ic('prev',18)}</button><button class="ib" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',18)}</button><button class="ib" data-a="next" aria-label="Next">${ic('next',18)}</button></div>`}}
 /* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
 function setBody(){
  const sw=ACCENTS.map(([c,n])=>`<button class="sw" data-a="acc" data-id="${c}" aria-label="${n}" aria-pressed="${APPEARANCE.accent===c}" style="--c:${c}"></button>`).join('');
@@ -628,7 +633,7 @@ function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('dr
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows) */
  if(!S.rm&&(sw||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4)$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:340,easing:'cubic-bezier(.32,.72,.24,1)'})}
  if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
-const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st]),S.over.map(o=>o.k+(o.tx||'')),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id)]);
+const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st]),S.over.map(o=>o.k+(o.tx||'')),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing,S.media.art]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id)]);
 function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.panel==='sto')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));
  S.xf.forEach(x=>{const e=$(`#pnc [data-pct="${x.id}"]`);if(e&&x.st==='run')e.textContent=x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'});
  if(S.media&&S.media.dur&&S.panel==='media'){$('#mpos').textContent=mmss(S.media.pos/1000);$('#mbar').style.width=S.media.pos/S.media.dur*100+'%'}}
@@ -1085,6 +1090,7 @@ if (window.shiru && window.shiru.onMediaState) {
         const m = S.media || { title: '', artist: '', dur: 0, pos: 0, playing: false, ps: 0 };
         m.title = state.title;
         m.artist = state.artist || '';
+        m.art = state.art || '';
         m.dur = state.dur || 0;
         m.playing = !!state.playing;
         if (!sk) m.pos = state.pos || 0;   // don't override position while scrubbing

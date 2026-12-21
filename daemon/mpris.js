@@ -82,12 +82,21 @@ function num (v) {
   return Number.isFinite(n) ? n : 0;
 }
 
+/* Cover art URL (mpris:artUrl): file://, http(s):// or data:. Only a plain
+   string is usable by the renderer; cap it so a huge data: URI cannot bloat
+   every state push and hash. */
+function artOf (v) {
+  v = unwrap(v);
+  return typeof v === 'string' ? v.slice(0, 2048) : '';
+}
+
 function metaOf (pl) {
   const m = pl.meta || {};
   const artistRaw = unwrap(m['xesam:artist']);
   return {
     title: String(unwrap(m['xesam:title']) || ''),
     artist: Array.isArray(artistRaw) ? String(artistRaw[0] || '') : String(artistRaw || ''),
+    art: artOf(m['mpris:artUrl']),
     dur: num(m['mpris:length']) / 1000,
     trackid: unwrap(m['mpris:trackid'])
   };
@@ -109,7 +118,7 @@ function activePlayer () {
 }
 
 function emptyState () {
-  return { title: '', artist: '', dur: 0, pos: 0, playing: false, canSeek: false };
+  return { title: '', artist: '', art: '', dur: 0, pos: 0, playing: false, canSeek: false };
 }
 
 let lastActiveName = null;
@@ -124,6 +133,7 @@ function pushState (force) {
       state = {
         title: m.title,
         artist: m.artist,
+        art: m.art,
         dur: Math.round(m.dur),
         pos: Math.round(pl.pos || 0),
         playing: pl.status === 'Playing',
@@ -137,7 +147,7 @@ function pushState (force) {
     state = emptyState();
   }
   try {
-    const h = [state.title, state.artist, state.playing ? 1 : 0, Math.round(state.dur), Math.round(state.pos / 1000)].join('|');
+    const h = [state.title, state.artist, state.art, state.playing ? 1 : 0, Math.round(state.dur), Math.round(state.pos / 1000)].join('|');
     if (!force && h === lastHash) return;
     lastHash = h;
     if (wc && !wc.isDestroyed()) wc.send('shiru:media-state', state);
