@@ -205,7 +205,7 @@ body{font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,"S
 .glow::after{content:'';position:absolute;inset:0;border-radius:inherit;background:#EF4444;opacity:0;transition:opacity .5s}
 #isl.crit .glow::after{opacity:1}
 /* shockwave on every arrival */
-.wave{position:absolute;inset:0;border-radius:26px;border:1.5px solid #00D100;box-shadow:0 0 22px rgba(0,209,0,.55);pointer-events:none;transform-origin:50% 0;animation:wv .9s cubic-bezier(.2,.7,.2,1) forwards}
+.wave{position:absolute;inset:0;border-radius:26px;border:1.5px solid var(--accent);box-shadow:0 0 22px color-mix(in srgb,var(--accent) 55%,transparent);pointer-events:none;transform-origin:50% 0;animation:wv .9s cubic-bezier(.2,.7,.2,1) forwards}
 @keyframes wv{to{transform:scale(1.3,2.1);opacity:0}}
 /* clock + badge + press ripple */
 #clock b{animation:ckin .5s var(--ez)}@keyframes ckin{from{opacity:0;transform:translateY(7px);filter:blur(3px)}}
@@ -316,7 +316,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 #isl{transition:opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
 /* B4: during a compositor width morph keep the scrollbar gutter quiet (thumb is cleared when the morph ends) */
 #isl.wm .pb{scrollbar-color:transparent transparent}
-.wave{box-shadow:0 0 14px rgba(0,209,0,.5)}
+.wave{box-shadow:0 0 14px color-mix(in srgb,var(--accent) 50%,transparent)}
 /* 4. Layout-free equalizer (height animation re-laid-out every frame), static timer gradient, no scroll mask. */
 .eq i{height:10px;transform-origin:50% 100%;animation:eq2 .8s ease-in-out infinite}@keyframes eq2{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
 .tbar{will-change:transform;animation:tm var(--bd) linear forwards}
@@ -330,12 +330,14 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 
 /* ===== APPEARANCE SETTINGS ===== */
 /* live theme knobs, applied by JS (APPEARANCE.apply() sets these on <html>) */
+/* pre-JS fallbacks mirroring the JS DEFAULTS: the single source of truth stays in DEFAULTS */
 :root{--accent:#00D100;--glow-op:.35;--pill-alpha:1}
 .sw-row{display:flex;gap:9px;flex-wrap:wrap;padding:2px 0}
 .sw{width:26px;height:26px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;flex:none}
 .sw[aria-pressed=true]{box-shadow:0 0 0 2px #1F2937,0 0 0 4px var(--c)}
 .sw[aria-pressed=true]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:rgba(0,0,0,.6)}
 .rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;margin:5px 0;background:linear-gradient(90deg,var(--accent) var(--v,0%),rgba(255,255,255,.14) var(--v,0%));outline:none;cursor:pointer}
+.rng:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14);transition:transform .15s var(--sp)}
 .rng:active::-webkit-slider-thumb{transform:scale(1.15)}
 .rng::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -378,6 +380,8 @@ const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
 /* ===== APPEARANCE (persisted theme settings, applied as CSS custom properties) ===== */
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
 const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100};
+/* the glow breathes via an animation: restart it so a changed --glow-op is picked up immediately */
+const restartGlow=()=>{const g=document.querySelector('.glow');if(g){g.style.animation='none';void g.offsetWidth;g.style.animation=''}};
 const APPEARANCE={...DEFAULTS,
  load(){try{const v=JSON.parse(localStorage.getItem('shiru.appearance.v1'));if(!v||typeof v!=='object')return;
   if(ACCENTS.some(a=>a[0]===v.accent))APPEARANCE.accent=v.accent;
@@ -386,7 +390,7 @@ const APPEARANCE={...DEFAULTS,
   if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p))}catch(_){/* no storage or bad JSON: keep defaults */}},
  save(){try{localStorage.setItem('shiru.appearance.v1',JSON.stringify({accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity}))}catch(_){/* storage unavailable: settings stay session-only */}},
  apply(){const r=document.documentElement.style;r.setProperty('--accent',APPEARANCE.accent);r.setProperty('--glow-op',(APPEARANCE.glow/100).toFixed(3));r.setProperty('--pill-alpha',(APPEARANCE.pillOpacity/100).toFixed(3))},
- reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save()}};
+ reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
 const S={vis:false,hover:false,panel:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
@@ -578,8 +582,7 @@ function setAccent(c){if(!ACCENTS.some(a=>a[0]===c))return;APPEARANCE.accent=c;A
 function setAppearanceRange(k,v){v=+v;if(!Number.isFinite(v))return;const min=k==='pill'?60:0;
  if(k==='glow')APPEARANCE.glow=v;else if(k==='pill')APPEARANCE.pillOpacity=v;else return;
  APPEARANCE.apply();APPEARANCE.save();
- /* the glow breathes via an animation: restart it so the new --glow-op is picked up immediately */
- if(k==='glow'){const g=document.querySelector('.glow');if(g){g.style.animation='none';void g.offsetWidth;g.style.animation=''}}
+ if(k==='glow')restartGlow();
  const l=$(`#pnc [data-v="${k}"]`);if(l)l.textContent=v+(k==='pill'?'%':'');
  const r=$(`#pnc input[data-k="${k}"]`);if(r)r.style.setProperty('--v',(v-min)/(100-min)*100+'%')}
 /* MUTE: timed or indefinite; banners suppressed, history + badge still update */
@@ -601,13 +604,13 @@ const eta=v=>{const h=Math.max(.2,lowb(v)/100*(ETA[v.t]||10));return h<1?(h*60|0
 function insChip(v){const m=lowb(v),hr=v.rssi<0,[t,c]=m<=20?['Charge soon: '+(v.t==='earbuds'?(v.l<v.r?'left bud ':'right bud ')+'at ':'')+m+'%','#EF4444']:hr&&v.rssi<=-72?['Weak signal: move closer to avoid dropouts','#38BDF8']:v.t==='earbuds'&&v.l>=0&&v.r>=0&&Math.abs(v.l-v.r)>=15?['One bud is draining faster than the other','#38BDF8']:hr?['All good: stable connection','#38BDF8']:['Connected · battery '+m+'%','#38BDF8'];return `<div class="in" style="--c:${c}">${t}</div>`}
 S.dr=(window.shiru&&window.shiru.onStorageState)?[]:[{id:'root',n:'System',m:'/',t:'NVMe',tot:512,used:318,on:1},{id:'home',n:'Home',m:'/home',t:'NVMe',tot:1000,used:742,on:1},{id:'games',n:'Games',m:'/mnt/games',t:'SATA SSD',tot:2000,used:1290,on:1},{id:'usb',n:'USB Drive',m:'/run/media/usb',t:'USB 3.0',tot:128,used:96,on:0}];
 let psig='';
-function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?$('#pnc .pb'):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fk=f&&f.dataset&&f.dataset.a?f.dataset.a+'|'+f.dataset.id:null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:PT[S.panel]||'Transfers';
+function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?$('#pnc .pb'):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:PT[S.panel]||'Transfers';
  const h0=$('#pill').offsetHeight;
  $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b>${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc){const nb=$('#pnc .pb');if(nb)nb.scrollTop=sc}
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows) */
  if(!S.rm&&(sw||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4)$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:340,easing:'cubic-bezier(.32,.72,.24,1)'})}
- if(!first&&fk){const[a,id]=fk.split('|');const n=$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
+ if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
 const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st]),S.over.map(o=>o.k+(o.tx||'')),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id)]);
 function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.panel==='sto')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));
  S.xf.forEach(x=>{const e=$(`#pnc [data-pct="${x.id}"]`);if(e&&x.st==='run')e.textContent=x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'});
@@ -618,7 +621,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePan
  if(k==='seek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;if(S.media){S.media.pos=Math.max(0,Math.min(S.media.dur,S.media.pos+d*5));paintSeek()}return}
  const f=[...$('#pnc').querySelectorAll('button,[tabindex="0"],input')];if(!f.length)return;const i=f.indexOf(document.activeElement);
  if(e.key==='Tab'){e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus({focusVisible:true})}
- else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
+ /* ranges keep their native Up/Down stepping (and the input event applies the value) */
+ else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!(ae&&ae.matches&&ae.matches('input[type=range]'))){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
 /* ===== ACTIONS (delegated) ===== */
 isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=b&&b.dataset.id;
  if(a){e.stopPropagation();({bell:()=>togglePanel('notif'),set:()=>togglePanel('set'),bt:()=>togglePanel('bt'),priv:()=>togglePanel('priv'),more:()=>togglePanel('xf'),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
