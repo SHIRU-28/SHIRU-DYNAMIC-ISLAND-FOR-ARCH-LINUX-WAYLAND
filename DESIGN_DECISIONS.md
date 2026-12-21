@@ -16,6 +16,12 @@ Ambiguous choices in this project and why they went the way they did.
 - **Settings is a separate window.** The gear in the dropdown's top-left opens
   it (it is never only a tab inside the dropdown).
 
+## Ruling: V2 wins over the later icon request
+- An earlier request asked for pill icons to open their own section and only the
+  pill to open the table; V2 section 2 rule 3 says the opposite and is binding.
+  The user re-sent V2 explicitly, so icon clicks open the unified dropdown with
+  that section selected inside it. Cost if wrong: one small renderer change.
+
 ## Branch and packaging
 - The loop works on `autonomous/cycle-N` branches: git cannot hold both
   `autonomous` and an existing `autonomous/cycle-1` ref.
