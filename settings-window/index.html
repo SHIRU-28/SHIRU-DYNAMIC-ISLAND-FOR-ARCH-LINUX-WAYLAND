@@ -89,6 +89,7 @@ a:hover{text-decoration:underline}
     <nav aria-label="Settings sections">
       <button data-nav="general" aria-current="true"><span class="dot"></span>General</button>
       <button data-nav="appearance"><span class="dot"></span>Appearance</button>
+      <button data-nav="pill"><span class="dot"></span>Pill</button>
       <button data-nav="table"><span class="dot"></span>Table</button>
       <button data-nav="backup"><span class="dot"></span>Backup</button>
       <button data-nav="about"><span class="dot"></span>About</button>
@@ -140,6 +141,21 @@ a:hover{text-decoration:underline}
           <div class="ctl" data-search="pill opacity transparency background">
             <div class="lbl"><b>Pill opacity</b><span data-v="pill"></span></div>
             <input class="rng" type="range" min="60" max="100" data-k="pill" aria-label="Pill opacity">
+          </div>
+        </div>
+      </section>
+
+      <section data-sec="pill">
+        <h2>Pill</h2>
+        <div class="card">
+          <div class="ctl" data-search="pill face layout minimal media clock">
+            <div class="lbl"><b>Pill face</b></div>
+            <div class="seg" role="group" aria-label="Pill face">
+              <button class="btn" data-face="full" aria-pressed="true">Full</button>
+              <button class="btn" data-face="minimal" aria-pressed="false">Minimal</button>
+              <button class="btn" data-face="media" aria-pressed="false">Media</button>
+            </div>
+            <div class="hint">Minimal hides the icon row; Media shows the current track instead of the date.</div>
           </div>
         </div>
       </section>
@@ -214,6 +230,7 @@ let cur={...DEFAULTS};
 let gen={...GDEFAULTS};
 const TDEFAULTS={columns:1,gap:9};
 let tbl={...TDEFAULTS};
+let face='full';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function apply(v,{write=false}={}){
@@ -241,6 +258,16 @@ function applyGeneral(g,{write=false}={}){
   for(const k of Object.keys(GDEFAULTS))if(typeof g[k]==='boolean')gen[k]=g[k];
   paintGeneral();
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({general:{...gen}});
+}
+function applyFace(f,{write=false}={}){
+  if(typeof f==='string'&&['full','minimal','media'].includes(f))face=f;
+  paintFace();
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{face}});
+}
+function paintFace(){
+  document.querySelectorAll('[data-face]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.face===face)));
+  const d=document.querySelector('#mp-date');
+  if(d)d.style.display=face==='full'?'':'none';
 }
 function applyTableCfg(t,{write=false}={}){
   if(!t||typeof t!=='object')return;
@@ -319,9 +346,10 @@ $('#q').addEventListener('input',()=>{
 /* live settings: bridge in the real app, in-memory defaults in the browser/test */
 document.querySelectorAll('[data-g]').forEach(i=>i.addEventListener('change',()=>applyGeneral({[i.dataset.g]:i.checked},{write:true})));
 document.querySelectorAll('[data-col]').forEach(b=>b.addEventListener('click',()=>applyTableCfg({columns:+b.dataset.col},{write:true})));
+document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',()=>applyFace(b.dataset.face,{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table)});}
-else{paint();paintGeneral();paintTable();}
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face)});}
+else{paint();paintGeneral();paintTable();paintFace();}
 </script>
 </body>
 </html>

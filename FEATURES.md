@@ -7,6 +7,10 @@ before each commit - the project only goes up.
 `panel-notifications`, `panel-appearance`, `panel-system` (offscreen
 screenshots vs test/baseline). `manual:` = needs a real desktop session.
 
+## Pill faces
+- Full / Minimal / Media face, picked in the settings window's Pill section and persisted (`pill.face`). `npm test` (pill-minimal, pill-media + DOM checks) / manual
+- Minimal hides the icon row and the date (the pill itself still opens the table); Media shows the current track title instead of the date.
+
 ## Pill and window
 - Top-center pill with clock/date, bell, storage ring, gear, battery, Bluetooth; breathing glow. `npm test` (idle)
 - Hover reveal (hint strip, 120ms dwell) and auto-hide 1s after the last event. manual

@@ -224,3 +224,9 @@ test('custom pill colour and radius are validated', () => {
   assert.strictEqual(bad.value.appearance.pillColor, '');
   assert.strictEqual(bad.value.appearance.radius, 14);
 });
+
+test('pill face is validated as a short string', () => {
+  assert.strictEqual(normalize({ pill: { face: 'minimal' } }).value.pill.face, 'minimal');
+  assert.strictEqual(normalize({ pill: { face: 3 } }).value.pill.face, 'full');
+  assert.strictEqual(normalize({ pill: { face: '' } }).value.pill.face, 'full');
+});

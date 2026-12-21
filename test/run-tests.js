@@ -246,6 +246,21 @@ async function main() {
   await win.webContents.executeJavaScript(`closePanel(); APPEARANCE.theme='default'; APPEARANCE.accent='#00D100'; APPEARANCE.apply(); true`);
   await sleep(400);
 
+  // pill faces: minimal hides the icon row, media shows the track
+  await win.webContents.executeJavaScript(`applyPillFace('minimal'); true`);
+  await sleep(400);
+  checkState('pill-minimal', await capture(win));
+  const minFacts = await win.webContents.executeJavaScript(`({ bell: getComputedStyle(document.querySelector('#bell')).display, date: getComputedStyle(document.querySelector('#clock span')).display })`);
+  check('minimal face hides the icon row and the date', minFacts.bell === 'none' && minFacts.date === 'none', JSON.stringify(minFacts));
+
+  await win.webContents.executeJavaScript(`S.media = { title: 'Midnight City', artist: 'M83', dur: 244000, pos: 61000, playing: true }; applyPillFace('media'); true`);
+  await sleep(400);
+  checkState('pill-media', await capture(win));
+  const medFacts = await win.webContents.executeJavaScript(`document.querySelector('#clock span').textContent`);
+  check('media face shows the track title', /Midnight/.test(medFacts), medFacts);
+  await win.webContents.executeJavaScript(`S.media = null; applyPillFace('full'); true`);
+  await sleep(400);
+
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },
@@ -284,7 +299,7 @@ async function main() {
   await freeze();
   checkState('settings-window', await capture(win));
   const alive = await win.webContents.executeJavaScript(`({ accents: document.querySelectorAll('#swatches .sw').length, themes: document.querySelectorAll('[data-thm]').length, toggles: document.querySelectorAll('[data-g]').length, navs: document.querySelectorAll('[data-nav]').length })`);
-  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 3 && alive.navs === 5, JSON.stringify(alive));
+  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 3 && alive.navs === 6, JSON.stringify(alive));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
   await sleep(400);

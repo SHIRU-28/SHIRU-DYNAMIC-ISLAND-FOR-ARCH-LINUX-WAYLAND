@@ -28,6 +28,9 @@ const DEFAULTS = Object.freeze({
     dnd: false, // do not disturb
     mutedUntil: 0, // epoch ms; 0 with dnd = muted until turned off
   }),
+  pill: Object.freeze({
+    face: 'full', // full | minimal | media (renderer knows the list)
+  }),
   table: Object.freeze({
     order: Object.freeze([]), // section ids, first shown first; [] = built-in order
     hidden: Object.freeze([]), // section ids hidden from the table
@@ -130,6 +133,12 @@ function normalize(raw) {
   for (const key of ['h12', 'longDate', 'reducedMotion']) {
     const b = bool(g[key], 'general.' + key);
     if (b !== undefined) value.general[key] = b;
+  }
+
+  const pl = group('pill');
+  if (pl.face !== undefined) {
+    if (typeof pl.face === 'string' && pl.face.length > 0 && pl.face.length <= 24) value.pill.face = pl.face;
+    else warnings.push(`pill.face ${show(pl.face)} is not a face id; using default`);
   }
 
   const tb = group('table');
