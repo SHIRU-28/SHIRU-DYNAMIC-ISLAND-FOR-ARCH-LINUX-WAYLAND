@@ -1,0 +1,32 @@
+# PROGRESS
+
+One entry per loop. The long-form working notes live in the autonomous-notes
+directory; this file is the project history.
+
+## V2 Loop 1 - new interaction model (2026-12-22)
+**Goal:** one unified dropdown instead of per-icon panels (prompt V2 section 2).
+
+**Done**
+- Every pill icon, the pill itself, the transient pills and the banner's
+  "more" all open the same dropdown; icons select their section inside it.
+- The dropdown has an internal vertical icon rail: exactly one section is
+  visible at a time and switching happens in place (slide/fade), never a
+  separate panel or window.
+- Gear in the dropdown's top-left opens the separate settings window.
+- Close via pill toggle, Esc, outside click or the header close button.
+- Edit mode (Customize) keeps the previous all-sections canvas: drag order,
+  remove/re-add, layouts, columns, spacing, width, pages.
+- Also committed the pending table paging work (`table.perPage`, page dots,
+  settings slider).
+
+**Tests:** `npm test` - 29 unit tests, all visual baselines deterministic over
+two runs, plus DOM checks for icon-to-dropdown, rail switching, paging,
+folding, layouts, edit cancel, bluetooth, transfers, clipboard, quiet hours,
+shortcuts, sysmon, relative times, and the settings window liveness/theme.
+
+**Known issues / next**
+- The dropdown is still the old card look inside; V2 Loop 2 is the big
+  reference-style layout (media + agenda cards, dock, ~860x560 geometry).
+- Settings window is still the one-section-per-page style; V2 Loop 3 wants the
+  schema registry + tabs + theme editor.
+- Real-session checks are in NEEDS-CHECK.md.
