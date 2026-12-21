@@ -234,7 +234,7 @@ test('pill face is validated as a short string', () => {
 test('pill widget switches are validated', () => {
   const { value, warnings } = normalize({ pill: { widgets: { sysmon: true, evil: 1 } } });
   assert.strictEqual(value.pill.widgets.sysmon, true);
-  assert.deepStrictEqual(Object.keys(value.pill.widgets), ['sysmon']);
+  assert.deepStrictEqual(Object.keys(value.pill.widgets), ['sysmon', 'clipboard']);
   assert.ok(warnings.some((w) => /pill\.widgets\.evil/.test(w)));
   const bad = normalize({ pill: { widgets: { sysmon: 'yes' } } });
   assert.strictEqual(bad.value.pill.widgets.sysmon, false);

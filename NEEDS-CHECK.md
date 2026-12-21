@@ -4,6 +4,7 @@ The automated harness (`npm test`) renders `renderer/index.html` offscreen with
 mock data. Everything below needs you to try it on the real island.
 
 ## Current
+- Clipboard history: turn it on, copy text in a Wayland app and an X11 app, open the table's Clipboard section and copy an entry back; confirm it is empty after an island restart.
 - Themes: pick each theme from the island's Appearance section and the settings window, confirm the pill tint/edge/accent update live and survive a restart.
 - Table layout: open the table, Customize, drag a section, remove one, re-add it, then restart the island and confirm the layout came back.
 - Battery ETA: on a laptop, check the System panel shows UPower's time left (and "Full in …" while charging); this desktop has no battery so the daemon path was not exercised here.

@@ -165,6 +165,9 @@ a:hover{text-decoration:underline}
           <div class="ctl" data-search="widget system monitor cpu ram network speed">
             <div class="tog"><div class="tt"><b>System monitor widget</b><span>CPU, RAM and network speed in the pill and the System panel</span></div><input class="sw2" type="checkbox" data-w="sysmon" aria-label="System monitor widget"></div>
           </div>
+          <div class="ctl" data-search="clipboard history copy paste privacy">
+            <div class="tog"><div class="tt"><b>Clipboard history</b><span>Keeps the last 20 copies in memory on this PC only (cleared on restart)</span></div><input class="sw2" type="checkbox" data-w="clipboard" aria-label="Clipboard history"></div>
+          </div>
           <div class="ctl" data-search="hide delay timeout auto hide">
             <div class="lbl"><b>Auto-hide delay</b><span data-v="hideDelay"></span></div>
             <input class="rng" type="range" min="500" max="5000" step="100" data-p="hideDelay" aria-label="Auto-hide delay">
@@ -244,7 +247,7 @@ const TDEFAULTS={columns:1,gap:9};
 let tbl={...TDEFAULTS};
 let face='full';
 let popts={offsetY:0,hideDelay:1000};
-let pwidgets={sysmon:false};
+let pwidgets={sysmon:false,clipboard:false};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function apply(v,{write=false}={}){
@@ -287,9 +290,8 @@ function applyPillOpts(o,{write=false}={}){
 }
 function applyPillWidgets(w,{write=false}={}){
   if(!w||typeof w!=='object')return;
-  if(typeof w.sysmon==='boolean')pwidgets.sysmon=w.sysmon;
-  const cb=document.querySelector('[data-w="sysmon"]');
-  if(cb)cb.checked=pwidgets.sysmon;
+  for(const k of Object.keys(pwidgets))if(typeof w[k]==='boolean')pwidgets[k]=w[k];
+  document.querySelectorAll('[data-w]').forEach(cb=>{cb.checked=!!pwidgets[cb.dataset.w]});
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{widgets:{...pwidgets}}});
 }
 function paintPillOpts(){

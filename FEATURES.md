@@ -67,6 +67,8 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 ## Pill widgets
 - System monitor widget (off by default): CPU %, RAM % and network up/down speed from daemon/sysmon.js, shown as a pill-row chip and as cards in the System panel; click the chip to open it. Enabled in the settings window's Pill section. `npm test` (panel-system-sysmon + DOM check) / manual
 - The sysmon daemon only polls (/proc every 2 s) while the widget is switched on; switching it off stops the timer.
+- Clipboard history (off by default): the last 20 copies in a Clipboard section of the table, Copy/Remove/Clear all per entry; enabled in the settings window. Kept in memory only - nothing on disk, gone on restart. `npm test` (table-clipboard + DOM check) / manual: copy text in any app
+- The clipboard daemon reads the clipboard once a second only while the feature is on, and never logs contents.
 
 ## System widgets
 - Storage: df-accurate volumes, 10s poll + mount-table watch. manual

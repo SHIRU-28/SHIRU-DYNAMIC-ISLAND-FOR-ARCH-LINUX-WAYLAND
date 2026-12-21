@@ -32,7 +32,7 @@ const DEFAULTS = Object.freeze({
     face: 'full', // full | minimal | media | auto (renderer knows the list)
     offsetY: 0, // -20..40 px from the top edge
     hideDelay: 1000, // 500..5000 ms before the pill auto-hides
-    widgets: Object.freeze({ sysmon: false }), // extra pill widgets (cpu/ram/net)
+    widgets: Object.freeze({ sysmon: false, clipboard: false }), // extra pill widgets / opt-in features
   }),
   table: Object.freeze({
     order: Object.freeze([]), // section ids, first shown first; [] = built-in order

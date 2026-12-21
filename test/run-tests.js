@@ -197,8 +197,8 @@ async function main() {
     const order = [...document.querySelectorAll('#pnc .tcard[data-sec]')].map((c) => c.dataset.sec);
     return { chips: document.querySelectorAll('.ticon').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
   })()`);
-  check('edit mode: 9 widget icons, 8 remove badges, drag reorders and persists, media stays hidden',
-    editFacts.chips === 9 && editFacts.rems === 8 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
+  check('edit mode: 10 widget icons, 9 remove badges, drag reorders and persists, media stays hidden',
+    editFacts.chips === 10 && editFacts.rems === 9 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
 
   // cancel must revert everything done in edit mode
   const cancelFacts = await win.webContents.executeJavaScript(`(() => {
@@ -323,6 +323,23 @@ async function main() {
     return out;
   })()`);
   check('pill offset and auto-hide delay apply', optFacts.top === '40px' && optFacts.hide === 2500, JSON.stringify(optFacts));
+
+  // clipboard history section with mock entries
+  await win.webContents.executeJavaScript(`S.clipOn = true; S.clip = [
+    { id: 2, text: 'https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND', ts: now() - 60000 },
+    { id: 1, text: 'sudo pacman -Syu', ts: now() - 300000 }
+  ]; togglePanel('table', null, 'clip'); true`);
+  await sleep(SETTLE);
+  checkState('table-clipboard', await capture(win));
+  const clipFacts = await win.webContents.executeJavaScript(`(() => {
+    const rows = document.querySelectorAll('#sec-clip .card[data-id]').length;
+    document.querySelector('[data-a="clipclear"]').click();
+    const after = S.clip.length;
+    S.clipOn = false; S.clip = [];
+    refresh();
+    return { rows, after };
+  })()`);
+  check('clipboard section lists entries and Clear all empties them', clipFacts.rows === 2 && clipFacts.after === 0, JSON.stringify(clipFacts));
 
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
