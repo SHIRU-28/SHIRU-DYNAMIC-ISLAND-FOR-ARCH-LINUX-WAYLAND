@@ -743,10 +743,10 @@ function tableBody(){const ed=S.tedit;
   S.tpage=1;
   const active=ids.includes(S.tsection)?S.tsection:ids[0];
   const sec=secBody(active)||{},t=tableTitle(active),co=TSET.collapsed.includes(active);
-  const rail=ids.map(id=>`<button class="trailit ${id===active?'on':''}" data-a="tsection" data-id="${id}" role="tab" aria-label="${tableTitle(id)}" aria-selected="${id===active}" aria-controls="sec-${id}" title="${tableTitle(id)}">${ic(SEC_ICON[id]||'bell',17)}</button>`).join('');
+  const rail=ids.map(id=>`<button class="trailit ${id===active?'on':''}" data-a="tsection" data-id="${id}" role="tab" aria-label="${tableTitle(id)}" aria-selected="${id===active}" aria-controls="tact" title="${tableTitle(id)}">${ic(SEC_ICON[id]||'bell',17)}</button>`).join('');
   return{b:`<div class="tbar2"><button class="tb" data-a="tset" aria-label="Island Settings" title="Island Settings">${GEAR}</button><span class="ttitle">${t}</span><button class="tb" data-a="tedit">Customize</button></div>
    <div class="tframe"><div class="trail" role="tablist" aria-orientation="vertical" aria-label="Sections">${rail}</div>
-   <div class="tact" role="tabpanel" aria-label="${t}" id="sec-${active}-panel"><div class="tcard on" id="sec-${active}">
+   <div class="tact" role="tabpanel" aria-label="${t}" id="tact"><div class="tcard on" id="sec-${active}">
     <div class="th" data-a="tcol" data-id="${active}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${sec.x||''}<i class="chevt ${co?'':'ex'}">${ic('chev',12)}</i></span></div>
     ${co?'':`<div class="tcb">${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}
    </div></div>
