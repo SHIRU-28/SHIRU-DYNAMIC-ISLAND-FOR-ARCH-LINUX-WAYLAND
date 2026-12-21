@@ -122,6 +122,10 @@ a:hover{text-decoration:underline}
       <section data-sec="notif">
         <h2>Notifications</h2>
         <div class="card">
+          <div class="ctl" data-search="calendar agenda ics file path">
+            <div class="lbl"><b>Calendar file (.ics)</b></div>
+            <input class="kin" type="text" id="icspath" placeholder="/home/you/calendar.ics" aria-label="Calendar file path">
+          </div>
           <div class="ctl" data-search="quiet hours silence schedule night do not disturb">
             <div class="tog"><div class="tt"><b>Quiet hours</b><span>No notification banners during a daily range - the history still fills</span></div><input class="sw2" type="checkbox" data-q="enabled" aria-label="Quiet hours"></div>
             <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
@@ -476,9 +480,10 @@ document.querySelector('[data-t2="width"]').addEventListener('input',e=>applyTab
 document.querySelector('[data-t4="perPage"]').addEventListener('input',e=>applyPerPage(+e.target.value,{write:true}));
 document.querySelectorAll('[data-w]').forEach(i=>i.addEventListener('change',()=>applyPillWidgets({[i.dataset.w]:i.checked},{write:true})));
 document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=>applyQuiet({[i.dataset.q]:i.dataset.q==='enabled'?i.checked:i.value},{write:true})));
+document.querySelector('#icspath').addEventListener('change',e=>{const v=e.target.value.trim();if(bridge&&bridge.setSettings)bridge.setSettings({calendar:{icsPath:v}})});
 document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()=>applyShortcuts({[i.dataset.sc]:i.dataset.sc==='enabled'?i.checked:i.value.trim()},{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage)});}
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage);const ip=document.querySelector('#icspath');if(ip&&s&&s.calendar)ip.value=s.calendar.icsPath||''});}
 else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
 </script>
 </body>

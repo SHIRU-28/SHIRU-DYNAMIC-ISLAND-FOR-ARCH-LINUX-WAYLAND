@@ -33,6 +33,9 @@ const DEFAULTS = Object.freeze({
       to: '08:00',
     }),
   }),
+  calendar: Object.freeze({
+    icsPath: '', // local .ics file for the agenda card ('' = not configured)
+  }),
   shortcuts: Object.freeze({
     enabled: true, // register the global shortcuts below
     mute: 'Control+Alt+M', // toggle notification mute
@@ -150,6 +153,12 @@ function normalize(raw) {
   for (const key of ['h12', 'longDate', 'reducedMotion']) {
     const b = bool(g[key], 'general.' + key);
     if (b !== undefined) value.general[key] = b;
+  }
+
+  const cal = group('calendar');
+  if (cal.icsPath !== undefined) {
+    if (typeof cal.icsPath === 'string' && cal.icsPath.length <= 500) value.calendar.icsPath = cal.icsPath;
+    else warnings.push(`calendar.icsPath ${show(cal.icsPath)} is not a path; using default`);
   }
 
   const sc = group('shortcuts');

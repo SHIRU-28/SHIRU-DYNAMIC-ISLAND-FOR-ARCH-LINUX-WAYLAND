@@ -197,8 +197,8 @@ async function main() {
     const order = [...document.querySelectorAll('#pnc .tcard[data-sec]')].map((c) => c.dataset.sec);
     return { chips: document.querySelectorAll('.ticon').length, rems: document.querySelectorAll('.trem').length, first: order[0], storedFirst: TSET.order[0], mediaHidden: !order.includes('media') };
   })()`);
-  check('edit mode: 10 widget icons, 9 remove badges, drag reorders and persists, media stays hidden',
-    editFacts.chips === 10 && editFacts.rems === 9 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
+  check('edit mode: 11 widget icons, 10 remove badges, drag reorders and persists, media stays hidden',
+    editFacts.chips === 11 && editFacts.rems === 10 && editFacts.first === 'sys' && editFacts.storedFirst === 'sys' && editFacts.mediaHidden, JSON.stringify(editFacts));
 
   // cancel must revert everything done in edit mode
   const cancelFacts = await win.webContents.executeJavaScript(`(() => {
@@ -256,7 +256,7 @@ async function main() {
     return { dots, p1, p2 };
   })()`);
   check('paging shows 3 sections per page and the dots switch pages',
-    pageFacts.dots === 4 && pageFacts.p1.length === 3 && pageFacts.p2.length === 3 && pageFacts.p1[0] === 'notif' && pageFacts.p2[0] === 'sys', JSON.stringify(pageFacts));
+    pageFacts.dots === 4 && pageFacts.p1.length === 3 && pageFacts.p2.length === 3 && pageFacts.p1[0] === 'notif' && pageFacts.p2[0] === 'sto', JSON.stringify(pageFacts));
   await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9, width: 440, layouts: {}, collapsed: [] }; true`);
 
   // island theme applied to the pill
@@ -422,6 +422,24 @@ async function main() {
   })()`);
   check('pill offset and auto-hide delay apply', optFacts.top === '40px' && optFacts.hide === 2500, JSON.stringify(optFacts));
 
+  // agenda card with mock calendar events
+  await win.webContents.executeJavaScript(`S.calPath = '/home/u/calendar.ics'; S.calErr = ''; S.cal = [
+    { start: now() + 3600e3, summary: 'Launch review', allDay: false },
+    { start: now() + 7200e3, summary: 'Lunch with Sam', allDay: false }
+  ]; togglePanel('table', null, 'agenda'); true`);
+  await sleep(SETTLE);
+  checkState('table-agenda', await capture(win));
+  const agendaFacts = await win.webContents.executeJavaScript(`(() => {
+    const t = document.querySelector('#sec-agenda').textContent;
+    const rows = document.querySelectorAll('#sec-agenda .card').length;
+    S.cal = [{ start: now() - 7200e3, summary: 'Past event' }, { start: now() + 3600e3, summary: 'Next event' }];
+    renderPanel(false);
+    const after = document.querySelector('#sec-agenda').textContent;
+    S.cal = []; S.calPath = ''; renderPanel(false);
+    return { rows, hasLaunch: t.includes('Launch review'), pastHidden: !after.includes('Past event'), nextShown: after.includes('Next event') };
+  })()`);
+  check('agenda shows upcoming events and hides past ones', agendaFacts.rows === 2 && agendaFacts.hasLaunch && agendaFacts.pastHidden && agendaFacts.nextShown, JSON.stringify(agendaFacts));
+
   // clipboard history section with mock entries
   await win.webContents.executeJavaScript(`S.clipOn = true; S.clip = [
     { id: 2, text: 'https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND', ts: now() - 60000 },
@@ -440,6 +458,7 @@ async function main() {
   check('clipboard section lists entries and Clear all empties them', clipFacts.rows === 2 && clipFacts.after === 0, JSON.stringify(clipFacts));
 
   // bluetooth panel: one connected, one paired-but-disconnected device
+  console.log('  step: xf setup');
   await win.webContents.executeJavaScript(`S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },
     { id: 8, kind: 'dl', name: 'ubuntu-24.04-desktop-amd64.iso', st: 'run', pct: 42, sizeMB: 1300, dl: true, file: '/home/user/Downloads/ubuntu-24.04-desktop-amd64.iso.part' },
@@ -451,10 +470,12 @@ async function main() {
     const p = document.querySelector('#pnc'), rows = [...p.querySelectorAll('.card[data-id]')], by = (id) => rows.find((r) => r.dataset.id === String(id));
     return { openDone: !!(by(7) && by(7).querySelector('[data-a="open"]')), cancelDl: !!(by(8) && by(8).querySelector('[data-a="cancel"]')), cancelKio: !!(by(9) && by(9).querySelector('[data-a="cancel"]')) };
   })()`);
+  console.log('  step: bt toggle');
   check('transfers: Open on a finished download, no Cancel for local downloads, Cancel for KIO jobs', xfFacts.openDone && !xfFacts.cancelDl && xfFacts.cancelKio, JSON.stringify(xfFacts));
   await win.webContents.executeJavaScript(`togglePanel('bt'); true`);
   await sleep(SETTLE);
 
+  console.log('  step: bt setup');
   await win.webContents.executeJavaScript(`S.xf = []; S.bt = { on: true, dev: [
     { id: 'AA:BB:CC:DD:EE:01', n: 'QuietComfort', t: 'earbuds', b: 78, l: 80, r: 76, c: 90, rssi: -52, codec: 'AAC', since: now(), mac: 'AA:BB:CC:DD:EE:01', connected: true },
     { id: 'AA:BB:CC:DD:EE:02', n: 'MX Master 3', t: 'mouse', b: 64, rssi: 0, since: 0, mac: 'AA:BB:CC:DD:EE:02', connected: false }

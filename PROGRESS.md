@@ -3,6 +3,28 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## V2 Loop 2b - agenda card and calendar source (2026-12-22)
+**Goal:** the reference's agenda card needs real calendar data (V2 3.3).
+
+**Done**
+- `daemon/ics.js`: small iCalendar reader (unfold, VEVENT, DTSTART/DTEND/
+  SUMMARY, all-day, sorted upcoming) - unit-tested.
+- `daemon/calendar.js`: reads the `.ics` path from settings, watches its
+  directory (no polling), pushes upcoming events (or a clear error state) to
+  the island; reconfigured on every settings change.
+- Settings: `calendar.icsPath` (validated string) with a path field in the
+  settings window's Notifications section.
+- Renderer: Agenda section (rail + dock), showing today/upcoming events,
+  hides past ones, empty state explains how to configure it.
+- Bug fixed: deep-linking into a section while the dropdown was already open
+  did not switch the rail (S.tsection was only set when opening).
+
+**Tests:** `npm test` - 31 unit tests, agenda DOM check (2 rows, past event
+filtered), all baselines deterministic over two runs.
+
+**Known issues / next**
+- TZIDs are ignored (local wall-clock); agenda is a single local file.
+
 ## V2 Loop 2 - dropdown table and default layout (2026-12-22)
 **Goal:** the dropdown shell as a big command table with a dock (prompt V2 3.1-3.5).
 

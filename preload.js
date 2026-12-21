@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('shiru', {
     onSysState: (cb) => ipcRenderer.on('shiru:sys-state', (_e, state) => cb(state)),
     onSysmonState: (cb) => ipcRenderer.on('shiru:sysmon-state', (_e, state) => cb(state)),
     onClipboardState: (cb) => ipcRenderer.on('shiru:clipboard-state', (_e, state) => cb(state)),
+    onCalendarState: (cb) => ipcRenderer.on('shiru:calendar-state', (_e, state) => cb(state)),
     clipboardCommand: (cmd) => ipcRenderer.send('shiru:clipboard-command', cmd),
     // Transfers / updates / privacy / lock (Phase 4E-2d)
     onTransfersState: (cb) => ipcRenderer.on('shiru:transfers-state', (_e, s) => cb(s)),

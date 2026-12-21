@@ -76,6 +76,10 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Clipboard history (off by default): the last 20 copies in a Clipboard section of the table, Copy/Remove/Clear all per entry; enabled in the settings window. Kept in memory only - nothing on disk, gone on restart. `npm test` (table-clipboard + DOM check) / manual: copy text in any app
 - The clipboard daemon reads the clipboard once a second only while the feature is on, and never logs contents.
 
+## Agenda / calendar
+- Agenda card (own section + dock/rail entry) fed by a local `.ics` file: upcoming events with day/time and title, all-day events, empty and error states. Set the file in Settings → Notifications. `npm test` (table-agenda + DOM check) / manual with a real .ics
+- daemon/calendar.js watches the file (no polling); daemon/ics.js parses VEVENTs (unit-tested). TZIDs are read as local wall-clock time.
+
 ## System widgets
 - Storage: df-accurate volumes, 10s poll + mount-table watch. manual
 - System: UPower battery, NetworkManager Wi-Fi/VPN (signal-driven + fallback polls). `npm test` / manual
