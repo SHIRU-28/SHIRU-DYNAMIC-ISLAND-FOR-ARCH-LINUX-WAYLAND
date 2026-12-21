@@ -245,7 +245,7 @@ a:hover{text-decoration:underline}
 
       <section data-sec="backup">
         <h2>Backup</h2>
-        <div class="card" data-search="export copy json backup">
+        <div class="card" data-search="export copy json backup" data-nosearch>
           <div class="ctl">
             <div class="lbl"><b>Export settings</b></div>
             <textarea id="exp" readonly aria-label="Exported settings"></textarea>
@@ -472,7 +472,7 @@ $('#q').addEventListener('input',()=>{
   const q=$('#q').value.trim().toLowerCase();
   let any=false;
   $$('section[data-sec]').forEach(sec=>{sec.classList.add('on')});
-  $$('[data-search]').forEach(el=>{const hit=!q||el.dataset.search.includes(q)||el.textContent.toLowerCase().includes(q);el.style.display=hit?'':'none';if(hit)any=true});
+  $$('[data-search]').forEach(el=>{const hit=!q||el.dataset.search.includes(q)||(!el.hasAttribute('data-nosearch')&&el.textContent.toLowerCase().includes(q));el.style.display=hit?'':'none';if(hit)any=true});
   if(q){$$('section[data-sec]').forEach(sec=>{const vis=[...sec.querySelectorAll('[data-search]')].some(el=>el.style.display!=='none');sec.classList.toggle('on',vis)});}
   $('#nomatch').hidden=any||!q;
 });
