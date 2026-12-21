@@ -355,7 +355,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 </style></head><body>
 <div id="strip"><i><em class="fl"><b></b></em><em class="fg"><b></b></em></i><span>HOVER ZONE</span></div>
 <!-- ISLAND CORE -->
-<div id="isl" class="hid" inert><div class="glow"></div>
+<div id="isl" class="hid" role="region" aria-label="Shiru Dynamic Island" inert><div class="glow"></div>
  <div id="pill"><i class="ring" aria-hidden="true"></i><div id="inner">
   <div id="top"><div id="more" class="pl" data-a="more"></div><div id="priv" class="pl" data-a="priv"></div></div>
   <div id="bot">
@@ -365,8 +365,8 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
    <div id="clock"></div>
    <div id="btw"><button id="sysb" class="ib" data-a="sys" aria-label="System status"></button><button id="btb" class="ib" data-a="bt" aria-label="Bluetooth" style="width:auto;padding:0 2px"></button></div>
   </div>
-  <!-- BANNER --><div id="ban" class="gr"><div id="banc"></div></div>
-  <!-- PANELS --><div id="pnl" class="gr"><div id="pnc"></div></div>
+  <!-- BANNER --><div id="ban" class="gr"><div id="banc" role="status" aria-live="polite"></div></div>
+  <!-- PANELS --><div id="pnl" class="gr" role="dialog" aria-labelledby="pnlTitle"><div id="pnc"></div></div>
  </div></div></div>
 <!-- CONTROL PANEL -->
 <script>
@@ -521,7 +521,7 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
  const hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
  const ck=`<b>${hm.replace(':','<u>:</u>')}</b><i></i><span>${dt}</span>`;if(S._ck!==ck){S._ck=ck;$('#clock').innerHTML=ck}
  const bc=S.unread?'#38BDF8':S.dnd?'rgba(255,255,255,.45)':'#FFFFFF';
- html($('#bell'),ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:''));
+ html($('#bell'),ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:''));$('#bell').setAttribute('aria-label',S.unread?'Notifications, '+S.unread+' unread':'Notifications');
  const dv=S.bt.on?S.bt.dev:[];html($('#sysb'),batSvg());html($('#btb'),ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':''));ringUpdate()}
 const list0=()=>Object.keys(S.map).length;
 function refresh(){sync();chrome();scheduleHide();patchPanel()}
@@ -548,8 +548,9 @@ function enqueue(n){const c=(S.banner&&S.banner.app===n.app&&now()-S.banner.t<C.
  else if(S.q.length>=C.QMAX)S.more++;else S.q.push(n)}
 function showBanner(){if(S.banner||S.panel||S.lock)return;if(!S.q.length&&S.more){S.q.push({id:'more',app:'Notifications',title:'and '+S.more+' more',body:'Open the notification center to see them.',u:'normal',acts:[],t:now(),count:1,more:1});S.more=0}
  if(!S.q.length)return;S.banner=S.q.shift();renderBanner(1);$('#ban').classList.add('on');reveal();flash();armBanner();refresh()}
-function renderBanner(fresh){const b=S.banner;if(!b)return;const old=$('#banc .bn'),exp=old&&old.classList.contains('exp');
- $('#banc').innerHTML=`<div class="bn ${b.u==='critical'?'crit':''} ${exp?'exp':''} ${fresh?'':'nf'}"><button class="ib" data-a="bx" aria-label="Dismiss" style="position:absolute;top:0;right:10px">${ic('x',14)}</button>${b.u==='critical'?'':'<i class="tbar"></i>'}${av(b.app)}<div class="rc"><div class="dim">${esc(b.app)}</div><b class="el">${esc(b.title)}</b><div class="bd">${S.share?'1 new notification':esc(b.body)}</div>${S.share||!b.acts.length?'':`<div class="acts">${b.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`}</div></div>`;wireBanner();sizeTbar()}
+function renderBanner(fresh){const b=S.banner;if(!b)return;const old=$('#banc .bn'),exp=old&&old.classList.contains('exp'),crit=b.u==='critical',bac=$('#banc');
+ bac.setAttribute('role',crit?'alert':'status');bac.setAttribute('aria-live',crit?'assertive':'polite');$('#ban').inert=false;
+ bac.innerHTML=`<div class="bn ${crit?'crit':''} ${exp?'exp':''} ${fresh?'':'nf'}" aria-label="${esc(b.app)}: ${esc(b.title)}"><button class="ib" data-a="bx" aria-label="Dismiss" style="position:absolute;top:0;right:10px">${ic('x',14)}</button>${b.u==='critical'?'':'<i class="tbar"></i>'}${av(b.app)}<div class="rc"><div class="dim">${esc(b.app)}</div><b class="el">${esc(b.title)}</b><div class="bd">${S.share?'1 new notification':esc(b.body)}</div>${S.share||!b.acts.length?'':`<div class="acts">${b.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`}</div></div>`;wireBanner();sizeTbar()}
 function armBanner(){clearTimeout(banT);if(S.banner&&S.banner.u!=='critical')banT=setTimeout(dismissBanner,C.BANNER)}
 function dismissBanner(next=true){clearTimeout(banT);if(!S.banner)return;S.banner=null;$('#ban').classList.remove('on');setTimeout(()=>{if(!S.banner)$('#banc').innerHTML=''},T.banD);refresh();if(next)setTimeout(showBanner,520)}
 /* the countdown line spans exactly the notification title (canvas-measured, so
@@ -576,10 +577,11 @@ function clearAll(){if(window.shiru&&window.shiru.notifyClearAll)window.shiru.no
 function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)}
 /* ===== PANELS ===== */
 const PT={sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',set:'Appearance'};
-function togglePanel(n){if(S.panel===n)return closePanel();if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
+function togglePanel(n,tr){if(S.panel===n)return closePanel();if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
  clearTimeout(unreadT);if(n==='notif')unreadT=setTimeout(()=>{if(S.panel==='notif'){S.unread=0;refresh()}},C.UNREAD);refresh();
- setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({focusVisible:true})},50)}
-function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();setTimeout(showBanner,520)}
+ setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({preventScroll:true,focusVisible:true})},50)}
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
+ const tr=S.panelTrigger;S.panelTrigger=null;if(tr)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);setTimeout(showBanner,520)}
 const stag=i=>`style="animation-delay:${Math.min(i,5)*55}ms"`;
 function body(){const p=S.panel;if(p==='sto')return stoBody();const E=m=>`<div class="empty">${m}</div>`;
  if(p==='notif')return{x:(S.dnd?'':`<button class="tb" data-a="mmenu" aria-expanded="${S.muteMenu}">${ic('moon',12)} Mute</button>`)+(S.hist.length?'<button class="tb" data-a="clear">Clear all</button>':''),b:muteBar()+(S.hist.length?S.hist.map((n,i)=>`<div class="card row ${n.u==='critical'?'crit':''}" ${stag(i)} data-id="${n.id}">${av(n.app)}<div class="rc" data-a="nrow" data-id="${n.id}" tabindex="0" style="cursor:pointer"><div class="dim">${esc(n.app)} · ${rel(n.t)}</div><b class="el">${esc(n.title)}</b><div class="bd">${esc(n.body)}</div>${n.acts.length?`<div class="acts">${n.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`:''}</div><button class="ib" data-a="ndis" data-id="${n.id}" aria-label="Dismiss">${ic('x',14)}</button></div>`).join(''):`<div class="empty"><span class="ei">${ic('check',16,'#38BDF8')}</span><div>No notifications. You're all caught up.</div></div>`)};
@@ -627,7 +629,7 @@ S.dr=(window.shiru&&window.shiru.onStorageState)?[]:[{id:'root',n:'System',m:'/'
 let psig='';
 function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?$('#pnc .pb'):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:PT[S.panel]||'Transfers';
  const h0=$('#pill').offsetHeight;
- $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b>${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
+ $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b id="pnlTitle">${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc){const nb=$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows) */
@@ -648,8 +650,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePan
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!(ae&&ae.matches&&ae.matches('input[type=range]'))){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
 /* ===== ACTIONS (delegated) ===== */
 isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=b&&b.dataset.id;
- if(a){e.stopPropagation();({bell:()=>togglePanel('notif'),set:()=>togglePanel('set'),bt:()=>togglePanel('bt'),priv:()=>togglePanel('priv'),more:()=>togglePanel('xf'),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
-  mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('sto'),sys:()=>togglePanel('sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
+ if(a){e.stopPropagation();({bell:()=>togglePanel('notif',b),set:()=>togglePanel('set',b),bt:()=>togglePanel('bt',b),priv:()=>togglePanel('priv',b),more:()=>togglePanel('xf',b),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
+  mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('sto',b),sys:()=>togglePanel('sys',b),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
   acc:()=>setAccent(id),setreset:()=>{APPEARANCE.reset();renderPanel(false)},
   nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app))},
   ndis:()=>dismissNotif(id),
@@ -666,7 +668,7 @@ const toastRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(anchorToast
 if(toastRO)toastRO.observe(isl);
 function toast(m,undo){
  document.querySelectorAll('#toast').forEach(t=>t.remove());
- const t=document.createElement('div');t.id='toast';
+ const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');
  t.innerHTML=`<span>${esc(m)}</span>${undo?'<button class="tb" id="undo">Undo</button>':''}`;
  t.style.top=Math.round(islBottom()+8)+'px';
  /* straight timing line under the toast content, drains over the 3s lifetime */
@@ -775,7 +777,7 @@ chrome();
 /* ===== v7: directional panel travel, ghost-out of the old panel ===== */
 const ORD=['notif','sto','media','xf','priv','sys','set','bt'];
 const _tp=togglePanel;
-togglePanel=function(n){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n)};
+togglePanel=function(n,tr){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr)};
 const _rp=renderPanel;
 renderPanel=function(first,sw){const old=sw&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('sw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,sw);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)}};
 chrome();
