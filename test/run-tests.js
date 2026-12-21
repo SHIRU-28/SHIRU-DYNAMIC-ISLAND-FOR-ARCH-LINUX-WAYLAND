@@ -162,6 +162,11 @@ async function main() {
   await sleep(SETTLE);
   checkState('table-highlight', await capture(win));
 
+  // focus session running (countdown card highlighted in the table)
+  await win.webContents.executeJavaScript(`startFocus(1500); togglePanel('table', null, 'focus'); true`);
+  await sleep(SETTLE);
+  checkState('table-focus', await capture(win));
+
   // collect page-level errors recorded by the preload
   await collectErrors();
 
