@@ -37,7 +37,13 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Tracks all MPRIS players, prefers the playing one, re-reads status every second. manual: play music
 - Transport commands forwarded to the active player. manual
 
-## Panels (one at a time, togglePanel)
+## Drop-down table (one table for everything)
+- Left click on the pill opens ONE table with every section together (notifications, media, storage, system, Bluetooth, privacy, transfers, appearance). `npm test` (table)
+- Section icons open the same table with that section highlighted and scrolled into view; clicking the pill again (or Esc / an outside click) closes it. `npm test` (table-highlight) / manual
+- Small settings (gear) button at the top-left of the table opens the Appearance panel. manual
+- Media controls, notification actions and middle-click mute still work inside it. manual
+
+## Panels (single-section views, still available)
 - Media, Notifications, Storage, System, Transfers, Privacy, Bluetooth, Appearance.
   `npm test` covers notifications/appearance/system; others manual
 - Animated page flip, height/width glide, Esc/×/same icon closes. manual

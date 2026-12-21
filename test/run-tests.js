@@ -146,6 +146,15 @@ async function main() {
   await sleep(SETTLE);
   checkState('panel-system', await capture(win));
 
+  // drop-down table: every section at once, then one section highlighted
+  await win.webContents.executeJavaScript(`togglePanel('table'); true`);
+  await sleep(SETTLE);
+  checkState('table', await capture(win));
+
+  await win.webContents.executeJavaScript(`togglePanel('table', null, 'bt'); true`);
+  await sleep(SETTLE);
+  checkState('table-highlight', await capture(win));
+
   // collect page-level errors recorded by the preload
   const pageErrs = await win.webContents.executeJavaScript('window.__testErrors || []');
   pageErrors.push(...pageErrs);

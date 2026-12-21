@@ -95,6 +95,14 @@ button{font:inherit;color:inherit;transition:transform .15s var(--sp),background
 /* ===== PANELS ===== */
 .pw{padding:2px 16px 16px}.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px}.ph b{font-size:14px}.ph small{display:block;color:var(--t2);font-size:13px;font-weight:400}.ph>span{display:flex;gap:8px;align-items:center}
 .pb{max-height:232px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+/* ===== DROP-DOWN TABLE: every section in one panel ===== */
+.tgrid{display:flex;flex-direction:column;gap:9px}
+.tcard{border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 11px;background:rgba(255,255,255,.03);transition:border-color .2s,box-shadow .3s}
+.tcard.hl{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 22px -8px var(--accent)}
+.th{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.th b{font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--t2)}.th>span{display:flex;gap:6px;align-items:center}
+.tcb{display:flex;flex-direction:column;gap:7px}
+.tbar2{display:flex;justify-content:flex-start;margin-bottom:8px}
+.tcard .card{margin:0}
 .card{animation:cin 420ms var(--sp) both;display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:#1F2937;border:1px solid rgba(255,255,255,.08);transition:opacity 200ms,transform 200ms,max-height 200ms}
 .noanim .card{animation:none}.card:hover{background:#273244}.tb{display:inline-flex;gap:4px;align-items:center}.mute{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:14px;background:#1F2937;font-size:12px;animation:cin 320ms var(--sp) both;flex-wrap:wrap}.mute span{display:flex;gap:6px;align-items:center}.mute.chips{justify-content:flex-start}
 #sysb{width:auto;padding:0 3px;gap:5px;font-size:11px;color:var(--t1);display:flex;align-items:center}
@@ -413,7 +421,7 @@ const APPEARANCE={...DEFAULTS,
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
-const S={vis:false,hover:false,panel:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
+const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
 const isl=$('#isl'),top_=$('#top');
 /* pixel-snap: keep the island's edges on whole pixels at rest so the ring + glass corners stay smooth */
 let snapX=0;
@@ -472,12 +480,12 @@ document.documentElement.addEventListener('pointerleave',()=>{disarmDwell();if(S
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#isl,#strip,#toast'))return;if(S.panel)closePanel();else if(S.banner)dismissBanner()});
 /* ===== TRANSIENT ITEMS ===== */
 function items(){const a=[],m=S.media;
- if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}">${artImg(m.art)}</span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'#FFFFFF')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('media')});
+ if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}">${artImg(m.art)}</span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'#FFFFFF')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('table',null,'media')});
  S.xf.forEach((x,i)=>{const ac=x.st==='fail'?'#EF4444':x.st==='done'?'#00D100':'#38BDF8',g=x.st==='fail'?'x':x.st==='done'?'check':x.kind==='dl'?'down':'folder';
-  a.push({k:'x'+x.id,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('xf')})});
+  a.push({k:'x'+x.id,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('table',null,'xf')})});
  if(S.timer){const l=Math.max(0,S.timer.end-now());a.push({k:'timer',ac:'#38BDF8',tx:'Focus '+mmss(Math.ceil(l/1000)),pct:100-l/S.timer.tot*100,h:`${ic('timer',14,'#38BDF8')}<span class="tx"></span><i class="bar"></i>`,click:()=>{S.timer=null;refresh();toast('Focus session ended')}})}
  if(S.upd.show)a.push({k:'upd',ac:'#38BDF8',tx:'Update available',h:`${ic('down',14,'#38BDF8')}<span class="tx"></span><button class="mini" data-a="snooze" aria-label="Snooze update">${ic('x',12)}</button>`,click:()=>{if(window.shiru&&window.shiru.openUpdates)window.shiru.openUpdates();else toast('Opening update manager…');snooze()}});
- S.tr.forEach(t=>a.push({k:'t'+t.k,ac:t.col,tx:t.label,pct:t.pct,click:t.k==='vol'?()=>togglePanel('sys'):null,h:`${ic(t.ic,14,t.col)}<span class="tx"></span>${t.pct!=null?'<i class="bar"></i>':''}${t.dis?`<button class="mini" data-a="dis" data-id="${t.k}" aria-label="Dismiss">${ic('x',12)}</button>`:''}`}));
+ S.tr.forEach(t=>a.push({k:'t'+t.k,ac:t.col,tx:t.label,pct:t.pct,click:t.k==='vol'?()=>togglePanel('table',null,'sys'):null,h:`${ic(t.ic,14,t.col)}<span class="tx"></span>${t.pct!=null?'<i class="bar"></i>':''}${t.dis?`<button class="mini" data-a="dis" data-id="${t.k}" aria-label="Dismiss">${ic('x',12)}</button>`:''}`}));
  return a}
 function sync(){const list=items();S.map={};list.forEach(i=>S.map[i.k]=i);
  const ex={};[...top_.children].forEach(c=>{if(c.dataset.k&&!c.classList.contains('out'))ex[c.dataset.k]=c});
@@ -577,19 +585,22 @@ function wireBanner(){const bn=$('#banc .bn');if(!bn)return;let y0=null,dy=0;
  bn.onpointermove=e=>{if(y0==null)return;dy=e.clientY-y0;bn.style.transition='none';bn.style.transform=`translateY(${dy}px)`;bn.style.opacity=1-Math.min(1,Math.abs(dy)/80)};
  bn.onpointercancel=resetDrag;
  bn.onpointerup=e=>{if(y0==null)return;const d=Math.abs(dy);resetDrag();
-  if(d>30)dismissBanner();else if(d<5){const b=S.banner;if(b.more){dismissBanner(false);togglePanel('notif')}else{log('default action: focus '+b.app);if(b.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(b.id,'default');dismissBanner()}}}}
+  if(d>30)dismissBanner();else if(d<5){const b=S.banner;if(b.more){dismissBanner(false);togglePanel('table',null,'notif')}else{log('default action: focus '+b.app);if(b.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(b.id,'default');dismissBanner()}}}}
 function clearAll(){if(window.shiru&&window.shiru.notifyClearAll)window.shiru.notifyClearAll();undoSnap={h:S.hist.slice(),u:S.unread};S.hist=[];S.unread=0;S.q=[];S.more=0;dismissBanner(false);refresh();toast('Notifications cleared',1)}
 /* dismiss one history entry (X button or Delete/Backspace on a focused row): collapse, then drop it from state */
 function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)}
 /* ===== PANELS ===== */
-const PT={sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',set:'Appearance'};
-function togglePanel(n,tr){if(S.panel===n)return closePanel();if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
- clearTimeout(unreadT);if(n==='notif')unreadT=setTimeout(()=>{if(S.panel==='notif'){S.unread=0;refresh()}},C.UNREAD);refresh();
- setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({preventScroll:true,focusVisible:true})},50)}
-function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
+const PT={sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',set:'Appearance',table:'Overview'};
+function togglePanel(n,tr,hl){if(S.panel===n){if(n==='table'&&hl){S.hl=hl;renderPanel(false);scrollSec(hl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=n==='table'?(hl||null):null;S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
+ clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
+ setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({preventScroll:true,focusVisible:true})},50);
+ if(n==='table'&&hl)setTimeout(()=>scrollSec(hl),60)}
+function scrollSec(id){const el=document.getElementById('sec-'+id);if(el)el.scrollIntoView({block:'start',behavior:S.rm?'auto':'smooth'})}
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.hl=null;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
  const tr=S.panelTrigger;S.panelTrigger=null;if(tr)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);setTimeout(showBanner,520)}
 const stag=i=>`style="animation-delay:${Math.min(i,5)*55}ms"`;
-function body(){const p=S.panel;if(p==='sto')return stoBody();const E=m=>`<div class="empty">${m}</div>`;
+function secBody(p){const E=m=>`<div class="empty">${m}</div>`;
+ if(p==='sto')return stoBody();
  if(p==='notif')return{x:(S.dnd?'':`<button class="tb" data-a="mmenu" aria-expanded="${S.muteMenu}">${ic('moon',12)} Mute</button>`)+(S.hist.length?'<button class="tb" data-a="clear">Clear all</button>':''),b:muteBar()+(S.hist.length?S.hist.map((n,i)=>`<div class="card row ${n.u==='critical'?'crit':''}" ${stag(i)} data-id="${n.id}">${av(n.app)}<div class="rc" data-a="nrow" data-id="${n.id}" tabindex="0" style="cursor:pointer"><div class="dim">${esc(n.app)} · ${rel(n.t)}</div><b class="el">${esc(n.title)}</b><div class="bd">${esc(n.body)}</div>${n.acts.length?`<div class="acts">${n.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`:''}</div><button class="ib" data-a="ndis" data-id="${n.id}" aria-label="Dismiss">${ic('x',14)}</button></div>`).join(''):`<div class="empty"><span class="ei">${ic('check',16,'#38BDF8')}</span><div>No notifications. You're all caught up.</div></div>`)};
  if(p==='bt'){const d=S.bt.dev;return{b:!S.bt.on?E('Bluetooth off'):d.length?d.map(devRow).join(''):E('No connected devices.')}}
  if(p==='priv'){const titles={mic:'Microphone',cam:'Camera',scr:'Screen sharing'},r=['mic','cam','scr'].filter(k=>S.pv[k]);return{b:r.length?r.map((k,i)=>`<div class="card" ${stag(i)}>${ic(k,18,'#38BDF8')}<div style="flex:1"><b>${titles[k]}</b><div class="dim">${esc((S.pvSrc&&S.pvSrc[k])||'Unknown')}</div></div><span class="dim">Started ${rel(S.pv[k])}</span></div>`).join(''):E('No active privacy sources.')}}
@@ -598,6 +609,12 @@ function body(){const p=S.panel;if(p==='sto')return stoBody();const E=m=>`<div c
  if(p==='set')return{b:setBody()};
  const m=S.media;if(!m)return{b:''};
  return{b:`<div class="card" style="align-items:flex-start;gap:12px"><span class="alb ${m.playing?'on':''}" style="width:64px;height:64px;flex:none;background:${hc(m.title)};--g:${hc(m.title)}">${artImg(m.art)}</span><div style="min-width:0;flex:1"><b class="el">${esc(m.title)}</b><div style="color:var(--t2)">${esc(m.artist)}</div>${m.dur?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="dim" id="mpos">${mmss(m.pos/1000)}</span><div class="prog" data-a="seek" role="slider" tabindex="0" aria-label="Seek"><i id="mbar" style="width:${m.pos/m.dur*100}%"></i></div><span class="dim">${mmss(m.dur/1000)}</span></div>`:'<div style="margin-top:12px"><span class="live">LIVE</span></div>'}</div></div><div class="mc"><button class="ib" data-a="prev" aria-label="Previous">${ic('prev',18)}</button><button class="ib" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',18)}</button><button class="ib" data-a="next" aria-label="Next">${ic('next',18)}</button></div>`}}
+/* ===== DROP-DOWN TABLE: every section in one panel ===== */
+const GEAR='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>';
+const TABLE_SECS=['notif','media','sto','sys','bt','priv','xf','set'];
+function tableBody(){const cards=TABLE_SECS.map(id=>{const s=secBody(id)||{};return `<section class="tcard ${S.hl===id?'hl':''}" id="sec-${id}"><div class="th"><b>${id==='media'?'Media':PT[id]||id}</b>${s.x?`<span>${s.x}</span>`:''}</div><div class="tcb">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div></section>`}).join('');
+ return{b:`<div class="tbar2"><button class="tb" data-a="tset" aria-label="Appearance settings">${GEAR}</button></div><div class="tgrid">${cards}</div>`}}
+function body(){const p=S.panel;if(p==='table')return tableBody();return secBody(p)||{b:''}}
 /* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
 function setBody(){
  const sw=ACCENTS.map(([c,n])=>`<button class="sw" data-a="acc" data-id="${c}" aria-label="${n}" aria-pressed="${APPEARANCE.accent===c}" style="--c:${c}"></button>`).join('');
@@ -635,16 +652,16 @@ S.dr=(window.shiru&&window.shiru.onStorageState)?[]:[{id:'root',n:'System',m:'/'
 let psig='';
 function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?$('#pnc .pb'):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:PT[S.panel]||'Transfers';
  const h0=$('#pill').offsetHeight;
- $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b id="pnlTitle">${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
+ $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b id="pnlTitle">${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc){const nb=$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows) */
  if(!S.rm&&(sw||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4)$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:340,easing:'cubic-bezier(.32,.72,.24,1)'})}
  if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
 const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st]),S.over.map(o=>o.k+(o.tx||'')),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing,S.media.art]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id)]);
-function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.panel==='sto')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));
+function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.panel==='sto'||S.panel==='table')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));
  S.xf.forEach(x=>{const e=$(`#pnc [data-pct="${x.id}"]`);if(e&&x.st==='run')e.textContent=x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'});
- if(S.media&&S.media.dur&&S.panel==='media'){$('#mpos').textContent=mmss(S.media.pos/1000);$('#mbar').style.width=S.media.pos/S.media.dur*100+'%'}}
+ if(S.media&&S.media.dur&&(S.panel==='media'||S.panel==='table')){$('#mpos').textContent=mmss(S.media.pos/1000);$('#mbar').style.width=S.media.pos/S.media.dur*100+'%'}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePanel();else if(S.banner)dismissBanner();return}if(!S.panel)return;
  const ae=document.activeElement,k=ae&&ae.dataset&&ae.dataset.a;
  if((e.key==='Enter'||e.key===' ')&&(k==='dvt'||k==='nrow')){e.preventDefault();return ae.click()}
@@ -656,13 +673,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePan
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!(ae&&ae.matches&&ae.matches('input[type=range]'))){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
 /* ===== ACTIONS (delegated) ===== */
 isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=b&&b.dataset.id;
- if(a){e.stopPropagation();({bell:()=>togglePanel('notif',b),set:()=>togglePanel('set',b),bt:()=>togglePanel('bt',b),priv:()=>togglePanel('priv',b),more:()=>togglePanel('xf',b),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
-  mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('sto',b),sys:()=>togglePanel('sys',b),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
+ if(a){e.stopPropagation();({bell:()=>togglePanel('table',b,'notif'),set:()=>togglePanel('table',b,'set'),bt:()=>togglePanel('table',b,'bt'),priv:()=>togglePanel('table',b,'priv'),more:()=>togglePanel('table',b,'xf'),tset:()=>togglePanel('set',b),close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
+  mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('table',b,'sto'),sys:()=>togglePanel('table',b,'sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
   acc:()=>setAccent(id),setreset:()=>{APPEARANCE.reset();renderPanel(false)},
   nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app))},
   ndis:()=>dismissNotif(id),
   disc:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'disconnect',id:id});else rmDev(+id)},cancel:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'cancel',id:+id});else{S.xf=S.xf.filter(x=>x.id!=id);refresh()}},open:()=>log('open file')}[a]||(()=>0))();return}
- const p=e.target.closest('.pl[data-k]');if(p&&S.map[p.dataset.k]&&S.map[p.dataset.k].click)S.map[p.dataset.k].click()});
+ const p=e.target.closest('.pl[data-k]');if(p&&S.map[p.dataset.k]&&S.map[p.dataset.k].click){S.map[p.dataset.k].click();return}
+ /* left click on the pill itself opens the one table; clicks inside the panel or banner keep their own behaviour */
+ if(!e.target.closest('#pnc')&&!e.target.closest('#ban'))togglePanel('table')});
 $('#bell').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
 $('#bell').addEventListener('auxclick',e=>{if(e.button===1)S.dnd?unmute():setMute(0)});
 const TOAST_MS=3000;
@@ -781,9 +800,9 @@ seekAt=function(e,p){_sa(e,p);const r=p.getBoundingClientRect(),f=Math.min(1,Mat
 chrome();
 
 /* ===== v7: directional panel travel, ghost-out of the old panel ===== */
-const ORD=['notif','sto','media','xf','priv','sys','set','bt'];
+const ORD=['table','notif','sto','media','xf','priv','sys','set','bt'];
 const _tp=togglePanel;
-togglePanel=function(n,tr){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr)};
+togglePanel=function(n,tr,hl){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr,hl)};
 const _rp=renderPanel;
 renderPanel=function(first,sw){const old=sw&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('sw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,sw);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)}};
 chrome();
