@@ -4,6 +4,7 @@ The automated harness (`npm test`) renders `renderer/index.html` offscreen with
 mock data. Everything below needs you to try it on the real island.
 
 ## Current
+- Focus timer (table card): start a session, check the countdown pill and the table countdown tick live, that notifications are held meanwhile (critical ones still show), and that the completion summary fires when it ends. Also try clicking a history row for an app with a default action.
 - Settings store (b3f74bf): the main-process side is verified headless (the app
   creates ~/.config/shiru-island/settings.json with defaults), and the module is
   unit-tested, but the IPC round trip and live apply need the real app: open the

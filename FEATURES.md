@@ -74,11 +74,15 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - KIO transfer job tracking; `~/Downloads` watcher. manual
 - Lock handling via logind. manual
 
+## Focus timer
+- Focus card in the table: start 15/25/50 min, live countdown + progress, End button. `npm test` (table-focus) / manual
+- Countdown transient pill in the pill row; the pill click ends the session. manual
+- Notifications are held while focusing (critical still breaks through); a summary notification fires at the end. manual
+
 ## Known gaps (dead controls, not yet features)
 These exist in code but nothing in the UI reaches them - the loop fixes them
 before they can be listed as features:
-- Focus timer (`startFocus()` has no caller) - README lists it, UI cannot start it.
-- Notification history row click only writes a log line (no default action).
+- Notification history row click sends the app's default action only when the app provides one; otherwise it just logs.
 - Transfers "Open" only logs; Cancel does nothing for `~/Downloads` rows.
 - Seek slider keyboard arrows move the thumb without sending a seek.
 - Dead toggles in code with no UI: 12h clock, long date, reduced motion, share mode, debug strip.
