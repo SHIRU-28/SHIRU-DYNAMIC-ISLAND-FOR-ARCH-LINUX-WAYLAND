@@ -63,9 +63,10 @@ function checkState(name, img) {
   const file = path.join(BASE, name + '.png');
   const bitmap = img.toBitmap();
   if (!fs.existsSync(file) || UPDATE) {
+    const existed = fs.existsSync(file);
     fs.mkdirSync(BASE, { recursive: true });
     fs.writeFileSync(file, img.toPNG());
-    console.log(`  ${UPDATE && fs.existsSync(file) ? 'updated' : 'created'} baseline  ${name}.png`);
+    console.log(`  ${existed ? 'updated' : 'created'} baseline  ${name}.png`);
     results.push({ name, ok: true, note: 'baseline written' });
     return;
   }

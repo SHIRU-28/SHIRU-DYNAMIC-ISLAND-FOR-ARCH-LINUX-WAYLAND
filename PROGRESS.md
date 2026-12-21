@@ -3,6 +3,19 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## V2 Loop 2e - harness message fix (2026-12-22)
+- `checkState` claimed "updated" even for freshly created baselines (it checked
+  existence after writing). Now it records existence first.
+- Full verification pass: npm test green (31 unit tests, all visual + DOM
+  checks).
+
+**Next loop plan (Loop 3, settings foundation):**
+1. settings registry (schema objects with id/label/type/default/min/max/section)
+   driving the settings window controls.
+2. Settings tabs from the registry + search across tabs.
+3. Theme editor: duplicate/rename/delete/import/export custom themes.
+4. Per-setting requiresRestart handling with a "Restart Island" banner.
+
 ## V2 Loop 2d - Overview quick controls (2026-12-22)
 - Overview now also carries the System and Storage cards under the media and
   agenda cards (read-only summaries with working buttons), all in the same
