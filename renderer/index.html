@@ -410,7 +410,17 @@ const APPEARANCE={...DEFAULTS,
   if(Number.isFinite(g))APPEARANCE.glow=Math.max(0,Math.min(100,g));
   if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p))};
   const bridge=window.shiru;
-  if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);APPEARANCE.apply()}).catch(()=>{});
+  if(bridge&&bridge.getSettings){const legacy=(()=>{try{return JSON.parse(localStorage.getItem('shiru.appearance.v1'))}catch(_){return null}})();
+   bridge.getSettings().then(s=>{const a=(s&&s.appearance)||{};apply(a);
+    /* one-time migration of appearance settings saved before the settings store existed */
+    if(legacy&&typeof legacy==='object'){const mig={};
+     const hit=ACCENTS.find(x=>x[0].toLowerCase()===String(legacy.accent||'').toLowerCase());
+     if(hit&&a.accent===DEFAULTS.accent)mig.accent=hit[0];
+     if(Number.isFinite(+legacy.glow)&&a.glow===DEFAULTS.glow)mig.glow=Math.max(0,Math.min(100,+legacy.glow));
+     if(Number.isFinite(+legacy.pillOpacity)&&a.pillOpacity===DEFAULTS.pillOpacity)mig.pillOpacity=Math.max(60,Math.min(100,+legacy.pillOpacity));
+     if(Object.keys(mig).length){apply(mig);bridge.setSettings({appearance:mig}).catch(()=>{})}
+     try{localStorage.removeItem('shiru.appearance.v1')}catch(_){}}
+    APPEARANCE.apply()}).catch(()=>{});
    if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);APPEARANCE.apply()});return}
   try{apply(JSON.parse(localStorage.getItem('shiru.appearance.v1')))}catch(_){/* no storage or bad JSON: keep defaults */}},
  save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity};

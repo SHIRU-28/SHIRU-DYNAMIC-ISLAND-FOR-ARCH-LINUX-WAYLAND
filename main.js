@@ -30,7 +30,11 @@ ipcMain.handle('shiru:ping', () => 'pong');
 // Validated, atomically written, applied live by broadcasting to every window.
 const { SettingsStore, defaultPath } = require('./settings');
 const settings = new SettingsStore(defaultPath());
-settings.load();
+try {
+  settings.load();
+} catch (err) {
+  console.log('[settings] could not load settings (' + err.message + '); using defaults');
+}
 if (settings.warnings.length) console.log('[settings] ' + settings.warnings.join('; '));
 settings.onChange((value) => {
   for (const w of BrowserWindow.getAllWindows()) {

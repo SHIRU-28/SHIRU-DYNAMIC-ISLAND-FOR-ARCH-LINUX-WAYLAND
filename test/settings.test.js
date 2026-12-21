@@ -102,3 +102,37 @@ test('defaultPath honours XDG_CONFIG_HOME', () => {
   assert.strictEqual(defaultPath({ XDG_CONFIG_HOME: '/tmp/xdg' }, '/home/u'), '/tmp/xdg/shiru-island/settings.json');
   assert.strictEqual(defaultPath({}, '/home/u'), '/home/u/.config/shiru-island/settings.json');
 });
+
+test('exotic values never throw (BigInt, cycles, inherited keys)', () => {
+  const cyc = { appearance: { accent: 10n, glow: 20n } };
+  cyc.self = cyc;
+  assert.doesNotThrow(() => normalize(cyc));
+  const { value, warnings } = normalize(cyc);
+  assert.strictEqual(value.appearance.accent, DEFAULTS.appearance.accent);
+  assert.strictEqual(value.appearance.glow, DEFAULTS.appearance.glow);
+  // inherited Object.prototype names are not "known" schema keys
+  assert.ok(warnings.some((w) => /unknown setting "self"/.test(w)));
+  assert.ok(!warnings.some((w) => /toString/.test(w)));
+});
+
+test('import rejects non-object JSON', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  for (const bad of ['null', '[1,2]', '42', '"x"']) assert.throws(() => s.import(bad), /expected a settings object/);
+});
+
+test('a failed write leaves the stored value unchanged', { skip: process.getuid && process.getuid() === 0 }, () => {
+  const { dir, file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ appearance: { glow: 40 } });
+  fs.chmodSync(dir, 0o500);
+  try {
+    assert.throws(() => s.set({ appearance: { glow: 90 } }), /EACCES|EPERM/);
+  } finally {
+    fs.chmodSync(dir, 0o700);
+  }
+  assert.strictEqual(s.get().appearance.glow, 40);
+  assert.deepStrictEqual(fs.readdirSync(dir), ['settings.json']);
+});

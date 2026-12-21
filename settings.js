@@ -29,6 +29,14 @@ function isObject(v) {
 function clamp(n, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
+// JSON.stringify throws on BigInt and circular values (possible over IPC)
+function show(v) {
+  try {
+    return JSON.stringify(v);
+  } catch (_) {
+    return String(v);
+  }
+}
 
 // Validate one raw settings object against the schema. Never throws:
 // bad values fall back to the default and are reported as warnings.
@@ -42,10 +50,10 @@ function normalize(raw) {
     return { value, warnings };
   }
   if (raw.version !== undefined && raw.version !== VERSION) {
-    warnings.push(`unsupported settings version ${JSON.stringify(raw.version)}; reading known fields only`);
+    warnings.push(`unsupported settings version ${show(raw.version)}; reading known fields only`);
   }
   for (const key of Object.keys(raw)) {
-    if (!(key in DEFAULTS)) warnings.push(`ignoring unknown setting "${key}"`);
+    if (!Object.prototype.hasOwnProperty.call(DEFAULTS, key)) warnings.push(`ignoring unknown setting "${key}"`);
   }
   if (raw.appearance !== undefined && !isObject(raw.appearance)) {
     warnings.push('appearance is not an object; using defaults');
@@ -53,19 +61,19 @@ function normalize(raw) {
   }
   const a = raw.appearance || {};
   for (const key of Object.keys(a)) {
-    if (!(key in DEFAULTS.appearance)) warnings.push(`ignoring unknown setting "appearance.${key}"`);
+    if (!Object.prototype.hasOwnProperty.call(DEFAULTS.appearance, key)) warnings.push(`ignoring unknown setting "appearance.${key}"`);
   }
 
   if (a.accent !== undefined) {
     if (typeof a.accent === 'string' && ACCENT_RE.test(a.accent)) value.appearance.accent = a.accent.toUpperCase();
-    else warnings.push(`appearance.accent ${JSON.stringify(a.accent)} is not a #RRGGBB colour; using default`);
+    else warnings.push(`appearance.accent ${show(a.accent)} is not a #RRGGBB colour; using default`);
   }
 
   const num = (v, lo, hi, name) => {
     if (v === undefined) return undefined;
     const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
     if (!Number.isFinite(n)) {
-      warnings.push(`${name} ${JSON.stringify(v)} is not a number; using default`);
+      warnings.push(`${name} ${show(v)} is not a number; using default`);
       return undefined;
     }
     const c = clamp(n, lo, hi);
@@ -84,15 +92,15 @@ function normalize(raw) {
 // the target - a crash never leaves a half-written settings.json.
 function atomicWrite(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
-  const fd = fs.openSync(tmp, 'w', 0o600);
+  const tmp = `${file}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`;
   try {
-    fs.writeFileSync(fd, data);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-  try {
+    const fd = fs.openSync(tmp, 'w', 0o600);
+    try {
+      fs.writeFileSync(fd, data);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmp, file);
   } catch (err) {
     try {
@@ -138,24 +146,27 @@ class SettingsStore {
     return clone(this.value);
   }
 
+  // Persists first, then swaps the in-memory value: a failed write (e.g.
+  // read-only config dir) throws and leaves the store exactly as it was.
+  commit(value, warnings) {
+    atomicWrite(this.file, JSON.stringify(value, null, 2) + '\n');
+    this.value = value;
+    this.warnings = warnings;
+    this.emit();
+  }
+
   // Deep-merges a partial update, validates, persists and notifies.
   set(partial) {
     if (!isObject(partial)) throw new Error('settings.set expects an object');
     const merged = Object.assign(clone(this.value), partial);
     if (isObject(partial.appearance)) merged.appearance = Object.assign(clone(this.value.appearance), partial.appearance);
     const { value, warnings } = normalize(merged);
-    this.value = value;
-    this.warnings = warnings;
-    this.save();
-    this.emit();
+    this.commit(value, warnings);
     return this.get();
   }
 
   reset() {
-    this.value = clone(DEFAULTS);
-    this.warnings = [];
-    this.save();
-    this.emit();
+    this.commit(clone(DEFAULTS), []);
     return this.get();
   }
 
@@ -172,11 +183,9 @@ class SettingsStore {
     } catch (_) {
       throw new Error('import: not valid JSON');
     }
+    if (!isObject(parsed)) throw new Error('import: expected a settings object');
     const { value, warnings } = normalize(parsed);
-    this.value = value;
-    this.warnings = warnings;
-    this.save();
-    this.emit();
+    this.commit(value, warnings);
     return this.get();
   }
 
