@@ -399,6 +399,7 @@ const artImg=a=>a?`<img src="${esc(a)}" alt="" onerror="this.remove()">`:'';
 function mid(s,m=20){if(s.length<=m)return s;const e=s.lastIndexOf('.'),x=e>0?s.slice(e):'',b=e>0?s.slice(0,e):s,k=m-x.length-1,h=Math.ceil(k*.65),t=k-h;return b.slice(0,h)+'…'+b.slice(b.length-t)+x}
 const rel=t=>{const m=(now()-t)/6e4|0;return m<1?'now':m<60?m+'m ago':m<1440?(m/60|0)+'h ago':'Yesterday'};
 const mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
+const hm=s=>{const m=Math.round(s/60);return (m/60|0)+'h '+(m%60)+'m'};
 /* ===== APPEARANCE (persisted theme settings, applied as CSS custom properties) ===== */
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
 const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100};
@@ -431,7 +432,7 @@ const APPEARANCE={...DEFAULTS,
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
-const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
+const S={vis:false,hover:false,panel:null,hl:null,banner:null,q:[],more:0,hist:[],unread:0,dnd:false,muteMenu:false,muteUntil:0,sys:{bat:76,chg:false,hasBattery:true,etaSec:0,wifiConnected:true,wifiSsid:'Home 5G',wifiSignal:85,vpnConnected:false,vpnName:''},btOpen:0,timer:null,share:false,lock:false,tr:[],trT:{},media:null,xf:[],bt:{on:true,dev:[]},pv:{mic:0,cam:0,scr:0},pvSrc:{},upd:{set:1,snoozed:'',seen:'',hash:'',show:false,pending:false},over:[],h12:false,longDate:false,rm:false,map:{},log:'-',lastRev:0,dbgStrip:false};
 const isl=$('#isl'),top_=$('#top');
 /* pixel-snap: keep the island's edges on whole pixels at rest so the ring + glass corners stay smooth */
 let snapX=0;
@@ -615,7 +616,7 @@ function secBody(p){const E=m=>`<div class="empty">${m}</div>`;
  if(p==='bt'){const d=S.bt.dev;return{x:`<button class="tb" data-a="adapter">${S.bt.on?'Turn off':'Turn on'}</button>`,b:!S.bt.on?E('Bluetooth is off.'):d.length?d.map(devRow).join(''):E('No paired devices.')}}
  if(p==='priv'){const titles={mic:'Microphone',cam:'Camera',scr:'Screen sharing'},r=['mic','cam','scr'].filter(k=>S.pv[k]);return{b:r.length?r.map((k,i)=>`<div class="card" ${stag(i)}>${ic(k,18,'#38BDF8')}<div style="flex:1"><b>${titles[k]}</b><div class="dim">${esc((S.pvSrc&&S.pvSrc[k])||'Unknown')}</div></div><span class="dim">Started ${rel(S.pv[k])}</span></div>`).join(''):E('No active privacy sources.')}}
  if(p==='xf'){const ov=S.over.filter(o=>!/^x/.test(o.k));return{b:(S.over.length?'<div class="dim" style="text-align:center">…</div>':'')+ov.map(o=>`<div class="card" ${stag(0)}><span style="flex:1">${o.h.replace(/<button.*?<\/button>/g,'')}</span></div>`).join('')+(S.xf.length?S.xf.map((x,i)=>`<div class="card" ${stag(i)} data-id="${x.id}">${ic(x.kind==='dl'?'down':'folder',18,'#38BDF8')}<div style="flex:1;min-width:0"><b class="el" style="font-size:13px">${esc(mid(x.name,26))}</b><div class="dim" data-pct="${x.id}">${x.st==='fail'?'Failed':x.st==='done'?'Complete':x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%'}</div></div>${x.st==='run'&&!x.dl?`<button class="pb2" data-a="cancel" data-id="${x.id}">Cancel</button>`:x.st==='done'?`<button class="pb2" data-a="open" data-id="${x.id}">Open</button>`:''}</div>`).join(''):ov.length?'':E('No active transfers.'))}}
- if(p==='sys'){const y=S.sys;return{b:`<div class="card" ${stag(0)}>${y.hasBattery?ic('bat',20,y.chg?'#00D100':y.bat<=15?'#EF4444':'#FFFFFF'):ic('bat',20,'#FFFFFF')}<div style="flex:1"><b>${y.hasBattery?`${y.bat}% · ${y.chg?'Charging':'On battery'}`:'AC power'}</b><div class="dim">${y.hasBattery?(y.chg?'Charging':(y.bat*3.4/60|0)+'h '+((y.bat*3.4|0)%60)+'m left'):'No laptop battery detected'}</div></div></div><div class="card" ${stag(1)}>${ic(y.wifiConnected?'wifi':'wifix',20,y.wifiConnected?'#38BDF8':'#EF4444')}<div style="flex:1"><b>${y.wifiConnected?esc(y.wifiSsid):'Wi-Fi disconnected'}</b><div class="dim">${y.wifiConnected?'Signal '+y.wifiSignal+'%'+(y.vpnConnected?' · VPN: '+esc(y.vpnName):''):'Offline'}</div></div></div>`}}
+ if(p==='sys'){const y=S.sys;return{b:`<div class="card" ${stag(0)}>${y.hasBattery?ic('bat',20,y.chg?'#00D100':y.bat<=15?'#EF4444':'#FFFFFF'):ic('bat',20,'#FFFFFF')}<div style="flex:1"><b>${y.hasBattery?`${y.bat}% · ${y.chg?'Charging':'On battery'}`:'AC power'}</b><div class="dim">${y.hasBattery?(y.etaSec>0?(y.chg?'Full in ':'')+hm(y.etaSec)+(y.chg?'':' left'):(y.chg?'Charging':(y.bat*3.4/60|0)+'h '+((y.bat*3.4|0)%60)+'m left (est.)')):'No laptop battery detected'}</div></div></div><div class="card" ${stag(1)}>${ic(y.wifiConnected?'wifi':'wifix',20,y.wifiConnected?'#38BDF8':'#EF4444')}<div style="flex:1"><b>${y.wifiConnected?esc(y.wifiSsid):'Wi-Fi disconnected'}</b><div class="dim">${y.wifiConnected?'Signal '+y.wifiSignal+'%'+(y.vpnConnected?' · VPN: '+esc(y.vpnName):''):'Offline'}</div></div></div>`}}
  if(p==='set')return{b:setBody()};
  if(p==='focus'){const t=S.timer,left=t?Math.max(0,t.end-now()):0;
   return{b:t?`<div class="card" style="align-items:center;gap:10px"><span id="focusleft" style="font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">${mmss(Math.ceil(left/1000))}</span><span class="dim" style="flex:1">left${t.held?' · '+t.held+' held':''}</span><button class="pb2" data-a="focusend">End</button></div><div class="prog"><i id="focusbar" style="width:${(1-left/t.tot)*100}%;background:#38BDF8"></i></div>`
@@ -1209,6 +1210,7 @@ if (window.shiru && window.shiru.onSysState) {
         y.hasBattery = state.hasBattery;
         y.bat = state.hasBattery ? Math.round(state.batteryPercentage) : 0;
         y.chg = state.charging;
+        y.etaSec = Number.isFinite(state.etaSec) ? state.etaSec : 0;
         y.wifiConnected = state.wifiConnected;
         y.wifiSsid = state.wifiSsid;
         y.wifiSignal = state.wifiSignal;

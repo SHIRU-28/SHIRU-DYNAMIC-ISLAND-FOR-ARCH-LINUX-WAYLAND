@@ -18,6 +18,7 @@ const state = {
   hasBattery: false,
   batteryPercentage: 0,
   charging: false,
+  etaSec: 0, // seconds until empty (or full while charging); 0 = unknown
   wifiConnected: false,
   wifiSsid: '',
   wifiSignal: 0,
@@ -58,6 +59,7 @@ function pushState () {
 function clearBattery () {
   state.hasBattery = false;
   state.batteryPercentage = 0;
+  state.etaSec = 0;
   state.charging = false;
 }
 
@@ -92,6 +94,9 @@ async function readBattery () {
     state.hasBattery = true;
     state.batteryPercentage = Number.isFinite(pct) ? pct : 0;
     state.charging = st === 1 || st === 4;   // charging or fully charged
+    /* UPower's own estimate instead of a percentage heuristic */
+    const eta = Number(state.charging ? await dev.TimeToFull : await dev.TimeToEmpty);
+    state.etaSec = Number.isFinite(eta) && eta > 0 ? Math.round(eta) : 0;
   } catch (e) {
     logOnce('battery-read', 'battery read failed:', e.message);
     /* Source may be gone: clear fields, keep the path so the next tick retries. */

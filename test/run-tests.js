@@ -154,9 +154,11 @@ async function main() {
   checkState('panel-appearance', await capture(win));
 
   // system status panel
-  await win.webContents.executeJavaScript(`togglePanel('sys'); true`);
+  await win.webContents.executeJavaScript(`S.sys.etaSec = 7500; togglePanel('sys'); true`);
   await sleep(SETTLE);
   checkState('panel-system', await capture(win));
+  const sysText = await win.webContents.executeJavaScript(`document.querySelector('#pnc').textContent`);
+  check('system panel shows the UPower estimate (2h 5m left)', /2h 5m left/.test(sysText), sysText.replace(/\s+/g, ' ').slice(0, 70));
 
   // drop-down table: every section at once, then one section highlighted
   await win.webContents.executeJavaScript(`togglePanel('table'); true`);

@@ -48,7 +48,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
   `npm test` covers notifications/appearance/system; others manual
 - Animated page flip, height/width glide, Esc/×/same icon closes. manual
 - Storage panel: per-volume card, % bar (red >90%), total free. manual: compare `df -h`
-- System panel: battery/charging/time estimate, Wi-Fi SSID/signal, VPN. `npm test` (panel-system)
+- System panel: battery/charging, UPower time-to-empty/full (heuristic fallback when UPower has no estimate), Wi-Fi SSID/signal, VPN. `npm test` (panel-system + DOM check)
 - Bluetooth panel: connected + paired-but-disconnected devices, Connect/Disconnect per row, adapter on/off toggle, expandable details. `npm test` (panel-bt) / manual for real hardware
 - Appearance panel: 6 accent swatches, glow, pill opacity, reset. `npm test` (panel-appearance)
 - Privacy panel: active mic/cam/screen rows with app + start time. manual
@@ -88,4 +88,4 @@ before they can be listed as features:
 - Dead toggles in code with no UI: share mode, debug strip.
 - Bluetooth connect / adapter on-off are supported by the daemon but no button exposes them.
 - Mute is island-local (does not set the system-wide DND), though it now survives restarts.
-- System panel "time left" is a heuristic, not UPower data.
+- System panel "time left" falls back to a percentage heuristic when UPower reports no estimate (shown as "est.").

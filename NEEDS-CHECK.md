@@ -4,6 +4,7 @@ The automated harness (`npm test`) renders `renderer/index.html` offscreen with
 mock data. Everything below needs you to try it on the real island.
 
 ## Current
+- Battery ETA: on a laptop, check the System panel shows UPower's time left (and "Full in …" while charging); this desktop has no battery so the daemon path was not exercised here.
 - Mute persistence: mute for 15 min, restart the island (systemctl --user restart shiru-island) and confirm it stays muted and unmutes when the time is up; mute indefinitely, restart, confirm it is still muted.
 - Transfers Open: with a finished download in ~/Downloads, click Open and confirm the default app opens the file (the daemon only ever opens paths inside ~/Downloads).
 - General preferences + seek arrows: flip 12-hour clock / long date / reduced motion in the settings window and confirm the island updates live and keeps them after a restart; with the media panel focused on the seek slider, press ArrowLeft/Right and confirm the player actually seeks.
