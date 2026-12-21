@@ -167,6 +167,14 @@ async function main() {
   await sleep(SETTLE);
   checkState('table-focus', await capture(win));
 
+  // bluetooth panel: one connected, one paired-but-disconnected device
+  await win.webContents.executeJavaScript(`S.bt = { on: true, dev: [
+    { id: 'AA:BB:CC:DD:EE:01', n: 'QuietComfort', t: 'earbuds', b: 78, l: 80, r: 76, c: 90, rssi: -52, codec: 'AAC', since: now(), mac: 'AA:BB:CC:DD:EE:01', connected: true },
+    { id: 'AA:BB:CC:DD:EE:02', n: 'MX Master 3', t: 'mouse', b: 64, rssi: 0, since: 0, mac: 'AA:BB:CC:DD:EE:02', connected: false }
+  ] }; togglePanel('bt'); true`);
+  await sleep(SETTLE);
+  checkState('panel-bt', await capture(win));
+
   // collect page-level errors recorded by the preload
   await collectErrors();
 
