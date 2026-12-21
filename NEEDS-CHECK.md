@@ -4,6 +4,12 @@ The automated harness (`npm test`) renders `renderer/index.html` offscreen with
 mock data. Everything below needs you to try it on the real island.
 
 ## Current
+- Settings store (b3f74bf): the main-process side is verified headless (the app
+  creates ~/.config/shiru-island/settings.json with defaults), and the module is
+  unit-tested, but the IPC round trip and live apply need the real app: open the
+  Appearance panel, change accent/glow/opacity, restart the island and confirm
+  the values come back; then edit ~/.config/shiru-island/settings.json by hand
+  while it runs and confirm the change applies live.
 - Accessibility (a11y commit f752301): with a screen reader, open a panel and
   close it with Esc - does focus return to the button that opened it? Are
   banner notifications announced (critical ones assertively)? Is the toast
