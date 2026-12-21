@@ -305,6 +305,16 @@ async function main() {
   })()`);
   check('wheel over the pill cycles the face', wheelFacts.a === 'minimal' && wheelFacts.b === 'media', JSON.stringify(wheelFacts));
 
+  // vertical offset + auto-hide delay
+  const optFacts = await win.webContents.executeJavaScript(`(() => {
+    applyPillOpts({ offsetY: 30, hideDelay: 2500 });
+    const top = getComputedStyle(document.querySelector('#isl')).top;
+    const out = { top, hide: C.HIDE };
+    applyPillOpts({ offsetY: 0, hideDelay: 1000 });
+    return out;
+  })()`);
+  check('pill offset and auto-hide delay apply', optFacts.top === '40px' && optFacts.hide === 2500, JSON.stringify(optFacts));
+
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },

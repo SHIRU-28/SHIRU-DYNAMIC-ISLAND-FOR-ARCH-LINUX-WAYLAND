@@ -158,6 +158,14 @@ a:hover{text-decoration:underline}
             </div>
             <div class="hint">Minimal hides the icon row; Media shows the current track instead of the date; Auto follows playback. Scroll over the pill to cycle them.</div>
           </div>
+          <div class="ctl" data-search="offset position top margin move">
+            <div class="lbl"><b>Vertical offset</b><span data-v="offsetY"></span></div>
+            <input class="rng" type="range" min="-20" max="40" data-p="offsetY" aria-label="Vertical offset">
+          </div>
+          <div class="ctl" data-search="hide delay timeout auto hide">
+            <div class="lbl"><b>Auto-hide delay</b><span data-v="hideDelay"></span></div>
+            <input class="rng" type="range" min="500" max="5000" step="100" data-p="hideDelay" aria-label="Auto-hide delay">
+          </div>
         </div>
       </section>
 
@@ -232,6 +240,7 @@ let gen={...GDEFAULTS};
 const TDEFAULTS={columns:1,gap:9};
 let tbl={...TDEFAULTS};
 let face='full';
+let popts={offsetY:0,hideDelay:1000};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function apply(v,{write=false}={}){
@@ -264,6 +273,21 @@ function applyFace(f,{write=false}={}){
   if(typeof f==='string'&&['full','minimal','media','auto'].includes(f))face=f;
   paintFace();
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{face}});
+}
+function applyPillOpts(o,{write=false}={}){
+  if(!o||typeof o!=='object')return;
+  if(Number.isFinite(+o.offsetY))popts.offsetY=Math.max(-20,Math.min(40,Math.round(+o.offsetY)));
+  if(Number.isFinite(+o.hideDelay))popts.hideDelay=Math.max(500,Math.min(5000,Math.round(+o.hideDelay)));
+  paintPillOpts();
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{...popts}});
+}
+function paintPillOpts(){
+  document.querySelectorAll('[data-p]').forEach(i=>{
+    const k=i.dataset.p,v=popts[k],min=+i.min,max=+i.max;
+    i.value=v;i.style.setProperty('--v',(v-min)/(max-min)*100+'%');
+    const l=document.querySelector(`[data-v="${k}"]`);
+    if(l)l.textContent=k==='hideDelay'?(v/1000).toFixed(1)+' s':v+' px';
+  });
 }
 function paintFace(){
   document.querySelectorAll('[data-face]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.face===face)));
@@ -348,9 +372,10 @@ $('#q').addEventListener('input',()=>{
 document.querySelectorAll('[data-g]').forEach(i=>i.addEventListener('change',()=>applyGeneral({[i.dataset.g]:i.checked},{write:true})));
 document.querySelectorAll('[data-col]').forEach(b=>b.addEventListener('click',()=>applyTableCfg({columns:+b.dataset.col},{write:true})));
 document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',()=>applyFace(b.dataset.face,{write:true})));
+document.querySelectorAll('[data-p]').forEach(i=>i.addEventListener('input',()=>applyPillOpts({[i.dataset.p]:+i.value},{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face)});}
-else{paint();paintGeneral();paintTable();paintFace();}
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill)});}
+else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();}
 </script>
 </body>
 </html>

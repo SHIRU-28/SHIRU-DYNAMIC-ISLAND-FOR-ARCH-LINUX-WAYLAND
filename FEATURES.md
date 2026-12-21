@@ -13,6 +13,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Minimal hides the icon row and the date (the pill itself still opens the table); Media shows the current track title instead of the date.
 
 ## Pill and window
+- Vertical offset (-20..40 px from the top edge) and auto-hide delay (0.5-5 s) in the settings window's Pill section; persisted (`pill.offsetY`, `pill.hideDelay`) and applied live. `npm test` (DOM check) / manual
 - Top-center pill with clock/date, bell, storage ring, gear, battery, Bluetooth; breathing glow. `npm test` (idle)
 - Hover reveal (hint strip, 120ms dwell) and auto-hide 1s after the last event. manual
 - Transient pill row (media, transfers, updates, timer, status) with `+N` overflow. manual
