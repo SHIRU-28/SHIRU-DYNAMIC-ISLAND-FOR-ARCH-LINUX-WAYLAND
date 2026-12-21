@@ -417,7 +417,23 @@ async function main() {
     closePanel();
     return { before, after, shown, arrowAfter, dockAfter };
   })()`);
-  check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv' && railFacts.dockAfter === 'priv', JSON.stringify(railFacts));
+  check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
+
+  // dock quick actions (focus / mute) share the shortcut handlers
+  const dockFacts = await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table', null, 'notif');
+    const savedTimer = S.timer; S.timer = null; S.dnd = false; refresh();
+    document.querySelector('.tdockit[data-id="focus"]').click();
+    const focusOn = !!S.timer;
+    document.querySelector('.tdockit[data-id="mute"]').click();
+    const muted = S.dnd;
+    document.querySelector('.tdockit[data-id="mute"]').click();
+    const unmuted = !S.dnd;
+    S.timer = savedTimer; refresh(); closePanel();
+    document.querySelectorAll('#toast').forEach((t) => t.remove());
+    return { focusOn, muted, unmuted };
+  })()`);
+  check('dock quick actions start focus and toggle mute', dockFacts.focusOn && dockFacts.muted && dockFacts.unmuted, JSON.stringify(dockFacts));
 
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {

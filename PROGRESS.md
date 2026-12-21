@@ -11,6 +11,17 @@ directory; this file is the project history.
   (it used to match every setting name).
 - Each was covered by a harness DOM check; npm test green after every step.
 
+## V2 Loop 2h - dock and card redesign (2026-12-22)
+- The dock now holds quick actions only (Focus, Mute, Settings - sharing the
+  global shortcut handlers), since the rail already switches sections and the
+  old dock duplicated it (Focus even appeared twice).
+- Cards got a layered surface (gradient + inner highlight + soft shadow),
+  tighter uppercase headers with a glowing accent dot and a compact empty
+  state, so Overview no longer shows big hollow boxes.
+- Baselines regenerated; npm test green twice. A dock-action DOM check covers
+  focus/mute, and it saves/restores the running focus timer like the other
+  state-mutating checks.
+
 ## V2 Loop 2g - dropdown layout fix (2026-12-22)
 - User-reported broken layout: the dock was nested inside the frame (a
   malformed closing-tag replacement) and the tabpanel had 0 width (flex
