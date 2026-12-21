@@ -225,7 +225,7 @@ async function main() {
     return { saved, reapplied, chips, afterDelete: Object.keys(TSET.layouts).length };
   })()`);
   check('saved layouts: save, apply and delete', layFacts.saved === 'media' && layFacts.reapplied === 'media' && layFacts.chips === 1 && layFacts.afterDelete === 0, JSON.stringify(layFacts));
-  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16 }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
+  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
   await sleep(SETTLE);
   checkState('table-columns', await capture(win));
   const colFacts = await win.webContents.executeJavaScript(`(() => {
@@ -234,7 +234,7 @@ async function main() {
     return { cols: cs.gridTemplateColumns.split(' ').length, gap: cs.gap };
   })()`);
   check('two columns with 16px spacing', colFacts.cols === 2 && colFacts.gap === '16px', JSON.stringify(colFacts));
-  await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9 }; true`);
+  await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9, layouts: {}, collapsed: [] }; true`);
 
   // island theme applied to the pill
   await win.webContents.executeJavaScript(`pickTheme('blue'); true`);
@@ -363,6 +363,19 @@ async function main() {
     return { before, after };
   })()`);
   check('relative times update while the panel is open', relFacts.before === 'now' && relFacts.after === '1h ago', JSON.stringify(relFacts));
+
+  // folding a section from its card header
+  const foldFacts = await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table');
+    const q = () => document.querySelector('#sec-notif .th');
+    q().click();
+    const folded = { body: !document.querySelector('#sec-notif .tcb'), stored: TSET.collapsed.includes('notif'), aria: q().getAttribute('aria-expanded') };
+    q().click();
+    const unfolded = { body: !!document.querySelector('#sec-notif .tcb'), stored: TSET.collapsed.includes('notif') };
+    closePanel();
+    return { folded, unfolded };
+  })()`);
+  check('card header folds and unfolds a section', foldFacts.folded.body && foldFacts.folded.stored && foldFacts.folded.aria === 'false' && foldFacts.unfolded.body && !foldFacts.unfolded.stored, JSON.stringify(foldFacts));
 
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {

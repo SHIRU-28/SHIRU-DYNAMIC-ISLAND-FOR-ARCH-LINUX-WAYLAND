@@ -48,6 +48,7 @@ const DEFAULTS = Object.freeze({
   table: Object.freeze({
     order: Object.freeze([]), // section ids, first shown first; [] = built-in order
     hidden: Object.freeze([]), // section ids hidden from the table
+    collapsed: Object.freeze([]), // section ids shown but folded to their header
     columns: 1, // 1..2 card columns
     gap: 9, // 4..24 px between cards
     layouts: Object.freeze({}), // saved presets: name -> { order, hidden, columns, gap }
@@ -198,6 +199,8 @@ function normalize(raw) {
   if (order !== undefined) value.table.order = order;
   const hidden = idList(tb.hidden, 'table.hidden');
   if (hidden !== undefined) value.table.hidden = hidden;
+  const collapsed = idList(tb.collapsed, 'table.collapsed');
+  if (collapsed !== undefined) value.table.collapsed = collapsed;
   const columns = num(tb.columns, 1, 2, 'table.columns');
   if (columns !== undefined) value.table.columns = Math.round(columns);
   const gap = num(tb.gap, 4, 24, 'table.gap');
