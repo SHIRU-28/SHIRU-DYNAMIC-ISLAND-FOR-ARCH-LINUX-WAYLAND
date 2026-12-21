@@ -67,7 +67,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - General preferences: 12-hour clock, long date, reduced motion - in the settings window, applied live to the island. `npm test` (settings-window) / manual
 - Appearance (accent, glow, pill opacity) applies live and persists through the main-process settings store. `node --test test/settings.test.js` + manual
 - Settings file: `~/.config/shiru-island/settings.json`, defaults, validation/clamping, atomic writes, reset, import/export, change events. `node --test test/settings.test.js`
-- Mute/DND duration is session-only (not persisted). manual
+- Mute/DND survives island restarts (persisted in the settings store); it is island-local, not system DND. `node --test test/settings.test.js` / manual
 
 ## Daemons & integrations
 - systemd user service (Restart=always) - installed copy only; the loop never touches it. manual
@@ -87,5 +87,5 @@ before they can be listed as features:
 - Transfers "Open" only logs; Cancel does nothing for `~/Downloads` rows.
 - Dead toggles in code with no UI: share mode, debug strip.
 - Bluetooth connect / adapter on-off are supported by the daemon but no button exposes them.
-- Mute is island-local and resets when the island restarts.
+- Mute is island-local (does not set the system-wide DND), though it now survives restarts.
 - System panel "time left" is a heuristic, not UPower data.

@@ -411,7 +411,7 @@ const APPEARANCE={...DEFAULTS,
   if(Number.isFinite(p))APPEARANCE.pillOpacity=Math.max(60,Math.min(100,p))};
   const bridge=window.shiru;
   if(bridge&&bridge.getSettings){const legacy=(()=>{try{return JSON.parse(localStorage.getItem('shiru.appearance.v1'))}catch(_){return null}})();
-   bridge.getSettings().then(s=>{const a=(s&&s.appearance)||{};apply(a);applyGeneral(s&&s.general);
+   bridge.getSettings().then(s=>{const a=(s&&s.appearance)||{};apply(a);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);
     /* one-time migration of appearance settings saved before the settings store existed */
     if(legacy&&typeof legacy==='object'){const mig={};
      const hit=ACCENTS.find(x=>x[0].toLowerCase()===String(legacy.accent||'').toLowerCase());
@@ -421,7 +421,7 @@ const APPEARANCE={...DEFAULTS,
      if(Object.keys(mig).length){apply(mig);bridge.setSettings({appearance:mig}).catch(()=>{})}
      try{localStorage.removeItem('shiru.appearance.v1')}catch(_){}}
     APPEARANCE.apply()}).catch(()=>{});
-   if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);APPEARANCE.apply()});return}
+   if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);APPEARANCE.apply()});return}
   try{apply(JSON.parse(localStorage.getItem('shiru.appearance.v1')))}catch(_){/* no storage or bad JSON: keep defaults */}},
  save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity};
   const bridge=window.shiru;
@@ -647,8 +647,11 @@ function setAppearanceRange(k,v){v=+v;if(!Number.isFinite(v))return;const min=k=
 /* MUTE: timed or indefinite; banners suppressed, history + badge still update */
 const mleft=()=>{if(!S.muteUntil)return'until you unmute';const m=Math.max(1,Math.ceil((S.muteUntil-now())/6e4));return(m>=60?(m/60|0)+'h '+m%60+'m':m+'m')+' left'};
 const muteBar=()=>S.dnd?`<div class="mute"><span>${ic('moon',14,'#38BDF8')} Muted · <span id="mleft">${mleft()}</span></span><button class="tb" data-a="unmute">Unmute</button></div>`:S.muteMenu?`<div class="mute chips">${[[15,'15 min'],[60,'1 hour'],[480,'8 hours'],[0,'Until I turn it off']].map(o=>`<button class="tb" data-a="mute" data-id="${o[0]}">${o[1]}</button>`).join('')}</div>`:'';
-function setMute(m){S.dnd=true;S.muteUntil=m?now()+m*6e4:0;S.muteMenu=false;S.q=[];S.more=0;dismissBanner(false);toast(m?'Muted for '+(m>=60?m/60+' h':m+' min'):'Muted until you turn it off');refresh()}
-function unmute(){S.dnd=false;S.muteUntil=0;S.muteMenu=false;toast('Notifications unmuted');refresh()}
+function saveDnd(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({notifications:{dnd:S.dnd,mutedUntil:S.muteUntil}}).catch(()=>{})}
+/* applies DND from the settings store (startup + live changes from other windows) */
+function applyDnd(n){if(!n||typeof n!=='object')return;S.dnd=!!n.dnd;S.muteUntil=Number.isFinite(+n.mutedUntil)?Math.max(0,+n.mutedUntil):0;if(S.dnd&&S.muteUntil&&now()>=S.muteUntil){S.dnd=false;S.muteUntil=0}refresh()}
+function setMute(m){S.dnd=true;S.muteUntil=m?now()+m*6e4:0;S.muteMenu=false;S.q=[];S.more=0;dismissBanner(false);toast(m?'Muted for '+(m>=60?m/60+' h':m+' min'):'Muted until you turn it off');saveDnd();refresh()}
+function unmute(){S.dnd=false;S.muteUntil=0;S.muteMenu=false;toast('Notifications unmuted');saveDnd();refresh()}
 /* ===== STORAGE + BLUETOOTH INSIGHT + LIVE SIM ===== */
 const fmtGB=v=>v>=1000?(v/1000).toFixed(2)+' TB':v.toFixed(1)+' GB';
 const drCol=p=>p>90?'#EF4444':'#38BDF8';
@@ -756,7 +759,7 @@ const tg=k=>{if(k==='lock'&&window.shiru&&window.shiru.onLockState)return;S[k]=!
   /* lock is a screen lock: the island goes away, so open surfaces must not stay active
      behind it (their overlays would keep capturing clicks over a hidden island) */
   if(S.lock){clearTimeout(banT);if(S.panel)closePanel();if(S.banner)dismissBanner(false)}else showBanner()}
- if(k==='share'&&S.banner)renderBanner();if(k==='rm')document.body.classList.toggle('rm',S.rm);if(k==='dbgStrip')$('#strip').classList.toggle('dbg',S.dbgStrip);refresh()};
+ if(k==='share'&&S.banner)renderBanner();if(k==='rm')document.body.classList.toggle('rm',S.rm);if(k==='dbgStrip')$('#strip').classList.toggle('dbg',S.dbgStrip);if(k==='dnd')saveDnd();refresh()};
 /* ===== NEW: system status, device detail, seek/volume drag, focus ===== */
 const batSvg=()=>{const y=S.sys;if(!y.hasBattery)return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x=".7" y=".7" width="18" height="10.6" rx="3" fill="none" stroke="#FFFFFF" stroke-opacity=".6"/><rect x="2.5" y="2.5" width="14" height="7" rx="1.5" fill="#FFFFFF" style="opacity:.85"/><path d="M20.5 4v4" stroke="#FFFFFF" stroke-opacity=".6" stroke-linecap="round"/><path d="M10.5 2.5L7.5 6.5h2.5l-.5 3 3-4H10z" fill="#111827"/></svg>`;const c=y.chg?'#00D100':y.bat<=15?'#EF4444':'#FFFFFF',w=Math.round(y.bat/100*14);return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x=".7" y=".7" width="18" height="10.6" rx="3" fill="none" stroke="${c}" stroke-opacity=".6"/><rect x="2.5" y="2.5" width="${w}" height="7" rx="1.5" fill="${c}" style="transition:width .6s"/><path d="M20.5 4v4" stroke="${c}" stroke-opacity=".6" stroke-linecap="round"/>${y.chg?'<path d="M10.5 2.5L7.5 6.5h2.5l-.5 3 3-4H10z" fill="#111827"/>':''}</svg><span>${y.bat}%</span>`};
 setInterval(()=>{if(window.shiru&&window.shiru.onSysState)return;const y=S.sys;y.bat=Math.max(3,Math.min(100,y.bat+(y.chg?1:-1)));chrome();patchPanel()},10000);

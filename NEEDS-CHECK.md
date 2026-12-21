@@ -4,6 +4,7 @@ The automated harness (`npm test`) renders `renderer/index.html` offscreen with
 mock data. Everything below needs you to try it on the real island.
 
 ## Current
+- Mute persistence: mute for 15 min, restart the island (systemctl --user restart shiru-island) and confirm it stays muted and unmutes when the time is up; mute indefinitely, restart, confirm it is still muted.
 - Transfers Open: with a finished download in ~/Downloads, click Open and confirm the default app opens the file (the daemon only ever opens paths inside ~/Downloads).
 - General preferences + seek arrows: flip 12-hour clock / long date / reduced motion in the settings window and confirm the island updates live and keeps them after a restart; with the media panel focused on the seek slider, press ArrowLeft/Right and confirm the player actually seeks.
 - Focus timer (table card): start a session, check the countdown pill and the table countdown tick live, that notifications are held meanwhile (critical ones still show), and that the completion summary fires when it ends. Also try clicking a history row for an app with a default action.

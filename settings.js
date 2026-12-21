@@ -21,6 +21,10 @@ const DEFAULTS = Object.freeze({
     longDate: false, // weekday + month spelled out
     reducedMotion: false, // no animations
   }),
+  notifications: Object.freeze({
+    dnd: false, // do not disturb
+    mutedUntil: 0, // epoch ms; 0 with dnd = muted until turned off
+  }),
 });
 
 const ACCENT_RE = /^#[0-9a-f]{6}$/i;
@@ -105,6 +109,15 @@ function normalize(raw) {
   for (const key of ['h12', 'longDate', 'reducedMotion']) {
     const b = bool(g[key], 'general.' + key);
     if (b !== undefined) value.general[key] = b;
+  }
+
+  const nt = group('notifications');
+  const dnd = bool(nt.dnd, 'notifications.dnd');
+  if (dnd !== undefined) value.notifications.dnd = dnd;
+  if (nt.mutedUntil !== undefined) {
+    const n = typeof nt.mutedUntil === 'number' ? nt.mutedUntil : NaN;
+    if (!Number.isFinite(n) || n < 0) warnings.push(`notifications.mutedUntil ${show(nt.mutedUntil)} is not a timestamp; using default`);
+    else value.notifications.mutedUntil = Math.floor(n);
   }
 
   return { value, warnings };

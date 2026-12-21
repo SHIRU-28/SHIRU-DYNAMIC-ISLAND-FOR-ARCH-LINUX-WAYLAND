@@ -149,3 +149,13 @@ test('general booleans are validated', () => {
   assert.strictEqual(mixed.value.appearance.glow, 90);
   assert.deepStrictEqual(mixed.value.general, { h12: false, longDate: false, reducedMotion: false });
 });
+
+test('notifications group is validated', () => {
+  const { value } = normalize({ notifications: { dnd: true, mutedUntil: 1234567890.7 } });
+  assert.strictEqual(value.notifications.dnd, true);
+  assert.strictEqual(value.notifications.mutedUntil, 1234567890);
+  const bad = normalize({ notifications: { dnd: 'yes', mutedUntil: -5 } });
+  assert.strictEqual(bad.value.notifications.dnd, false);
+  assert.strictEqual(bad.value.notifications.mutedUntil, 0);
+  assert.strictEqual(bad.warnings.filter((w) => /notifications\./.test(w)).length, 2);
+});
