@@ -77,6 +77,8 @@ a:hover{text-decoration:underline}
 .tog .tt span{color:var(--t3);font-size:11.5px}
 .seg{display:flex;gap:8px}
 .seg .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.kin{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:8px 12px;font:inherit;outline:none}
+.kin:focus{border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -91,6 +93,7 @@ a:hover{text-decoration:underline}
       <button data-nav="notif"><span class="dot"></span>Notifications</button>
       <button data-nav="appearance"><span class="dot"></span>Appearance</button>
       <button data-nav="pill"><span class="dot"></span>Pill</button>
+      <button data-nav="keys"><span class="dot"></span>Shortcuts</button>
       <button data-nav="table"><span class="dot"></span>Table</button>
       <button data-nav="backup"><span class="dot"></span>Backup</button>
       <button data-nav="about"><span class="dot"></span>About</button>
@@ -189,6 +192,28 @@ a:hover{text-decoration:underline}
         </div>
       </section>
 
+      <section data-sec="keys">
+        <h2>Shortcuts</h2>
+        <div class="card">
+          <div class="ctl" data-search="shortcuts keys global hotkey enable">
+            <div class="tog"><div class="tt"><b>Global shortcuts</b><span>Work anywhere on the desktop</span></div><input class="sw2" type="checkbox" data-sc="enabled" aria-label="Global shortcuts"></div>
+          </div>
+          <div class="ctl" data-search="mute shortcut key do not disturb">
+            <div class="lbl"><b>Mute notifications</b></div>
+            <input class="kin" type="text" data-sc="mute" aria-label="Mute shortcut" placeholder="Control+Alt+M">
+          </div>
+          <div class="ctl" data-search="table shortcut key open">
+            <div class="lbl"><b>Open the table</b></div>
+            <input class="kin" type="text" data-sc="table" aria-label="Table shortcut" placeholder="Control+Alt+I">
+          </div>
+          <div class="ctl" data-search="focus shortcut key timer">
+            <div class="lbl"><b>Start/stop focus</b></div>
+            <input class="kin" type="text" data-sc="focus" aria-label="Focus shortcut" placeholder="Control+Alt+F">
+          </div>
+          <div class="hint">Electron accelerator syntax, e.g. Control+Alt+M. A shortcut the desktop already uses will not register (check the island log).</div>
+        </div>
+      </section>
+
       <section data-sec="table">
         <h2>Table</h2>
         <div class="card">
@@ -263,6 +288,7 @@ let face='full';
 let popts={offsetY:0,hideDelay:1000};
 let pwidgets={sysmon:false,clipboard:false};
 let qstate={enabled:false,from:'22:00',to:'08:00'};
+let scstate={enabled:true,mute:'Control+Alt+M',table:'Control+Alt+I',focus:'Control+Alt+F'};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function apply(v,{write=false}={}){
@@ -316,6 +342,16 @@ function applyQuiet(q,{write=false}={}){
   for(const k of ['from','to'])if(typeof q[k]==='string'&&tre.test(q[k]))qstate[k]=q[k];
   paintQuiet();
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({notifications:{quiet:{...qstate}}});
+}
+function applyShortcuts(sc,{write=false}={}){
+  if(!sc||typeof sc!=='object')return;
+  if(typeof sc.enabled==='boolean')scstate.enabled=sc.enabled;
+  for(const k of ['mute','table','focus'])if(typeof sc[k]==='string'&&sc[k])scstate[k]=sc[k];
+  paintShortcuts();
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({shortcuts:{...scstate}});
+}
+function paintShortcuts(){
+  document.querySelectorAll('[data-sc]').forEach(i=>{const k=i.dataset.sc;if(k==='enabled')i.checked=!!scstate.enabled;else i.value=scstate[k]});
 }
 function paintQuiet(){
   document.querySelectorAll('[data-q]').forEach(i=>{const k=i.dataset.q;if(k==='enabled')i.checked=!!qstate.enabled;else i.value=qstate[k]});
@@ -414,9 +450,10 @@ document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',(
 document.querySelectorAll('[data-p]').forEach(i=>i.addEventListener('input',()=>applyPillOpts({[i.dataset.p]:+i.value},{write:true})));
 document.querySelectorAll('[data-w]').forEach(i=>i.addEventListener('change',()=>applyPillWidgets({[i.dataset.w]:i.checked},{write:true})));
 document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=>applyQuiet({[i.dataset.q]:i.dataset.q==='enabled'?i.checked:i.value},{write:true})));
+document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()=>applyShortcuts({[i.dataset.sc]:i.dataset.sc==='enabled'?i.checked:i.value.trim()},{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet)});}
-else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();}
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts)});}
+else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
 </script>
 </body>
 </html>

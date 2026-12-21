@@ -33,6 +33,12 @@ const DEFAULTS = Object.freeze({
       to: '08:00',
     }),
   }),
+  shortcuts: Object.freeze({
+    enabled: true, // register the global shortcuts below
+    mute: 'Control+Alt+M', // toggle notification mute
+    table: 'Control+Alt+I', // open the table
+    focus: 'Control+Alt+F', // start/stop a 25 min focus session
+  }),
   pill: Object.freeze({
     face: 'full', // full | minimal | media | auto (renderer knows the list)
     offsetY: 0, // -20..40 px from the top edge
@@ -141,6 +147,17 @@ function normalize(raw) {
   for (const key of ['h12', 'longDate', 'reducedMotion']) {
     const b = bool(g[key], 'general.' + key);
     if (b !== undefined) value.general[key] = b;
+  }
+
+  const sc = group('shortcuts');
+  for (const key of ['enabled']) {
+    const b = bool(sc[key], 'shortcuts.' + key);
+    if (b !== undefined) value.shortcuts[key] = b;
+  }
+  for (const key of ['mute', 'table', 'focus']) {
+    if (sc[key] === undefined) continue;
+    if (typeof sc[key] === 'string' && sc[key].length > 0 && sc[key].length <= 40) value.shortcuts[key] = sc[key];
+    else warnings.push(`shortcuts.${key} ${show(sc[key])} is not an accelerator; using default`);
   }
 
   const pl = group('pill');

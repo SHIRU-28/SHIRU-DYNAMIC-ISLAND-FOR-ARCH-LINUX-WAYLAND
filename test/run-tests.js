@@ -328,6 +328,26 @@ async function main() {
   })()`);
   check('quiet hours suppress the banner but keep history', quietFacts.quiet && quietFacts.historyGrew && !quietFacts.banner, JSON.stringify(quietFacts));
 
+  // global-shortcut actions handled by the renderer
+  const scFacts = await win.webContents.executeJavaScript(`(() => {
+    closePanel(); const savedTimer = S.timer; S.timer = null;
+    handleShortcut({ action: 'table' });
+    const table = S.panel;
+    closePanel();
+    handleShortcut({ action: 'mute' });
+    const muted = S.dnd;
+    handleShortcut({ action: 'mute' });
+    const unmuted = !S.dnd;
+    handleShortcut({ action: 'focus' });
+    const timer = !!S.timer;
+    handleShortcut({ action: 'focus' });
+    const timerOff = !S.timer;
+    document.querySelectorAll('#toast').forEach((t) => t.remove());
+    S.timer = savedTimer; refresh();
+    return { table, muted, unmuted, timer, timerOff };
+  })()`);
+  check('shortcut actions: table, mute toggle, focus toggle', scFacts.table === 'table' && scFacts.muted && scFacts.unmuted && scFacts.timer && scFacts.timerOff, JSON.stringify(scFacts));
+
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {
     applyPillOpts({ offsetY: 30, hideDelay: 2500 });
@@ -393,7 +413,7 @@ async function main() {
   await freeze();
   checkState('settings-window', await capture(win));
   const alive = await win.webContents.executeJavaScript(`({ accents: document.querySelectorAll('#swatches .sw').length, themes: document.querySelectorAll('[data-thm]').length, toggles: document.querySelectorAll('[data-g]').length, navs: document.querySelectorAll('[data-nav]').length })`);
-  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 3 && alive.navs === 7, JSON.stringify(alive));
+  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 3 && alive.navs === 8, JSON.stringify(alive));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
   await sleep(400);

@@ -89,6 +89,10 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Settings file: `~/.config/shiru-island/settings.json`, defaults, validation/clamping, atomic writes, reset, import/export, change events. `node --test test/settings.test.js`
 - Mute/DND survives island restarts (persisted in the settings store); it is island-local, not system DND. `node --test test/settings.test.js` / manual
 
+## Shortcuts
+- Global shortcuts (on by default): mute notifications, open the table, start/stop a 25 min focus session. Editable accelerators in the settings window's Shortcuts section, persisted (`shortcuts`). `npm test` (action handling) / manual: press the keys
+- A shortcut the desktop already owns will not register - the island log says so.
+
 ## Daemons & integrations
 - systemd user service (Restart=always) - installed copy only; the loop never touches it. manual
 - Setup script, KWin window rule, AUR packaging. manual

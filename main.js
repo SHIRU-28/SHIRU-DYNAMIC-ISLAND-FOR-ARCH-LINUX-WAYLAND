@@ -1,4 +1,4 @@
-const { app, BrowserWindow, screen, ipcMain } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, globalShortcut } = require('electron');
 const path = require('path');
 
 /* Phase 7: log-only global guards. A rejected D-Bus/subprocess/async call or a
@@ -359,6 +359,7 @@ app.whenReady().then(() => {
         }
     }
     app.on('before-quit', stopDaemons);
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
     win.webContents.on('did-finish-load', () => {
         for (const name of DAEMONS) {
             try { require('./daemon/' + name).init(win.webContents); }
@@ -376,6 +377,27 @@ app.whenReady().then(() => {
         };
         configureDaemons(settings.get());
         settings.onChange(configureDaemons);
+        /* global shortcuts: re-registered on every settings change */
+        const registerShortcuts = (value) => {
+            try { globalShortcut.unregisterAll(); } catch (e) {}
+            const sc = (value && value.shortcuts) || {};
+            if (!sc.enabled) return;
+            for (const action of ['mute', 'table', 'focus']) {
+                const acc = sc[action];
+                if (!acc) continue;
+                try {
+                    const ok = globalShortcut.register(acc, () => {
+                        if (win && !win.isDestroyed()) win.webContents.send('shiru:shortcut', { action });
+                    });
+                    if (!ok) console.log('[main] shortcut not available:', action, acc);
+                } catch (e) {
+                    console.log('[main] shortcut failed:', action, acc, '-', e.message);
+                }
+            }
+            console.log('[main] shortcuts registered:', globalShortcut.getAccelerators ? JSON.stringify(Object.keys(globalShortcut.getAccelerators())) : '');
+        };
+        registerShortcuts(settings.get());
+        settings.onChange(registerShortcuts);
     });
 
     // ── Click-through (Phase 4E-1.7, input-shape fix in Phase 7) ─────────────

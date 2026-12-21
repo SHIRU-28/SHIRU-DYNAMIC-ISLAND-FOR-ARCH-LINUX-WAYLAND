@@ -257,3 +257,12 @@ test('quiet hours are validated', () => {
   const bad = normalize({ notifications: { quiet: 'nope' } });
   assert.strictEqual(bad.value.notifications.quiet.enabled, false);
 });
+
+test('shortcut accelerators are validated', () => {
+  const { value, warnings } = normalize({ shortcuts: { enabled: false, mute: 'Control+Shift+X', table: '', focus: 42 } });
+  assert.strictEqual(value.shortcuts.enabled, false);
+  assert.strictEqual(value.shortcuts.mute, 'Control+Shift+X');
+  assert.strictEqual(value.shortcuts.table, 'Control+Alt+I');
+  assert.strictEqual(value.shortcuts.focus, 'Control+Alt+F');
+  assert.strictEqual(warnings.filter((w) => /shortcuts\./.test(w)).length, 2);
+});
