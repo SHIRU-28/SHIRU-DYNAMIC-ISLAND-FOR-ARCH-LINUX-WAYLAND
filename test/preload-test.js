@@ -24,6 +24,12 @@ Math.random = () => {
 // screenshots race each other; one-shot timeouts still run so layout settles
 window.setInterval = () => 0;
 
+// WAAPI animations (element.animate) are not covered by the CSS freeze and
+// would race the captures: make them instant no-ops.
+Element.prototype.animate = function () {
+  return { finished: Promise.resolve(), cancel() {}, play() {}, pause() {}, onfinish: null, oncancel: null };
+};
+
 window.__testErrors = [];
 window.addEventListener('error', (e) => window.__testErrors.push(String(e.message)));
 window.addEventListener('unhandledrejection', (e) => window.__testErrors.push(String(e.reason)));
