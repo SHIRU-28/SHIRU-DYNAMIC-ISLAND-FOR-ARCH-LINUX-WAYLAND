@@ -32,7 +32,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Banner with avatar, title, body, 5s countdown; hover pauses, critical stays. `npm test` (banner)
 - Banner actions + default action; X dismiss; drag >30px to dismiss; long body scrolls with the wheel. manual
 - Grouping of same-app notifications within 3s, queue max 3 + "and N more". manual
-- Notification center: history (100), actions, per-row X, Delete/Backspace on focused row, clear all + Undo. `npm test` (panel-notifications)
+- Notification center: history (100), actions, per-row X, Delete/Backspace on focused row, clear all + Undo, relative times refresh live. `npm test` (panel-notifications + DOM check)
 - Mute/DND (15m, 1h, 8h or indefinite), bell middle-click; history still updates. manual
 - Quiet hours: a daily time range (crossing midnight allowed) with no banners - history still fills and the bell shows the moon. In the settings window's Notifications section, persisted (`notifications.quiet`). `npm test` (DOM check) / manual
 - Unread badge (caps 9+), clears 1s after opening the panel. `npm test` / manual

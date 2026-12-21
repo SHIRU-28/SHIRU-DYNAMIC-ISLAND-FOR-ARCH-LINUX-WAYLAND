@@ -1,7 +1,9 @@
 // Preload for the visual test harness: makes the renderer deterministic.
 // Runs in the page's main world (contextIsolation:false, sandbox:false) so
 // the page scripts see the frozen clock and seeded random numbers.
-const FIXED = new Date(2026, 5, 15, 10, 24, 0).getTime(); // 15 Jun 2026, 10:24 local
+let FIXED = new Date(2026, 5, 15, 10, 24, 0).getTime(); // 15 Jun 2026, 10:24 local
+// tests can advance the frozen clock: __setTestNow(ms)
+window.__setTestNow = (ms) => { FIXED = ms };
 const RealDate = Date;
 class FrozenDate extends RealDate {
   constructor(...args) {

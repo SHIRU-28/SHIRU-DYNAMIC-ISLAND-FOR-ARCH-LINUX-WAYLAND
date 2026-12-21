@@ -348,6 +348,22 @@ async function main() {
   })()`);
   check('shortcut actions: table, mute toggle, focus toggle', scFacts.table === 'table' && scFacts.muted && scFacts.unmuted && scFacts.timer && scFacts.timerOff, JSON.stringify(scFacts));
 
+  // relative times ("now" -> "1h ago") refresh while a panel stays open
+  await win.webContents.executeJavaScript(`togglePanel('notif'); true`);
+  await sleep(SETTLE);
+  const relFacts = await win.webContents.executeJavaScript(`(() => {
+    const el = document.querySelector('#pnc [data-rel]');
+    const before = el.textContent;
+    __setTestNow(Date.now() + 61 * 60 * 1000);
+    patchPanel();
+    const after = el.textContent;
+    __setTestNow(Date.now() - 61 * 60 * 1000);
+    patchPanel();
+    closePanel();
+    return { before, after };
+  })()`);
+  check('relative times update while the panel is open', relFacts.before === 'now' && relFacts.after === '1h ago', JSON.stringify(relFacts));
+
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {
     applyPillOpts({ offsetY: 30, hideDelay: 2500 });
