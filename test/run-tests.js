@@ -185,6 +185,10 @@ async function main() {
   await freeze();
   checkState('settings-window', await capture(win));
 
+  await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
+  await sleep(400);
+  checkState('settings-window-appearance', await capture(win));
+
   await win.webContents.executeJavaScript(`(() => {
     const q = document.querySelector('#q');
     q.value = 'glow';

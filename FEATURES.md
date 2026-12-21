@@ -63,7 +63,8 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Lock: hides while locked, returns on unlock. manual: loginctl lock-session
 
 ## Settings
-- Settings window: separate, normal, resizable window (sidebar, search, live preview of the pill, import/export/reset). `npm test` (settings-window, settings-window-search); live apply manual
+- Settings window: separate, normal, resizable window (sidebar, search, live preview of the pill, import/export/reset). `npm test` (settings-window, settings-window-appearance, settings-window-search); live apply manual
+- General preferences: 12-hour clock, long date, reduced motion - in the settings window, applied live to the island. `npm test` (settings-window) / manual
 - Appearance (accent, glow, pill opacity) applies live and persists through the main-process settings store. `node --test test/settings.test.js` + manual
 - Settings file: `~/.config/shiru-island/settings.json`, defaults, validation/clamping, atomic writes, reset, import/export, change events. `node --test test/settings.test.js`
 - Mute/DND duration is session-only (not persisted). manual
@@ -84,8 +85,7 @@ These exist in code but nothing in the UI reaches them - the loop fixes them
 before they can be listed as features:
 - Notification history row click sends the app's default action only when the app provides one; otherwise it just logs.
 - Transfers "Open" only logs; Cancel does nothing for `~/Downloads` rows.
-- Seek slider keyboard arrows move the thumb without sending a seek.
-- Dead toggles in code with no UI: 12h clock, long date, reduced motion, share mode, debug strip.
+- Dead toggles in code with no UI: share mode, debug strip.
 - Bluetooth connect / adapter on-off are supported by the daemon but no button exposes them.
 - Mute is island-local and resets when the island restarts.
 - System panel "time left" is a heuristic, not UPower data.

@@ -61,11 +61,20 @@ textarea:focus{border-color:var(--accent)}
 .mini::before{content:'';position:absolute;inset:-1px;border-radius:inherit;border:1.5px solid var(--accent);opacity:calc(var(--glow-op) * .9);pointer-events:none}
 .mini::after{content:'';position:absolute;inset:-14px;border-radius:36px;background:radial-gradient(closest-side,var(--accent),transparent 72%);opacity:calc(var(--glow-op) * .35);filter:blur(10px);z-index:-1;pointer-events:none;animation:breathe 3.4s ease-in-out infinite}
 @keyframes breathe{50%{opacity:calc(var(--glow-op) * .12)}}
+.mini.rm::after,.mini.rm *{animation:none!important}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;color:var(--t2)}
 .kv b{color:var(--t1);font-weight:500}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 .empty{padding:30px 6px;color:var(--t3);text-align:center}
+.sw2{position:relative;width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.14);appearance:none;-webkit-appearance:none;cursor:pointer;transition:background .18s;outline:none;flex:none}
+.sw2::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s var(--sp)}
+.sw2:checked{background:color-mix(in srgb,var(--accent) 62%,transparent)}
+.sw2:checked::after{transform:translateX(16px)}
+.sw2:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.tog .tt b{display:block;font-weight:600;font-size:13px}
+.tog .tt span{color:var(--t3);font-size:11.5px}
 </style>
 </head>
 <body>
@@ -76,17 +85,33 @@ a:hover{text-decoration:underline}
   </header>
   <div id="main">
     <nav aria-label="Settings sections">
-      <button data-nav="appearance" aria-current="true"><span class="dot"></span>Appearance</button>
+      <button data-nav="general" aria-current="true"><span class="dot"></span>General</button>
+      <button data-nav="appearance"><span class="dot"></span>Appearance</button>
       <button data-nav="backup"><span class="dot"></span>Backup</button>
       <button data-nav="about"><span class="dot"></span>About</button>
       <div class="foot">Changes apply live.</div>
     </nav>
     <div id="content">
       <div class="preview" aria-hidden="true">
-        <div class="mini"><span class="bell"></span><b>10:24</b><span class="sub">Mon, Jun 15</span></div>
+        <div class="mini" id="mini"><span class="bell"></span><b id="mp-time">10:24</b><span class="sub" id="mp-date">Mon, Jun 15</span></div>
       </div>
 
-      <section data-sec="appearance" class="on">
+      <section data-sec="general" class="on">
+        <h2>General</h2>
+        <div class="card">
+          <div class="ctl" data-search="12-hour clock time format h12">
+            <div class="tog"><div class="tt"><b>12-hour clock</b><span>Show 10:24 PM instead of 22:24</span></div><input class="sw2" type="checkbox" data-g="h12" aria-label="12-hour clock"></div>
+          </div>
+          <div class="ctl" data-search="long date weekday month">
+            <div class="tog"><div class="tt"><b>Long date</b><span>Monday, June 15 instead of Mon, Jun 15</span></div><input class="sw2" type="checkbox" data-g="longDate" aria-label="Long date"></div>
+          </div>
+          <div class="ctl" data-search="reduced motion animation accessibility">
+            <div class="tog"><div class="tt"><b>Reduced motion</b><span>Turn off animations and transitions</span></div><input class="sw2" type="checkbox" data-g="reducedMotion" aria-label="Reduced motion"></div>
+          </div>
+        </div>
+      </section>
+
+      <section data-sec="appearance">
         <h2>Appearance</h2>
         <div class="card">
           <div class="ctl" data-search="accent color theme swatch">
@@ -144,8 +169,10 @@ a:hover{text-decoration:underline}
 <script>
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
 const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100};
+const GDEFAULTS={h12:false,longDate:false,reducedMotion:false};
 const bridge=window.shiru;
 let cur={...DEFAULTS};
+let gen={...GDEFAULTS};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function apply(v,{write=false}={}){
@@ -160,6 +187,18 @@ function apply(v,{write=false}={}){
 function push(){
   if(bridge&&bridge.setSettings)bridge.setSettings({appearance:{...cur}});
 }
+function applyGeneral(g,{write=false}={}){
+  if(!g||typeof g!=='object')return;
+  for(const k of Object.keys(GDEFAULTS))if(typeof g[k]==='boolean')gen[k]=g[k];
+  paintGeneral();
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({general:{...gen}});
+}
+function paintGeneral(){
+  document.querySelectorAll('[data-g]').forEach(i=>{i.checked=!!gen[i.dataset.g]});
+  document.querySelector('#mp-time').textContent=gen.h12?'10:24 AM':'10:24';
+  document.querySelector('#mp-date').textContent=gen.longDate?'Monday, June 15':'Mon, Jun 15';
+  document.querySelector('#mini').classList.toggle('rm',gen.reducedMotion);
+}
 function paint(){
   const r=document.documentElement.style;
   r.setProperty('--accent',cur.accent);
@@ -170,7 +209,7 @@ function paint(){
     i.value=val;i.style.setProperty('--v',(val-min)/(100-min)*100+'%');
     const l=$(`[data-v="${k}"]`);if(l)l.textContent=val+(k==='pill'?'%':'')});
   if(bridge&&bridge.exportSettings)bridge.exportSettings().then(t=>{$('#exp').value=t}).catch(()=>{});
-  else $('#exp').value=JSON.stringify({version:1,appearance:{...cur}},null,2)+'\n';
+  else $('#exp').value=JSON.stringify({version:1,appearance:{...cur},general:{...gen}},null,2)+'\n';
 }
 
 /* controls */
@@ -181,12 +220,12 @@ $('#doimp').addEventListener('click',async()=>{
   const t=$('#imp').value.trim();if(!t){$('#impmsg').className='msg err';$('#impmsg').textContent='Paste JSON first.';return}
   try{
     if(bridge&&bridge.importSettings){const s=await bridge.importSettings(t);apply(s&&s.appearance);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
-    else{const v=JSON.parse(t);apply(v&&v.appearance);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
+    else{const v=JSON.parse(t);apply(v&&v.appearance);applyGeneral(v&&v.general);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
   }catch(err){$('#impmsg').className='msg err';$('#impmsg').textContent=String(err&&err.message||'Import failed.').replace(/^Error invoking remote method '[^']+': /,'')}
 });
 $('#doreset').addEventListener('click',async()=>{
-  if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();apply(s&&s.appearance)}
-  else apply({...DEFAULTS});
+  if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();apply(s&&s.appearance);applyGeneral(s&&s.general)}
+  else{apply({...DEFAULTS});applyGeneral({...GDEFAULTS})}
   $('#impmsg').className='msg ok';$('#impmsg').textContent='Reset to defaults.';
 });
 
@@ -203,8 +242,9 @@ $('#q').addEventListener('input',()=>{
 });
 
 /* live settings: bridge in the real app, in-memory defaults in the browser/test */
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>apply(s&&s.appearance)).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>apply(s&&s.appearance));}
-else paint();
+document.querySelectorAll('[data-g]').forEach(i=>i.addEventListener('change',()=>applyGeneral({[i.dataset.g]:i.checked},{write:true})));
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general)});}
+else{paint();paintGeneral();}
 </script>
 </body>
 </html>

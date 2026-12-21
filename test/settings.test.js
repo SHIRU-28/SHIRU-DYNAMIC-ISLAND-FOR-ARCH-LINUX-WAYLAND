@@ -136,3 +136,16 @@ test('a failed write leaves the stored value unchanged', { skip: process.getuid 
   assert.strictEqual(s.get().appearance.glow, 40);
   assert.deepStrictEqual(fs.readdirSync(dir), ['settings.json']);
 });
+
+test('general booleans are validated', () => {
+  const { value, warnings } = normalize({ general: { h12: true, longDate: 'yes', reducedMotion: 1, extra: 2 } });
+  assert.strictEqual(value.general.h12, true);
+  assert.strictEqual(value.general.longDate, false);
+  assert.strictEqual(value.general.reducedMotion, false);
+  assert.strictEqual(warnings.filter((w) => /not a boolean/.test(w)).length, 2);
+  assert.ok(warnings.some((w) => /general.extra/.test(w)));
+  // a broken group falls back without touching the others
+  const mixed = normalize({ appearance: { glow: 90 }, general: 'nope' });
+  assert.strictEqual(mixed.value.appearance.glow, 90);
+  assert.deepStrictEqual(mixed.value.general, { h12: false, longDate: false, reducedMotion: false });
+});

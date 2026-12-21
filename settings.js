@@ -16,6 +16,11 @@ const DEFAULTS = Object.freeze({
     glow: 35, // 0..100 glow intensity
     pillOpacity: 100, // 60..100 pill background opacity
   }),
+  general: Object.freeze({
+    h12: false, // 12-hour clock
+    longDate: false, // weekday + month spelled out
+    reducedMotion: false, // no animations
+  }),
 });
 
 const ACCENT_RE = /^#[0-9a-f]{6}$/i;
@@ -55,14 +60,19 @@ function normalize(raw) {
   for (const key of Object.keys(raw)) {
     if (!Object.prototype.hasOwnProperty.call(DEFAULTS, key)) warnings.push(`ignoring unknown setting "${key}"`);
   }
-  if (raw.appearance !== undefined && !isObject(raw.appearance)) {
-    warnings.push('appearance is not an object; using defaults');
-    return { value, warnings };
-  }
-  const a = raw.appearance || {};
-  for (const key of Object.keys(a)) {
-    if (!Object.prototype.hasOwnProperty.call(DEFAULTS.appearance, key)) warnings.push(`ignoring unknown setting "appearance.${key}"`);
-  }
+  // one object per settings group; unknown keys inside a group are dropped
+  const group = (key) => {
+    if (raw[key] === undefined) return {};
+    if (!isObject(raw[key])) {
+      warnings.push(`${key} is not an object; using defaults`);
+      return {};
+    }
+    for (const k of Object.keys(raw[key])) {
+      if (!Object.prototype.hasOwnProperty.call(DEFAULTS[key], k)) warnings.push(`ignoring unknown setting "${key}.${k}"`);
+    }
+    return raw[key];
+  };
+  const a = group('appearance');
 
   if (a.accent !== undefined) {
     if (typeof a.accent === 'string' && ACCENT_RE.test(a.accent)) value.appearance.accent = a.accent.toUpperCase();
@@ -84,6 +94,18 @@ function normalize(raw) {
   if (glow !== undefined) value.appearance.glow = glow;
   const pill = num(a.pillOpacity, 60, 100, 'appearance.pillOpacity');
   if (pill !== undefined) value.appearance.pillOpacity = pill;
+
+  const g = group('general');
+  const bool = (v, name) => {
+    if (v === undefined) return undefined;
+    if (typeof v === 'boolean') return v;
+    warnings.push(`${name} ${show(v)} is not a boolean; using default`);
+    return undefined;
+  };
+  for (const key of ['h12', 'longDate', 'reducedMotion']) {
+    const b = bool(g[key], 'general.' + key);
+    if (b !== undefined) value.general[key] = b;
+  }
 
   return { value, warnings };
 }

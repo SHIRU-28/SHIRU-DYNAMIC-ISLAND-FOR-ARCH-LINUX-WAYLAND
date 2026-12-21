@@ -4,6 +4,7 @@ The automated harness (`npm test`) renders `renderer/index.html` offscreen with
 mock data. Everything below needs you to try it on the real island.
 
 ## Current
+- General preferences + seek arrows: flip 12-hour clock / long date / reduced motion in the settings window and confirm the island updates live and keeps them after a restart; with the media panel focused on the seek slider, press ArrowLeft/Right and confirm the player actually seeks.
 - Focus timer (table card): start a session, check the countdown pill and the table countdown tick live, that notifications are held meanwhile (critical ones still show), and that the completion summary fires when it ends. Also try clicking a history row for an app with a default action.
 - Settings store (b3f74bf): the main-process side is verified headless (the app
   creates ~/.config/shiru-island/settings.json with defaults), and the module is
