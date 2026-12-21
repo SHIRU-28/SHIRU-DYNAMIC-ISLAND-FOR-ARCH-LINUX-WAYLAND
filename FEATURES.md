@@ -49,7 +49,7 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Animated page flip, height/width glide, Esc/×/same icon closes. manual
 - Storage panel: per-volume card, % bar (red >90%), total free. manual: compare `df -h`
 - System panel: battery/charging/time estimate, Wi-Fi SSID/signal, VPN. `npm test` (panel-system)
-- Bluetooth panel: devices with battery, expandable details, disconnect. manual
+- Bluetooth panel: connected + paired-but-disconnected devices, Connect/Disconnect per row, adapter on/off toggle, expandable details. `npm test` (panel-bt) / manual for real hardware
 - Appearance panel: 6 accent swatches, glow, pill opacity, reset. `npm test` (panel-appearance)
 - Privacy panel: active mic/cam/screen rows with app + start time. manual
 - Transfers panel: KIO jobs with progress, Cancel (KIO only), Open (finished). manual
