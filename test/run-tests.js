@@ -408,10 +408,14 @@ async function main() {
     document.querySelector('.trailit[data-id="bt"]').click();
     const after = document.querySelector('.trailit.on').dataset.id;
     const shown = document.querySelector('#pnc .tcard.on').id;
+    /* arrow keys move + activate within the rail */
+    document.querySelector('.trailit.on').focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    const arrowAfter = document.querySelector('.trailit.on').dataset.id;
     closePanel();
-    return { before, after, shown };
+    return { before, after, shown, arrowAfter };
   })()`);
-  check('rail switches the visible section in place', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt', JSON.stringify(railFacts));
+  check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
 
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {

@@ -820,6 +820,13 @@ function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(fals
  if(S.media&&S.media.dur&&(S.panel==='media'||S.panel==='table')){$('#mpos').textContent=mmss(S.media.pos/1000);$('#mbar').style.width=S.media.pos/S.media.dur*100+'%'}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePanel();else if(S.banner)dismissBanner();return}if(!S.panel)return;
  const ae=document.activeElement,k=ae&&ae.dataset&&ae.dataset.a;
+  /* tab pattern: arrows move between the dropdown's rail tabs and activate them */
+  if(ae&&ae.classList&&ae.classList.contains('trailit')&&(e.key==='ArrowDown'||e.key==='ArrowUp')){
+   e.preventDefault();
+   const tabs=[...document.querySelectorAll('.trailit')],i=tabs.indexOf(ae),next=tabs[(i+(e.key==='ArrowDown'?1:-1)+tabs.length)%tabs.length];
+   if(next){next.focus({focusVisible:true});next.click()}
+   return;
+  }
  if((e.key==='Enter'||e.key===' ')&&(k==='dvt'||k==='nrow'||k==='tcol')){e.preventDefault();return ae.click()}
  if((e.key==='Delete'||e.key==='Backspace')&&k==='nrow'){e.preventDefault();dismissNotif(ae.dataset.id);return}
  if(k==='seek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;if(S.media){S.media.pos=Math.max(0,Math.min(S.media.dur,S.media.pos+d*5));paintSeek();if(S.media.dur&&window.shiru&&window.shiru.mediaCommand)window.shiru.mediaCommand('seek',S.media.pos)}return}
