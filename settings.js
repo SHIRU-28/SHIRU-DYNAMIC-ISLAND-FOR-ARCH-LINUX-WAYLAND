@@ -57,6 +57,7 @@ const DEFAULTS = Object.freeze({
     width: 860, // 400..860 px wide table panel (V2 default: a big command table)
     perPage: 0, // 0 = all sections on one page, 2..6 = sections per page
     layouts: Object.freeze({}), // saved presets: name -> { order, hidden, columns, gap }
+    lastSection: '', // section id the rail was last on ('' = first section)
   }),
 });
 
@@ -241,6 +242,10 @@ function normalize(raw) {
       }
       value.table.layouts = out;
     }
+  }
+  if (tb.lastSection !== undefined) {
+    if (typeof tb.lastSection === 'string' && tb.lastSection.length <= 24) value.table.lastSection = tb.lastSection;
+    else warnings.push(`table.lastSection ${show(tb.lastSection)} is not a section id; using default`);
   }
 
   const nt = group('notifications');

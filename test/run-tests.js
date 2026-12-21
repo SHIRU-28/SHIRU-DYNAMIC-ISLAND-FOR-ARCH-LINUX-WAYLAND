@@ -427,6 +427,24 @@ async function main() {
   })()`);
   check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
 
+  // V2 5.5: the dropdown reopens on the section you used last
+  const rememberedFacts = await win.webContents.executeJavaScript(`(() => {
+    TSET.lastSection = '';
+    togglePanel('table', null, 'bt');
+    const opened = document.querySelector('.trailit.on').dataset.id;
+    const persisted = TSET.lastSection;
+    closePanel();
+    S.tsection = null; // a fresh start: only the stored section is left
+    applyTable({ lastSection: 'bt' }); // what the next launch loads from settings
+    togglePanel('table');
+    const reopened = document.querySelector('.trailit.on').dataset.id;
+    closePanel();
+    TSET.lastSection = '';
+    S.tsection = null;
+    return { opened, persisted, reopened };
+  })()`);
+  check('dropdown reopens on the last-used section', rememberedFacts.opened === 'bt' && rememberedFacts.persisted === 'bt' && rememberedFacts.reopened === 'bt', JSON.stringify(rememberedFacts));
+
   // dock quick actions (focus / mute) share the shortcut handlers
   const dockFacts = await win.webContents.executeJavaScript(`(() => {
     togglePanel('table', null, 'notif');
