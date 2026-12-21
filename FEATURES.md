@@ -8,7 +8,8 @@ before each commit - the project only goes up.
 screenshots vs test/baseline). `manual:` = needs a real desktop session.
 
 ## Pill faces
-- Full / Minimal / Media face, picked in the settings window's Pill section and persisted (`pill.face`). `npm test` (pill-minimal, pill-media + DOM checks) / manual
+- Full / Minimal / Media / Auto face, picked in the settings window's Pill section or by scrolling over the pill, persisted (`pill.face`). `npm test` (pill-minimal, pill-media + DOM checks) / manual
+- Auto follows activity: the media face while something plays, full otherwise.
 - Minimal hides the icon row and the date (the pill itself still opens the table); Media shows the current track title instead of the date.
 
 ## Pill and window

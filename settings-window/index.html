@@ -154,8 +154,9 @@ a:hover{text-decoration:underline}
               <button class="btn" data-face="full" aria-pressed="true">Full</button>
               <button class="btn" data-face="minimal" aria-pressed="false">Minimal</button>
               <button class="btn" data-face="media" aria-pressed="false">Media</button>
+              <button class="btn" data-face="auto" aria-pressed="false">Auto</button>
             </div>
-            <div class="hint">Minimal hides the icon row; Media shows the current track instead of the date.</div>
+            <div class="hint">Minimal hides the icon row; Media shows the current track instead of the date; Auto follows playback. Scroll over the pill to cycle them.</div>
           </div>
         </div>
       </section>
@@ -260,7 +261,7 @@ function applyGeneral(g,{write=false}={}){
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({general:{...gen}});
 }
 function applyFace(f,{write=false}={}){
-  if(typeof f==='string'&&['full','minimal','media'].includes(f))face=f;
+  if(typeof f==='string'&&['full','minimal','media','auto'].includes(f))face=f;
   paintFace();
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{face}});
 }

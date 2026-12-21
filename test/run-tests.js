@@ -261,6 +261,26 @@ async function main() {
   await win.webContents.executeJavaScript(`S.media = null; applyPillFace('full'); true`);
   await sleep(400);
 
+  // auto face follows playback; wheel cycles the faces
+  const autoFacts = await win.webContents.executeJavaScript(`(() => {
+    applyPillFace('auto');
+    const before = document.documentElement.dataset.face;
+    S.media = { title: 'X', artist: 'Y', dur: 1000, pos: 1, playing: true }; sync();
+    const after = document.documentElement.dataset.face;
+    S.media = null; sync();
+    return { before, after, back: document.documentElement.dataset.face };
+  })()`);
+  check('auto face follows media', autoFacts.before === 'full' && autoFacts.after === 'media' && autoFacts.back === 'full', JSON.stringify(autoFacts));
+  const wheelFacts = await win.webContents.executeJavaScript(`(() => {
+    applyPillFace('full');
+    const w = (n) => document.querySelector('#pill').dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
+    w(); const a = PSET; w(); const b = PSET;
+    applyPillFace('full');
+    document.querySelectorAll('#toast').forEach((t) => t.remove());
+    return { a, b };
+  })()`);
+  check('wheel over the pill cycles the face', wheelFacts.a === 'minimal' && wheelFacts.b === 'media', JSON.stringify(wheelFacts));
+
   // bluetooth panel: one connected, one paired-but-disconnected device
   await win.webContents.executeJavaScript(`S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },
