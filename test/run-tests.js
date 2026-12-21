@@ -225,7 +225,7 @@ async function main() {
     return { saved, reapplied, chips, afterDelete: Object.keys(TSET.layouts).length };
   })()`);
   check('saved layouts: save, apply and delete', layFacts.saved === 'media' && layFacts.reapplied === 'media' && layFacts.chips === 1 && layFacts.afterDelete === 0, JSON.stringify(layFacts));
-  await win.webContents.executeJavaScript(`S.tedit = false; TSET = { order: [], hidden: [], columns: 2, gap: 16, width: 440, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
+  await win.webContents.executeJavaScript(`S.tedit = true; TSET = { order: [], hidden: [], columns: 2, gap: 16, width: 440, perPage: 0, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
   await sleep(SETTLE);
   checkState('table-columns', await capture(win));
   const colFacts = await win.webContents.executeJavaScript(`(() => {
@@ -241,6 +241,22 @@ async function main() {
   checkState('table-wide', await capture(win));
   const widthFacts = await win.webContents.executeJavaScript(`(() => { const w = getComputedStyle(document.querySelector('#isl')).width; setTableWidth(440); renderPanel(false); return { w }; })()`);
   check('table width setting applies (560px)', widthFacts.w === '560px', JSON.stringify(widthFacts));
+
+  // pages: 3 sections per page, dots switch pages
+  await win.webContents.executeJavaScript(`TSET.perPage = 3; S.tpage = 1; renderPanel(false); true`);
+  await sleep(SETTLE);
+  checkState('table-pages', await capture(win));
+  const pageFacts = await win.webContents.executeJavaScript(`(() => {
+    const cards = () => [...document.querySelectorAll('#pnc .tcard[data-sec]')].map((c) => c.dataset.sec);
+    const dots = document.querySelectorAll('.tpdot').length;
+    const p1 = cards();
+    document.querySelector('.tpdot[data-id="2"]').click();
+    const p2 = cards();
+    TSET.perPage = 0; S.tpage = 1; S.tedit = false; renderPanel(false);
+    return { dots, p1, p2 };
+  })()`);
+  check('paging shows 3 sections per page and the dots switch pages',
+    pageFacts.dots === 4 && pageFacts.p1.length === 3 && pageFacts.p2.length === 3 && pageFacts.p1[0] === 'notif' && pageFacts.p2[0] === 'sys', JSON.stringify(pageFacts));
   await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9, width: 440, layouts: {}, collapsed: [] }; true`);
 
   // island theme applied to the pill
@@ -292,14 +308,14 @@ async function main() {
   const navFacts = await win.webContents.executeJavaScript(`(() => {
     closePanel();
     document.querySelector('#bell').click();
-    const afterBell = S.panel;
+    const afterBell = S.panel + ':' + S.tsection;
     closePanel();
     document.querySelector('#pill').click();
     const afterPill = S.panel;
     closePanel();
     return { afterBell, afterPill };
   })()`);
-  check('icons open their section, the pill opens the table', navFacts.afterBell === 'notif' && navFacts.afterPill === 'table', JSON.stringify(navFacts));
+  check('pill icons open the one dropdown (at their section) and so does the pill', navFacts.afterBell === 'table:notif' && navFacts.afterPill === 'table', JSON.stringify(navFacts));
 
   // auto face follows playback; wheel cycles the faces
   const autoFacts = await win.webContents.executeJavaScript(`(() => {
@@ -373,7 +389,7 @@ async function main() {
 
   // folding a section from its card header
   const foldFacts = await win.webContents.executeJavaScript(`(() => {
-    togglePanel('table');
+    togglePanel('table', null, 'notif');
     const q = () => document.querySelector('#sec-notif .th');
     q().click();
     const folded = { body: !document.querySelector('#sec-notif .tcb'), stored: TSET.collapsed.includes('notif'), aria: q().getAttribute('aria-expanded') };
@@ -383,6 +399,18 @@ async function main() {
     return { folded, unfolded };
   })()`);
   check('card header folds and unfolds a section', foldFacts.folded.body && foldFacts.folded.stored && foldFacts.folded.aria === 'false' && foldFacts.unfolded.body && !foldFacts.unfolded.stored, JSON.stringify(foldFacts));
+
+  // V2: the dropdown's internal rail switches one section at a time, in place
+  const railFacts = await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table', null, 'notif');
+    const before = document.querySelector('.trailit.on').dataset.id;
+    document.querySelector('.trailit[data-id="bt"]').click();
+    const after = document.querySelector('.trailit.on').dataset.id;
+    const shown = document.querySelector('#pnc .tcard.on').id;
+    closePanel();
+    return { before, after, shown };
+  })()`);
+  check('rail switches the visible section in place', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt', JSON.stringify(railFacts));
 
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {

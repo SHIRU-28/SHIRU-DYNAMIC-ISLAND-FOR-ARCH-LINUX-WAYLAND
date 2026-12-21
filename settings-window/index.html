@@ -224,6 +224,10 @@ a:hover{text-decoration:underline}
               <button class="btn" data-col="2" aria-pressed="false">2 columns</button>
             </div>
           </div>
+          <div class="ctl" data-search="pages paging sections per page">
+            <div class="lbl"><b>Sections per page</b><span data-v="perPage"></span></div>
+            <input class="rng" type="range" min="0" max="6" data-t4="perPage" aria-label="Sections per page">
+          </div>
           <div class="ctl" data-search="width size panel wide">
             <div class="lbl"><b>Table width</b><span data-v="twidth"></span></div>
             <input class="rng" type="range" min="400" max="640" step="10" data-t2="width" aria-label="Table width">
@@ -289,6 +293,7 @@ let gen={...GDEFAULTS};
 const TDEFAULTS={columns:1,gap:9};
 let tbl={...TDEFAULTS};
 let twidth=440;
+let tperpage=0;
 let face='full';
 let popts={offsetY:0,hideDelay:1000};
 let pwidgets={sysmon:false,clipboard:false};
@@ -373,6 +378,13 @@ function paintFace(){
   document.querySelectorAll('[data-face]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.face===face)));
   const d=document.querySelector('#mp-date');
   if(d)d.style.display=face==='full'?'':'none';
+}
+function applyPerPage(v,{write=false}={}){
+  if(Number.isFinite(+v))tperpage=Math.max(0,Math.min(6,Math.round(+v)))===1?0:Math.max(0,Math.min(6,Math.round(+v)));
+  const i=document.querySelector('[data-t4="perPage"]');
+  if(i){i.value=tperpage;i.style.setProperty('--v',tperpage/6*100+'%')}
+  const l=document.querySelector('[data-v="perPage"]');if(l)l.textContent=tperpage?tperpage+' per page':'All on one page';
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{perPage:tperpage}});
 }
 function applyTableWidth(w,{write=false}={}){
   if(Number.isFinite(+w))twidth=Math.max(400,Math.min(640,Math.round(+w)));
@@ -461,11 +473,12 @@ document.querySelectorAll('[data-col]').forEach(b=>b.addEventListener('click',()
 document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',()=>applyFace(b.dataset.face,{write:true})));
 document.querySelectorAll('[data-p]').forEach(i=>i.addEventListener('input',()=>applyPillOpts({[i.dataset.p]:+i.value},{write:true})));
 document.querySelector('[data-t2="width"]').addEventListener('input',e=>applyTableWidth(+e.target.value,{write:true}));
+document.querySelector('[data-t4="perPage"]').addEventListener('input',e=>applyPerPage(+e.target.value,{write:true}));
 document.querySelectorAll('[data-w]').forEach(i=>i.addEventListener('change',()=>applyPillWidgets({[i.dataset.w]:i.checked},{write:true})));
 document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=>applyQuiet({[i.dataset.q]:i.dataset.q==='enabled'?i.checked:i.value},{write:true})));
 document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()=>applyShortcuts({[i.dataset.sc]:i.dataset.sc==='enabled'?i.checked:i.value.trim()},{write:true})));
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts)});}
+if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage)}).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyTableCfg(s&&s.table);applyFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillWidgets(s&&s.pill&&s.pill.widgets);applyQuiet(s&&s.notifications&&s.notifications.quiet);applyShortcuts(s&&s.shortcuts);applyPerPage(s&&s.table&&s.table.perPage)});}
 else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
 </script>
 </body>

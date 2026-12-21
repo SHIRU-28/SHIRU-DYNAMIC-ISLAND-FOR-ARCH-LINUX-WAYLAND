@@ -52,6 +52,7 @@ const DEFAULTS = Object.freeze({
     columns: 1, // 1..2 card columns
     gap: 9, // 4..24 px between cards
     width: 440, // 400..640 px wide table panel
+    perPage: 0, // 0 = all sections on one page, 2..6 = sections per page
     layouts: Object.freeze({}), // saved presets: name -> { order, hidden, columns, gap }
   }),
 });
@@ -208,6 +209,8 @@ function normalize(raw) {
   if (gap !== undefined) value.table.gap = Math.round(gap);
   const width = num(tb.width, 400, 640, 'table.width');
   if (width !== undefined) value.table.width = Math.round(width);
+  const perPage = num(tb.perPage, 0, 6, 'table.perPage');
+  if (perPage !== undefined) value.table.perPage = Math.round(perPage) === 1 ? 0 : Math.round(perPage);
   if (tb.layouts !== undefined) {
     if (!isObject(tb.layouts)) warnings.push('table.layouts is not an object; using default');
     else {
