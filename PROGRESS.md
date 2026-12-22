@@ -3,6 +3,24 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## macOS capsule redesign + dropdown quality pass (2026-12-22)
+From-scratch dropdown redesign inspired by the macOS Dynamic Island:
+design spec (62fbc53 in DESIGN_DECISIONS.md), black capsule shell with
+segmented .di-nav, floating dock and compact header (fff2805), every
+section on the shared .sx-* anatomy with compact Overview tiles
+(94889a6), Customize edit canvas on capsule tokens + dead CSS removed
+(d5ea60c), design record (aa85d17).
+
+Quality pass (user: "some bugs and kind of laggy"): measured render
+4-7 ms/section and a 0.06 ms patch tick; batched sync() layout reads and
+guarded no-op chrome writes (052df74); paused hidden infinite animations
+and trimmed will-change (2064db8); fixed a stale remembered section and an
+unclamped S.tpage (31fd85d); full control audit found no further bugs.
+Glow fixes: even 4px halo, radius = capsule radius + inset, fully inside
+the window, morph math derived from the real inset/pill radius
+(188c6f2, 599d5a8). Reviews ran on big-pickle (when its free quota
+allowed) and iceman.
+
 ## Small verified fixes after Loop 2f (2026-12-22)
 - a11y: the dropdown rail is a real tablist (`role=tab`, `aria-selected`,
   `aria-controls` pointing at the single tabpanel) and arrow keys move and
