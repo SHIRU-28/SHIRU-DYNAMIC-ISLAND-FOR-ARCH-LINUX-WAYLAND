@@ -581,6 +581,12 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* table.edit canvas options: every class is opt-in, so the defaults render exactly as before */
 .di-edittools2{flex-basis:100%;justify-content:flex-start;padding-top:8px;border-top:1px solid var(--line1)}
 .di-editgrid.edi-list{grid-template-columns:1fr}
+/* grid children may shrink below their content, so a large cardMin can never overflow */
+.di-editgrid>.di-editcard{min-width:0}
+/* tight layout (only when the requested minimum had to be clamped): clip card content and
+   pull the remove badge inside so nothing spills past the grid */
+.edi-tight .di-editcard .di-edithead,.edi-tight .di-editcard .di-editbody{overflow:hidden}
+.edi-tight .di-editcard .di-editrem{top:4px;right:4px}
 .edi-compact .di-editcard{padding:10px 12px}
 .edi-compact .di-edithead{margin:0 0 6px;padding:1px 2px 6px}
 .edi-compact .di-editbody{gap:5px}
@@ -824,7 +830,7 @@ html:not([data-face="media"]) #isl[data-pl-show-date="false"] #clock span{displa
 /* media marquee (opt-in; reduced motion still switches it off via .rm) */
 #isl[data-pl-media-marquee="true"] #top .pl[data-k="media"] .tx{text-overflow:clip;animation:plmq var(--pl-marquee-speed,8s) linear infinite alternate}
 #isl.hid[data-pl-media-marquee="true"] #top .pl[data-k="media"] .tx{animation-play-state:paused}
-@keyframes plmq{0%{transform:translateX(0)}100%{transform:translateX(calc(20px - 100%))}}
+@keyframes plmq{0%{transform:translateX(0)}100%{transform:translateX(calc(var(--pl-marquee-gap,20px) - 100%))}}
 /* enums */
 #isl:not(.pn):not(.tbl)[data-pl-shape="rounded"] #pill{border-radius:14px}
 #isl:not(.pn):not(.tbl)[data-pl-shape="pill"] #pill{border-radius:999px}
@@ -924,6 +930,23 @@ body.alx[data-al-frost-panels="false"] #pill::after{opacity:0;animation:none}
 body.alx[data-al-animate-theme="false"] #pill{transition-duration:0ms}
 body.alx[data-al-theme-transition="none"] #pill{transition:none}
 body.alx[data-al-theme-transition="morph"] #pill{transition:border-radius var(--m-morph) var(--e-morph),background var(--m-morph) var(--e-morph),box-shadow var(--m-morph) var(--e-morph)}
+
+/* ===== T5: island (Floating Pill & Island Behavior) =====
+   applyIsland() keeps the full live value and sets --isl-<kebab> vars plus
+   data-isl-<kebab> attributes on <html>. hoverStrip and peekHeight scale
+   around the shipped literals (they are the identity at the defaults, so the
+   baseline pixels do not move); the reveal-style rules only match a
+   non-default animation. marginX, marginTop, position, autoHide,
+   hideOnFullscreen, alwaysOnTop, clickThrough, followCursor, edgeSnap,
+   dragToMove, hideInScreensaver and multiMonitor belong to the main process
+   (window geometry/visibility), so nothing here consumes them. */
+#strip{height:calc(10px + (var(--isl-hover-strip,6) - 6) * 1px)}
+#strip i{height:calc(3px * var(--isl-peek-height,14) / 14)}
+#strip.dw i{height:calc(4px * var(--isl-peek-height,14) / 14)}
+html[data-isl-animation="fade"] #isl.hid{animation:none;transform:translateX(-50%);opacity:0}
+html[data-isl-animation="scale"] #isl.hid{animation:none;transform:translateX(-50%) scale(.72);opacity:0}
+html[data-isl-animation="fade"] #isl{transition:opacity var(--revealD) var(--sp)}
+html[data-isl-animation="scale"] #isl{transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
 
 /* ===== PART 2: dropdown shell / header / nav / dock knobs =====
    One root custom property per knob, set by setTableLook(); every rule falls
@@ -1083,6 +1106,8 @@ const MODULE_LIST=['media','notifications','privacy','bluetooth','battery','wifi
 const MODULE_PRIORITY={microphone:0,camera:1,privacy:2,media:3,transfers:4,downloads:5,focus:6,updates:7,sysmon:8,notifications:9,wifi:10,vpn:11,battery:12,bluetooth:13,storage:14,dnd:15,calendar:16,clipboard:17};
 const MODV=groupDefaults(MODULE_DEFAULTS);
 const modOn=k=>MODV[k]!==false;
+/* transient pill icon -> module id (net splits wifi/vpn by glyph; unknown icons always show) */
+function trModule(t){if(!t)return '';if(t.k==='net')return t.ic==='vpn'?'vpn':'wifi';return ({btc:'bluetooth',btl:'bluetooth',sto:'storage',usb:'storage',power:'battery'}[t.k])||''}
 function applyModules(m){if(!m||typeof m!=='object')return;groupMerge(MODV,MODULE_DEFAULTS,m,MODULE_ENUMS);
  groupAttrs('md',MODULE_DEFAULTS,MODV);
  [['bell','notifications'],['btb','bluetooth'],['sysb','battery'],['stw','storage']].forEach(([id,mod])=>{const e=document.getElementById(id);if(e)e.style.display=modOn(mod)?'':'none'});
@@ -1092,6 +1117,7 @@ function applyModules(m){if(!m||typeof m!=='object')return;groupMerge(MODV,MODUL
 const MOTION_DEFAULTS={speedScale:100,springStrength:50,pillMorph:340,panelOpen:240,panelClose:200,bannerIn:260,bannerOut:220,hover:140,press:90,stagger:0,respectReducedMotion:true,followSystemMotion:true,disableBlur:false,disableShadows:false,disableGlow:false,lowPower:false,animationDebug:false,fpsCap:'60',entry:'spring',easing:'smooth'};
 const MOTION_ENUMS={fpsCap:['30','60','120','unlimited'],entry:['fade','slide','scale','spring'],easing:['smooth','snappy','spring','linear']};
 const MOTION=groupDefaults(MOTION_DEFAULTS);
+const smoothMotion=()=>MOTION.fpsCap!=='30';
 const systemRM=()=>!!(MOTION.followSystemMotion&&window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 function motionRM(){let app=false;try{app=!!(S.rm&&MOTION.respectReducedMotion)}catch(_){}return app||systemRM()||MOTION.lowPower}
 function syncMotionGate(){const b=document.body;b.classList.toggle('rm2',motionRM());
@@ -1110,6 +1136,7 @@ function applyMotion(m){if(!m||typeof m!=='object')return;groupMerge(MOTION,MOTI
  r.setProperty('--pnD',Math.round(400*MOTION.panelOpen/240*sp)+'ms');
  r.setProperty('--banD',Math.round(360*MOTION.bannerIn/260*sp)+'ms');
  const b=document.body;
+ r.setProperty('--mo-shadow-k',MOTION.disableShadows?'0':'1');
  b.classList.toggle('noblur',MOTION.disableBlur);b.classList.toggle('noshadow',MOTION.disableShadows);
  b.classList.toggle('noglow',MOTION.disableGlow);b.classList.toggle('lopower',MOTION.lowPower);
  b.classList.toggle('animg',MOTION.animationDebug);b.classList.toggle('mox',MOTION.__differs);
@@ -1138,6 +1165,24 @@ addEventListener('keydown',()=>{if(!A11Y.skipAnimationOnKeys)return;const b=docu
 const LOOK_DEFAULTS={blur:12,tintOpacity:100,borderAlpha:12,innerGlow:60,glassNoise:0,cornerSmooth:0,cardAlpha:100,accentStrength:100,dimStrength:56,iconWeight:100,pillShadow:100,surfaceTint:0,followAccent:true,autoContrast:true,frostPanels:true,animateTheme:true,gradientAccent:false,glowOnHover:true,accentMode:'solid',themeTransition:'fade'};
 const LOOK_ENUMS={accentMode:['solid','gradient','duotone'],themeTransition:['fade','morph','none']};
 const LOOK=groupDefaults(LOOK_DEFAULTS);
+/* ===== T5 ENGINE: island (Floating Pill & Island Behavior) =====
+   Same contract as the other groups: the full live value (defaults copied from
+   settings.js DEFAULTS.island), numbers -> --isl-<kebab> on <html>,
+   booleans/enums -> data-isl-<camel> attributes, body class isx only when a
+   value differs from its default. Renderer-side keys wired here:
+   hoverStrip, peekHeight, hoverDelay, doubleTapWindow, peekOnNotification,
+   stickyOnOpen, scrollAction, animation.
+   MAIN-PROCESS-OWNED (window geometry/visibility - main.js reads the same
+   store; the renderer deliberately applies none of them): marginX, marginTop,
+   position, autoHide, hideOnFullscreen, alwaysOnTop, clickThrough,
+   followCursor, edgeSnap, dragToMove, hideInScreensaver, multiMonitor. */
+const ISLAND_DEFAULTS={marginX:0,marginTop:0,hoverStrip:6,peekHeight:14,hoverDelay:0,doubleTapWindow:280,autoHide:true,hideOnFullscreen:true,alwaysOnTop:true,clickThrough:true,followCursor:false,edgeSnap:false,dragToMove:false,peekOnNotification:true,stickyOnOpen:true,hideInScreensaver:true,multiMonitor:true,position:'top-center',scrollAction:'face',animation:'slide'};
+const ISLAND_ENUMS={position:['top-center','top-left','top-right'],scrollAction:['none','face','sections'],animation:['slide','fade','scale']};
+const ISLAND=groupDefaults(ISLAND_DEFAULTS);
+function applyIsland(v){if(!v||typeof v!=='object')return;groupMerge(ISLAND,ISLAND_DEFAULTS,v,ISLAND_ENUMS);
+ groupAttrs('isl',ISLAND_DEFAULTS,ISLAND);
+ document.body.classList.toggle('isx',ISLAND.__differs);
+ refreshSafe()}
 function applyAppearanceLook(look){if(!look||typeof look!=='object')return;groupMerge(LOOK,LOOK_DEFAULTS,look,LOOK_ENUMS);
  groupAttrs('al',LOOK_DEFAULTS,LOOK);
  document.body.classList.toggle('alx',LOOK.__differs);
@@ -1175,7 +1220,7 @@ const APPEARANCE={...DEFAULTS,
   if(v.look&&typeof v.look==='object')APPEARANCE.look=v.look};
   const bridge=window.shiru;
   if(bridge&&bridge.getSettings){const legacy=(()=>{try{return JSON.parse(localStorage.getItem('shiru.appearance.v1'))}catch(_){return null}})();
-   bridge.getSettings().then(s=>{const a=(s&&s.appearance)||{};apply(a);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);applyPillFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillLook(s&&s.pill&&s.pill.look);applyPillFaces(s&&s.pill&&s.pill.faces);applyModules(s&&s.modules);applyMotion(s&&s.motion);applyA11y(s&&s.a11y);
+   bridge.getSettings().then(s=>{const a=(s&&s.appearance)||{};apply(a);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);applyPillFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillLook(s&&s.pill&&s.pill.look);applyPillFaces(s&&s.pill&&s.pill.faces);applyModules(s&&s.modules);applyMotion(s&&s.motion);applyA11y(s&&s.a11y);applyIsland(s&&s.island);
     /* one-time migration of appearance settings saved before the settings store existed */
     if(legacy&&typeof legacy==='object'){const mig={};
      const hit=ACCENTS.find(x=>x[0].toLowerCase()===String(legacy.accent||'').toLowerCase());
@@ -1185,7 +1230,7 @@ const APPEARANCE={...DEFAULTS,
      if(Object.keys(mig).length){apply(mig);bridge.setSettings({appearance:mig}).catch(()=>{})}
      try{localStorage.removeItem('shiru.appearance.v1')}catch(_){}}
     APPEARANCE.apply()}).catch(()=>{});
-   if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);applyPillFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillLook(s&&s.pill&&s.pill.look);applyPillFaces(s&&s.pill&&s.pill.faces);applyModules(s&&s.modules);applyMotion(s&&s.motion);applyA11y(s&&s.a11y);APPEARANCE.apply()});return}
+   if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);applyPillFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);applyPillLook(s&&s.pill&&s.pill.look);applyPillFaces(s&&s.pill&&s.pill.faces);applyModules(s&&s.modules);applyMotion(s&&s.motion);applyA11y(s&&s.a11y);applyIsland(s&&s.island);APPEARANCE.apply()});return}
   try{apply(JSON.parse(localStorage.getItem('shiru.appearance.v1')))}catch(_){/* no storage or bad JSON: keep defaults */}},
  save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity,theme:APPEARANCE.theme,pillColor:APPEARANCE.pillColor,radius:APPEARANCE.radius,edge:APPEARANCE.edge,iconSize:APPEARANCE.iconSize,fontScale:APPEARANCE.fontScale};
   const bridge=window.shiru;
@@ -1217,7 +1262,7 @@ let hideT,dwellT,banT,unreadT,undoSnap=null;
 function log(m){S.log=m}
 /* ===== VISIBILITY / HIDE RULES ===== */
 function reveal(){if(S.lock)return;if(!S.vis){if(now()-S.lastRev<C.GAP){setTimeout(reveal,C.GAP);return}S.lastRev=now()}S.vis=true;refresh()}
-const held=()=>((S.hover&&PLV.pinOnHover!==false)||S.panel||S.banner||S.q.length||anyPv());/* media/transients auto-hide like peek; privacy indicators stay safety-pinned; pinOnHover=false lets a hovered pill auto-hide */
+const held=()=>((S.hover&&PLV.pinOnHover!==false)||(S.panel&&ISLAND.stickyOnOpen)||S.banner||S.q.length||(anyPv()&&FACE.privacyFace));/* media/transients auto-hide like peek; privacy indicators stay safety-pinned; pinOnHover=false lets a hovered pill auto-hide; stickyOnOpen=false lets the pill auto-hide while the dropdown is open */
 function scheduleHide(){clearTimeout(hideT);if(S.vis&&!held())hideT=setTimeout(()=>{S.vis=false;refresh()},C.HIDE)}
 const anyPv=()=>S.pv.mic||S.pv.cam||S.pv.scr;
 /* One padded hover/capture zone around the island (+ the hidden hint line),
@@ -1233,11 +1278,13 @@ const inZ=(x,y,z)=>!!z&&x>=z.x&&x<=z.x+z.width&&y>=z.y&&y<=z.y+z.height;
 let hx=0,hy=0;
 function armDwell(){
   if(dwellT)return;
+  /* island.hoverDelay replaces the shipped dwell once set; the default keeps it */
+  const dwell=ISLAND.hoverDelay===ISLAND_DEFAULTS.hoverDelay?C.DWELL:ISLAND.hoverDelay;
   $('#strip').classList.add('dw');
   dwellT=setTimeout(()=>{
     dwellT=0;$('#strip').classList.remove('dw');
     if(!S.vis){reveal();if(S.vis&&inZ(hx,hy,islZone())){S.hover=true;refresh()}}
-  },C.DWELL);
+  },dwell);
 }
 function disarmDwell(){if(dwellT){clearTimeout(dwellT);dwellT=0}$('#strip').classList.remove('dw')}
 function syncHover(x,y){
@@ -1262,17 +1309,17 @@ document.documentElement.addEventListener('pointerleave',()=>{disarmDwell();if(S
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#isl,#strip,#toast'))return;if(S.panel)closePanel();else if(S.banner)dismissBanner()});
 /* ===== TRANSIENT ITEMS ===== */
 function items(){const a=[],m=S.media;
- if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}">${artImg(m.art)}</span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'var(--t1)')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('table',null,'media')});
- S.xf.forEach((x,i)=>{const ac=x.st==='fail'?'#EF4444':x.st==='done'?'#00D100':'#38BDF8',g=x.st==='fail'?'x':x.st==='done'?'check':x.kind==='dl'?'down':'folder';
-  a.push({k:'x'+x.id,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('table',null,'xf')})});
- if(S.smonOn)a.push({k:'smon',ac:'#38BDF8',tx:'CPU '+S.smon.cpu+'% · RAM '+S.smon.mem+'%',h:`${ic('pulse',14,'#38BDF8')}<span class="tx"></span>`,click:()=>togglePanel('table',null,'sys')});
- if(S.timer){const l=Math.max(0,S.timer.end-now());a.push({k:'timer',ac:'#38BDF8',tx:'Focus '+mmss(Math.ceil(l/1000)),pct:100-l/S.timer.tot*100,h:`${ic('timer',14,'#38BDF8')}<span class="tx"></span><i class="bar"></i>`,click:()=>{S.timer=null;refresh();toast('Focus session ended')}})}
- if(S.upd.show)a.push({k:'upd',ac:'#38BDF8',tx:'Update available',h:`${ic('down',14,'#38BDF8')}<span class="tx"></span><button class="mini" data-a="snooze" aria-label="Snooze update">${ic('x',12)}</button>`,click:()=>{if(window.shiru&&window.shiru.openUpdates)window.shiru.openUpdates();else toast('Opening update manager…');snooze()}});
- S.tr.forEach(t=>a.push({k:'t'+t.k,ac:t.col,tx:t.label,pct:t.pct,click:t.k==='vol'?()=>togglePanel('table',null,'sys'):null,h:`${ic(t.ic,14,t.col)}<span class="tx"></span>${t.pct!=null?'<i class="bar"></i>':''}${t.dis?`<button class="mini" data-a="dis" data-id="${t.k}" aria-label="Dismiss">${ic('x',12)}</button>`:''}`}));
+ if(m&&modOn('media'))a.push({k:'media',mod:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:FACE.showMediaTitle?m.title:(FACE.showMediaArtist?m.artist:''),pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}">${artImg(m.art)}</span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'var(--t1)')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('table',null,'media')});
+ S.xf.forEach((x,i)=>{const xm=x.kind==='dl'?'downloads':'transfers';if(!modOn(xm))return;const ac=x.st==='fail'?'#EF4444':x.st==='done'?'#00D100':'#38BDF8',g=x.st==='fail'?'x':x.st==='done'?'check':x.kind==='dl'?'down':'folder';
+  a.push({k:'x'+x.id,mod:xm,over:i>=2,ac,tx:mid(x.name,16),pv:x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB').trim():(x.pct|0)+'%',pct:x.pct,h:`${ic(g,14,ac)}<span class="tx"></span><span class="pv"></span>${x.pct!=null?'<i class="bar"></i>':''}`,click:()=>togglePanel('table',null,'xf')})});
+ if(S.smonOn&&modOn('sysmon'))a.push({k:'smon',mod:'sysmon',ac:'#38BDF8',tx:'CPU '+S.smon.cpu+'% · RAM '+S.smon.mem+'%',h:`${ic('pulse',14,'#38BDF8')}<span class="tx"></span>`,click:()=>togglePanel('table',null,'sys')});
+ if(S.timer&&modOn('focus')){const l=Math.max(0,S.timer.end-now());a.push({k:'timer',mod:'focus',ac:'#38BDF8',tx:'Focus '+mmss(Math.ceil(l/1000)),pct:100-l/S.timer.tot*100,h:`${ic('timer',14,'#38BDF8')}<span class="tx"></span><i class="bar"></i>`,click:()=>{S.timer=null;refresh();toast('Focus session ended')}})}
+ if(S.upd.show&&modOn('updates'))a.push({k:'upd',mod:'updates',ac:'#38BDF8',tx:'Update available',h:`${ic('down',14,'#38BDF8')}<span class="tx"></span><button class="mini" data-a="snooze" aria-label="Snooze update">${ic('x',12)}</button>`,click:()=>{if(window.shiru&&window.shiru.openUpdates)window.shiru.openUpdates();else toast('Opening update manager…');snooze()}});
+ S.tr.forEach(t=>{const tm=trModule(t);if(tm&&!modOn(tm))return;a.push({k:'t'+t.k,mod:tm,ac:t.col,tx:t.label,pct:t.pct,click:t.k==='vol'?()=>togglePanel('table',null,'sys'):null,h:`${ic(t.ic,14,t.col)}<span class="tx"></span>${t.pct!=null?'<i class="bar"></i>':''}${t.dis?`<button class="mini" data-a="dis" data-id="${t.k}" aria-label="Dismiss">${ic('x',12)}</button>`:''}`})});
  return a}
-function sync(){if(PSET==='auto'){const f=faceFor(PSET);if(f!==PFACE){PFACE=f;document.documentElement.dataset.face=f}}const list=items();S.map={};list.forEach(i=>S.map[i.k]=i);
+function sync(){if(PSET==='auto'){const f=faceFor(PSET);if(f!==PFACE){if(S.hover&&FACE.autoHold>0){clearTimeout(autoHoldT);autoHoldT=setTimeout(()=>{if(PSET==='auto'){PFACE=faceFor(PSET);document.documentElement.dataset.face=PFACE;refresh()}},FACE.autoHold*1000)}else{PFACE=f;document.documentElement.dataset.face=f}}}const list=items();if(MODV.order!=='default'){const rank=i=>MODV.order==='priority'?(Number.isFinite(MODULE_PRIORITY[i.mod])?MODULE_PRIORITY[i.mod]:99):(i.mod?MODULE_LIST.indexOf(i.mod):99);list.sort((a,b)=>rank(a)-rank(b))}S.map={};list.forEach(i=>S.map[i.k]=i);
  const ex={};[...top_.children].forEach(c=>{if(c.dataset.k&&!c.classList.contains('out'))ex[c.dataset.k]=c});
- const src=[['mic','#38BDF8'],['cam','#38BDF8'],['scr','#38BDF8']].filter(s=>S.pv[s[0]]);
+ const src=[['mic','#38BDF8','microphone'],['cam','#38BDF8','camera'],['scr','#38BDF8','privacy']].filter(s=>S.pv[s[0]]&&modOn(s[2]));
  /* structural signature: only re-measure/FLIP when the pill set, markup or text widths actually change */
  const sg=list.map(i=>i.k+'|'+i.h+'|'+(i.tx||'')+'|'+(i.pv||'')+'|'+(i.cls||'')+'|'+(i.over?1:0)).join()+'#'+src.map(s=>s[0]).join()+(top_.querySelector('.pl.out')?'!':'');
  const put=(e,i)=>{e.classList.toggle('dim',!!i.cls);e.style.setProperty('--ac',i.ac);
@@ -1290,13 +1337,15 @@ function sync(){if(PSET==='auto'){const f=faceFor(PSET);if(f!==PFACE){PFACE=f;do
   e.style.position='absolute';e.style.left=(r.left-tr.left)+'px';e.style.top=(r.top-tr.top)+'px';e.style.width=r.width+'px';e.style.zIndex='1';
   e.classList.add('out');setTimeout(()=>{e.remove();refresh()},C.EXIT)}
  const nNew=list.filter(i=>!ex[i.k]).length;let d=0;
- list.forEach(i=>{let e=ex[i.k];if(!e||e.classList.contains('out')){e=document.createElement('div');e.className='pl';e.dataset.k=i.k;if(!S.rm&&nNew==2)e.style.animationDelay=(d++*C.STAG)+'ms';/* >=3 arrivals: instant, no stagger */top_.insertBefore(e,$('#more'));ex[i.k]=e}
+ list.forEach(i=>{let e=ex[i.k];if(!e||e.classList.contains('out')){e=document.createElement('div');e.className='pl';e.dataset.k=i.k;if(!S.rm&&nNew==2)e.style.animationDelay=(d++*(MOTION.stagger>0?MOTION.stagger:C.STAG))+'ms';/* >=3 arrivals: instant, no stagger */top_.insertBefore(e,$('#more'));ex[i.k]=e}
   put(e,i);e.style.display=''});
  /* privacy cluster: safety-pinned right end, never overflows */
  const pv=$('#priv');pv.classList.toggle('on',src.length>0);if(src.length){pv.style.setProperty('--ac',src[0][1]);html(pv,src.map(s=>ic(s[0],14,s[1])).join('')+'<span class="dot"></span>')}
  /* overflow: measure widths; collapse extras into +N (avail matches #isl.two width) */
  const els=list.map(i=>[i,ex[i.k]]).filter(p=>p[1]);S.over=[];
  const forced=els.filter(p=>p[0].over),norm=els.filter(p=>!p[0].over);
+ /* pill.faces mediaPriority: media first in the overflow order when weighted */
+ if(FACE.mediaPriorityOn&&FACE.mediaPriority>0)norm.sort((a,b)=>(b[0].mod==='media'?1:0)-(a[0].mod==='media'?1:0));
  /* batch reads before writes to avoid layout thrash (pv width included) */
  const pvW=src.length?pv.offsetWidth+10:0;
  const widths=norm.map(p=>p[1].offsetWidth+10);
@@ -1304,14 +1353,18 @@ function sync(){if(PSET==='auto'){const f=faceFor(PSET);if(f!==PFACE){PFACE=f;do
  forced.forEach(p=>{S.over.push(p[0]);p[1].style.display='none'});
  const tot=widths.reduce((s,w)=>s+w,0);let sum=0,shown=0;const full=tot-10<=avail+40;
  const hide=new Set();
+ /* modules.maxVisible caps the row on top of the pill.look maxDots cap */
+ const slotCap=Math.max(1,Math.min(Math.max(1,Math.min(4,Math.round((PLV.maxDots||4)/2))),Math.round(MODV.maxVisible)||4));
  norm.forEach((p,idx)=>{const w=widths[idx];
   /* at most 2 transient pills: the island frame only fits that many; the rest collapse into +N (maxDots scales the cap: 2 per contract default 4) */
-  if(shown>=Math.max(1,Math.min(4,Math.round((PLV.maxDots||4)/2)))||(!full&&sum+w>avail-40)){S.over.push(p[0]);hide.add(p[1])}else{sum+=w;shown++}});
+  if(shown>=slotCap||(!full&&sum+w>avail-40)){S.over.push(p[0]);hide.add(p[1])}else{sum+=w;shown++}});
  norm.forEach(p=>{if(hide.has(p[1]))p[1].style.display='none'});
  const mo=$('#more');mo.classList.toggle('on',S.over.length>0);mo.textContent='+'+S.over.length;
+ /* modules.emptyStyle: the row renders a dot / placeholder instead of nothing */
+ top_.classList.toggle('pl-empty',!list.length&&!src.length&&!S.over.length&&!pv.classList.contains('on'));
  /* FLIP: existing pills slide to their new slot instead of snapping */
- const o2=top_.getBoundingClientRect().left;top_.querySelectorAll('.pl[data-k]').forEach(c=>{const k=c.dataset.k;if(L[k]!=null&&!S.rm&&!c.classList.contains('out')&&c.style.display!=='none'){const dx=L[k]-(c.getBoundingClientRect().left-o2);if(Math.abs(dx)>2)c.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:340,easing:'cubic-bezier(.34,1.3,.64,1)'})}});
- if(nNew){flash();if(!S.lock)reveal()}}
+ const o2=top_.getBoundingClientRect().left;top_.querySelectorAll('.pl[data-k]').forEach(c=>{const k=c.dataset.k;if(L[k]!=null&&!S.rm&&smoothMotion()&&!c.classList.contains('out')&&c.style.display!=='none'){const dx=L[k]-(c.getBoundingClientRect().left-o2);if(Math.abs(dx)>2)c.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:340,easing:'cubic-bezier(.34,1.3,.64,1)'})}});
+ if(nNew){flash();if(!S.lock&&ISLAND.peekOnNotification)reveal()}}
 function flash(){const g=$('.glow');g.classList.remove('fl');void g.offsetWidth;g.classList.add('fl');clearTimeout(flashT);flashT=setTimeout(()=>g.classList.remove('fl'),720)}
 let flashT=0;
 /* ===== CHROME (bell, bt, clock, classes) ===== */
@@ -1324,12 +1377,12 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
   isl.classList.toggle('hid',!S.vis||S.lock);isl.inert=!S.vis||S.lock;isl.classList.toggle('two',!!two);isl.classList.toggle('pn',!!S.panel);isl.classList.toggle('tbl',S.panel==='table');isl.classList.toggle('bnr',!!S.banner&&!S.panel);isl.classList.toggle('ld',S.longDate);
   const pn=$('#pnl'),bn=$('#ban');if(pn)pn.inert=!S.panel;if(bn)bn.inert=!S.banner;
  }
- const hm=n.toLocaleTimeString('en-US',PLV.seconds?{hour:S.h12?'numeric':'2-digit',minute:'2-digit',second:'2-digit',hour12:S.h12}:{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=PFACE==='media'?esc(S.media?mid(S.media.title,18):'Nothing playing'):n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
+ const hm=n.toLocaleTimeString('en-US',PLV.seconds?{hour:S.h12?'numeric':'2-digit',minute:'2-digit',second:'2-digit',hour12:S.h12}:{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),mediaText=()=>{const m=S.media;if(!m)return 'Nothing playing';if(FACE.showMediaTitle)return mid(m.title,18);if(FACE.showMediaArtist)return m.artist||'Nothing playing';return 'Nothing playing'},dt=PFACE==='media'?esc(mediaText()):n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
  const ck=`<b>${hm.replace(':','<u>:</u>')}</b><i></i><span>${dt}</span>`;if(S._ck!==ck){S._ck=ck;$('#clock').innerHTML=ck}
  const bc=S.unread?'#38BDF8':S.dnd?'var(--t3)':'var(--t1)';
- const bellH=ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd||inQuiet()?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:'');
+ const bellH=ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+((S.dnd||inQuiet())&&modOn('dnd')?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:'');
  if(S._bellH!==bellH){S._bellH=bellH;html($('#bell'),bellH)}
- const bellA=S.unread?'Notifications, '+S.unread+' unread':'Notifications';const bellEl=$('#bell');if(bellEl.getAttribute('aria-label')!==bellA)bellEl.setAttribute('aria-label',bellA);
+ const bellA=(S.unread?'Notifications, '+S.unread+' unread':'Notifications')+(A11Y.verboseLabels?' - press Enter to open the notification center':'');const bellEl=$('#bell');if(bellEl.getAttribute('aria-label')!==bellA)bellEl.setAttribute('aria-label',bellA);
  const dv=S.bt.on?S.bt.dev.filter(d=>d.connected):[];const sysH=batSvg();if(S._sysH!==sysH){S._sysH=sysH;html($('#sysb'),sysH)}
  const btH=ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':'');if(S._btH!==btH){S._btH=btH;html($('#btb'),btH)}
  ringUpdate()}
@@ -1357,9 +1410,9 @@ function enqueue(n){const c=(S.banner&&S.banner.app===n.app&&now()-S.banner.t<C.
  if(c){c.count++;c.title=c.count+' from '+c.app;c.body=n.body;c.t=now();if(c===S.banner){renderBanner();armBanner()}}
  else if(S.q.length>=C.QMAX)S.more++;else S.q.push(n)}
 function showBanner(){if(S.banner||S.panel||S.lock)return;if(!S.q.length&&S.more){S.q.push({id:'more',app:'Notifications',title:'and '+S.more+' more',body:'Open the notification center to see them.',u:'normal',acts:[],t:now(),count:1,more:1});S.more=0}
- if(!S.q.length)return;S.banner=S.q.shift();renderBanner(1);$('#ban').classList.add('on');reveal();flash();armBanner();refresh()}
+ if(!S.q.length)return;S.banner=S.q.shift();renderBanner(1);$('#ban').classList.add('on');if(ISLAND.peekOnNotification)reveal();flash();armBanner();refresh()}
 function renderBanner(fresh){const b=S.banner;if(!b)return;const old=$('#banc .bn'),exp=old&&old.classList.contains('exp'),crit=b.u==='critical',bac=$('#banc');
- bac.setAttribute('role',crit?'alert':'status');bac.setAttribute('aria-live',crit?'assertive':'polite');$('#ban').inert=false;
+ bac.setAttribute('role',crit?'alert':'status');bac.setAttribute('aria-live',A11Y.ariaLive==='off'?'off':crit?'assertive':(A11Y.ariaLive||'polite'));$('#ban').inert=false;
  bac.innerHTML=`<div class="bn ${crit?'crit':''} ${exp?'exp':''} ${fresh?'':'nf'}" aria-label="${esc(b.app)}: ${esc(b.title)}"><button class="ib" data-a="bx" aria-label="Dismiss" style="position:absolute;top:0;right:10px">${ic('x',14)}</button>${b.u==='critical'?'':'<i class="tbar"></i>'}${av(b.app)}<div class="rc"><div class="dim">${esc(b.app)}</div><b class="el">${esc(b.title)}</b><div class="bd">${S.share?'1 new notification':esc(b.body)}</div>${S.share||!b.acts.length?'':`<div class="acts">${b.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`}</div></div>`;wireBanner();sizeTbar()}
 function armBanner(){clearTimeout(banT);if(S.banner&&S.banner.u!=='critical')banT=setTimeout(dismissBanner,C.BANNER)}
 function dismissBanner(next=true){clearTimeout(banT);if(!S.banner)return;S.banner=null;$('#ban').classList.remove('on');setTimeout(()=>{if(!S.banner)$('#banc').innerHTML=''},T.banD);refresh();if(next)setTimeout(showBanner,520)}
@@ -1408,16 +1461,25 @@ function togglePanel(n,tr,hl){if(n==='table'&&!S.tedit&&S.panel!==n)autoApplyLay
  if(rhl)setTimeout(()=>scrollSec(rhl),60)}
 function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data-sec]')];let from=null;
  cards.forEach(c=>{c.setAttribute('draggable','true');
-  c.addEventListener('dragstart',e=>{if(EEDIT.dragHandleOnly&&!(e.target.closest&&e.target.closest('.di-editgrip'))){e.preventDefault();return}from=c.dataset.sec;c.classList.add('drag');try{e.dataTransfer.setData('text/plain',from);e.dataTransfer.effectAllowed='move'}catch(_){}});
-  c.addEventListener('dragend',()=>{from=null;c.classList.remove('drag');cards.forEach(x=>x.classList.remove('drop'))});
+  /* a real drag starts on the draggable card, so remember where the pointer went down */
+  c.addEventListener('pointerdown',e=>{S.dragFromGrip=!!(e.target.closest&&e.target.closest('.di-editgrip'))});
+  c.addEventListener('dragstart',e=>{if(EEDIT.dragHandleOnly&&EEDIT.grip&&!S.dragFromGrip){e.preventDefault();return}from=c.dataset.sec;c.classList.add('drag');try{e.dataTransfer.setData('text/plain',from);e.dataTransfer.effectAllowed='move'}catch(_){}});
+  c.addEventListener('dragend',()=>{from=null;S.dragFromGrip=false;c.classList.remove('drag');cards.forEach(x=>x.classList.remove('drop'))});
   c.addEventListener('dragover',e=>{if(!from||c.dataset.sec===from)return;e.preventDefault();try{e.dataTransfer.dropEffect='move'}catch(_){}cards.forEach(x=>x.classList.toggle('drop',x===c))});
-  c.addEventListener('drop',e=>{e.preventDefault();const f=from;from=null;cards.forEach(x=>x.classList.remove('drop'));if(f&&c.dataset.sec!==f)moveSec(f,c.dataset.sec)})});
- /* wheel paging: only at the scroll edge, so normal scrolling is untouched */
+  c.addEventListener('drop',e=>{e.preventDefault();const f=from;from=null;cards.forEach(x=>x.classList.remove('drop'));if(f&&c.dataset.sec!==f)moveSec(f,c.dataset.sec)});
+  /* keyboard reorder path for the focusable grip */
+  const grip=c.querySelector('.di-editgrip');
+  if(grip)grip.addEventListener('keydown',e=>{if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();e.stopPropagation();const o=tableOrder(),i=o.indexOf(c.dataset.sec),j=i+(e.key==='ArrowDown'?1:-1);if(i<0||j<0||j>=o.length)return;const id=c.dataset.sec;moveSec(id,o[j]);const ng=document.querySelector('#sec-'+id+' .di-editgrip');if(ng)ng.focus()});
+ });
+ /* the per-column minimum never exceeds the real width, so the grid cannot overflow horizontally */
  const cv=document.querySelector('#pnc .di-editcanvas');
- if(cv&&EEDIT.wheelPage)cv.addEventListener('wheel',e=>{const atTop=cv.scrollTop<=0,atBottom=cv.scrollTop+cv.clientHeight>=cv.scrollHeight-1;if((e.deltaY>0&&atBottom)||(e.deltaY<0&&atTop)){e.preventDefault();goPage(S.tpage+(e.deltaY>0?1:-1))}},{passive:false});
+ const g=document.querySelector('#pnc .di-editgrid');
+ if(g&&EEDIT.cardMin>0){const cols=Math.max(1,+g.dataset.cols||1),gap=TSET.gap,per=Math.floor((g.clientWidth-(cols-1)*gap)/cols),min=Math.max(0,Math.min(EEDIT.cardMin,per));if(cv)cv.classList.toggle('edi-tight',min<EEDIT.cardMin);g.style.setProperty('--edit-min',min+'px')}
+ /* wheel paging: only at the scroll edge and only when it really changes the page */
+ if(cv&&EEDIT.wheelPage)cv.addEventListener('wheel',e=>{const n=tablePages(),atTop=cv.scrollTop<=0,atBottom=cv.scrollTop+cv.clientHeight>=cv.scrollHeight-1,d=e.deltaY>0?1:e.deltaY<0?-1:0;if(!d||(d>0&&!atBottom)||(d<0&&!atTop))return;const raw=S.tpage+d,next=EEDIT.pageWrap?((raw-1)%n+n)%n+1:Math.max(1,Math.min(n,raw));if(next===S.tpage)return;e.preventDefault();goPage(next)},{passive:false});
 }
 function scrollSec(id){const el=document.getElementById('sec-'+id);if(el)el.scrollIntoView({block:'start',behavior:S.rm?'auto':'smooth'})}
-function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
  const tr=S.panelTrigger;S.panelTrigger=null;if(tr)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);setTimeout(showBanner,520)}
 const stag=i=>`style="animation-delay:${Math.min(i,5)*55}ms"`;
 /* shared section primitives: one anatomy for every dropdown body */
@@ -1529,10 +1591,12 @@ function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.mi
 function setTableLook(){document.documentElement.style.setProperty('--row-h',TSET.rowHeight+'px')}
 function moveSec(from,to){const o=tableOrder(),i=o.indexOf(from),j=o.indexOf(to);if(i<0||j<0||i===j)return;o.splice(i,1);o.splice(j,0,from);TSET.order=o;S.movedSec=from;syncSections();saveTable();renderPanel(false)}
 /* table.edit helpers: page stepping (wrap or clamp), saved-layout application and ordering */
-function goPage(p){const n=tablePages(),raw=Math.round(p);S.tpage=EEDIT.pageWrap?((raw-1)%n+n)%n+1:Math.max(1,Math.min(n,raw));renderPanel(false)}
+function setPage(p){S.tpage=p;renderPanel(false);const cv=document.querySelector('#pnc .di-editcanvas');if(cv)cv.scrollTop=0}
+function goPage(p){const n=tablePages(),raw=Math.round(p);setPage(EEDIT.pageWrap?((raw-1)%n+n)%n+1:Math.max(1,Math.min(n,raw)))}
 function applyLayout(name){const l=TSET.layouts[name];if(!l)return false;TSET.order=Array.isArray(l.order)?l.order.slice():[];TSET.hidden=Array.isArray(l.hidden)?l.hidden.slice():[];TSET.sections=[];TSET.columns=Number.isFinite(+l.columns)?+l.columns:1;TSET.gap=Number.isFinite(+l.gap)?+l.gap:9;S.hl=null;syncSections();rememberSection(activeSection());return true}
 function autoApplyLayout(){if(S._autoApplied||!EEDIT.autoApply||!EEDIT.defaultLayout)return;if(!TSET.layouts[EEDIT.defaultLayout])return;S._autoApplied=true;applyLayout(EEDIT.defaultLayout)}
 const layoutNames=()=>{const ks=Object.keys(TSET.layouts);return EEDIT.layoutSort==='name'?ks.slice().sort((a,b)=>a.localeCompare(b)):EEDIT.layoutSort==='recent'?ks.slice().reverse():ks};
+const layoutCount=n=>{const l=TSET.layouts[n]||{};return Array.isArray(l.order)&&l.order.length?Math.max(0,l.order.length-(l.hidden||[]).length):TABLE_SECS.length-(l.hidden||[]).length};
 function headStatus(){
  const n=new Date(),hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12});
  const bat=S.sys.hasBattery?`${S.sys.bat}%`:'';
@@ -1558,13 +1622,13 @@ function tableBody(){const ed=S.tedit;
 
  const effCols=EEDIT.layout==='list'?1:(EEDIT.columns||TSET.columns);
  const canvasCls=['di-scroll','di-editcanvas',`edi-${EEDIT.density}`,EEDIT.zebra?'edi-zebra':'',EEDIT.stickyBar?'edi-sticky':'',!EEDIT.animate?'edi-noanim':'',!EEDIT.preview?'edi-nopreview':'',!EEDIT.grip?'edi-nogrip':'',!EEDIT.removeBadge?'edi-noremove':'',!EEDIT.stateChip?'edi-nostate':''].filter(Boolean).join(' ');
- const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id),co=TSET.collapsed.includes(id),hidden=TSET.hidden.includes(id);return `<section class="di-editcard tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}" aria-label="${t} section"><div class="di-edithead thwrap">${EEDIT.grip?`<span class="di-editgrip" aria-hidden="true" title="Drag to reorder"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/></svg></span>`:''}<span class="di-editchip" aria-hidden="true">${ic(SEC_ICON[id]||'bell',14)}</span><div class="th di-editname" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}, ${co?'collapsed':'expanded'}"><b class="di-editlabel">${t}</b><i class="chevt ${co?'':'ex'}" aria-hidden="true">${ic('chev',12)}</i></div>${EEDIT.stateChip?`<span class="di-editstate ${hidden?'off':'on'}">${hidden?'Hidden':'Visible'}</span>`:''}${s.x?`<span class="thacts di-editacts">${s.x}</span>`:''}</div>${co||!EEDIT.preview?'':`<div class="tcb di-editbody">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed&&EEDIT.removeBadge?`<button class="trem di-editrem" data-a="trem" data-id="${id}" aria-label="Remove ${t}" title="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
- const pager=(()=>{const n=tablePages();if(!TSET.pager||n<2)return'';const pg=Math.min(Math.max(1,S.tpage),n),step=(a,label,off)=>`<button class="tpstep" data-a="${a}" aria-label="${label}" title="${label}"${off?' disabled':''}>${ic('chev',11)}</button>`,mid=EEDIT.pagerStyle==='labels'?`<span class="tplabel">Page ${pg} of ${n}</span>`:EEDIT.pagerStyle==='numbers'?Array.from({length:n},(_,i)=>`<button class="tpnum ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}">${i+1}</button>`).join(''):Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('');return `<span class="tpager di-editpager" aria-label="Pages">${step('tpageprev','Previous page',!EEDIT.pageWrap&&pg<=1)}${mid}${step('tpagenext','Next page',!EEDIT.pageWrap&&pg>=n)}</span>`})();
- const toolbar=`<div class="di-editbar tbar2"><div class="di-editbar-left"><span class="ttitle di-editbar-title">Layout</span><span class="tedit-hint di-edithint">Drag to reorder · × removes</span></div><div class="di-edittools" aria-label="Layout controls"><label class="di-edittool"><span>Cols</span><div class="di-editstep"><button class="di-editstepbtn" data-a="tcols" data-id="1" aria-pressed="${TSET.columns===1}" aria-label="1 column">1</button><button class="di-editstepbtn" data-a="tcols" data-id="2" aria-pressed="${TSET.columns===2}" aria-label="2 columns">2</button></div></label><label class="di-edittool"><span>Gap</span><div class="di-editstep"><button class="di-editstepbtn" data-a="tgap" data-id="${Math.max(4,TSET.gap-2)}" aria-label="Decrease gap">−</button><span class="di-editval">${TSET.gap}</span><button class="di-editstepbtn" data-a="tgap" data-id="${Math.min(24,TSET.gap+2)}" aria-label="Increase gap">+</button></div></label><label class="di-edittool"><span>Width</span><div class="di-editstep"><button class="di-editstepbtn" data-a="twidth" data-id="${Math.max(400,TSET.width-40)}" aria-label="Decrease width">−</button><span class="di-editval">${TSET.width}</span><button class="di-editstepbtn" data-a="twidth" data-id="${Math.min(860,TSET.width+40)}" aria-label="Increase width">+</button></div></label><label class="di-edittool"><span>Row</span><div class="di-editstep"><button class="di-editstepbtn" data-a="trowh" data-id="${Math.max(28,TSET.rowHeight-4)}" aria-label="Decrease row height">−</button><span class="di-editval">${TSET.rowHeight}</span><button class="di-editstepbtn" data-a="trowh" data-id="${Math.min(56,TSET.rowHeight+4)}" aria-label="Increase row height">+</button></div></label><label class="di-edittool"><span>Pager</span><button class="di-editstepbtn ${TSET.pager?'on':''}" data-a="tpagertoggle" data-id="1" aria-pressed="${TSET.pager}" aria-label="Toggle pager">${TSET.pager?'On':'Off'}</button></label>${EEDIT.pagerPos!=='bottom'?pager:''}</div><div class="di-edittools di-edittools2" aria-label="Canvas options"><label class="di-edittool"><span>Preview</span><button class="di-editstepbtn ${EEDIT.preview?'on':''}" data-a="teditpreview" aria-pressed="${EEDIT.preview}" aria-label="Toggle section previews">${EEDIT.preview?'On':'Off'}</button></label><label class="di-edittool"><span>Density</span><button class="di-editstepbtn" data-a="teditdensity" aria-label="Density: ${EEDIT.density}">${EEDIT.density==='compact'?'Compact':'Comfy'}</button></label><label class="di-edittool"><span>Layout</span><button class="di-editstepbtn" data-a="teditlayout" aria-label="Layout: ${EEDIT.layout}">${EEDIT.layout==='list'?'List':'Grid'}</button></label><label class="di-edittool"><span>Pager</span><button class="di-editstepbtn" data-a="teditpagerstyle" aria-label="Pager style: ${EEDIT.pagerStyle}">${EEDIT.pagerStyle}</button></label><label class="di-edittool"><span>Per page</span><div class="di-editstep"><button class="di-editstepbtn" data-a="teditpagesize" data-id="${Math.max(0,EEDIT.pageSize-1)}" aria-label="Fewer per page">−</button><span class="di-editval">${EEDIT.pageSize||'Auto'}</span><button class="di-editstepbtn" data-a="teditpagesize" data-id="${Math.min(6,EEDIT.pageSize+1)}" aria-label="More per page">+</button></div></label></div></div>`;
+ const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id),co=TSET.collapsed.includes(id),hidden=TSET.hidden.includes(id);return `<section class="di-editcard tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}" aria-label="${t} section"><div class="di-edithead thwrap">${EEDIT.grip?`<span class="di-editgrip" role="button" tabindex="0" aria-label="Reorder ${t}, use arrow keys" title="Drag to reorder"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/></svg></span>`:''}<span class="di-editchip" aria-hidden="true">${ic(SEC_ICON[id]||'bell',14)}</span><div class="th di-editname" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}, ${co?'collapsed':'expanded'}"><b class="di-editlabel">${t}</b><i class="chevt ${co?'':'ex'}" aria-hidden="true">${ic('chev',12)}</i></div>${EEDIT.stateChip?`<span class="di-editstate ${hidden?'off':'on'}">${hidden?'Hidden':'Visible'}</span>`:''}${s.x?`<span class="thacts di-editacts">${s.x}</span>`:''}</div>${co||!EEDIT.preview?'':`<div class="tcb di-editbody">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed&&EEDIT.removeBadge?`<button class="trem di-editrem" data-a="trem" data-id="${id}" aria-label="Remove ${t}" title="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
+ const pager=(()=>{const n=tablePages();if(n<2||!(TSET.pager||EEDIT.pageSize>0))return'';const pg=Math.min(Math.max(1,S.tpage),n),step=(a,label,off)=>`<button class="tpstep" data-a="${a}" aria-label="${label}" title="${label}"${off?' disabled':''}>${ic('chev',11)}</button>`,mid=EEDIT.pagerStyle==='labels'?`<span class="tplabel">Page ${pg} of ${n}</span>`:EEDIT.pagerStyle==='numbers'?Array.from({length:n},(_,i)=>`<button class="tpnum ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}">${i+1}</button>`).join(''):Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('');return `<span class="tpager di-editpager" role="group" aria-label="Pages">${step('tpageprev','Previous page',!EEDIT.pageWrap&&pg<=1)}${mid}${step('tpagenext','Next page',!EEDIT.pageWrap&&pg>=n)}</span>`})();
+ const toolbar=`<div class="di-editbar tbar2"><div class="di-editbar-left"><span class="ttitle di-editbar-title">Layout</span><span class="tedit-hint di-edithint">Drag to reorder · × removes</span></div><div class="di-edittools" aria-label="Layout controls"><label class="di-edittool"><span>Cols</span><div class="di-editstep"><button class="di-editstepbtn" data-a="tcols" data-id="1" aria-pressed="${TSET.columns===1}" aria-label="1 column">1</button><button class="di-editstepbtn" data-a="tcols" data-id="2" aria-pressed="${TSET.columns===2}" aria-label="2 columns">2</button></div></label><label class="di-edittool"><span>Gap</span><div class="di-editstep"><button class="di-editstepbtn" data-a="tgap" data-id="${Math.max(4,TSET.gap-2)}" aria-label="Decrease gap">−</button><span class="di-editval">${TSET.gap}</span><button class="di-editstepbtn" data-a="tgap" data-id="${Math.min(24,TSET.gap+2)}" aria-label="Increase gap">+</button></div></label><label class="di-edittool"><span>Width</span><div class="di-editstep"><button class="di-editstepbtn" data-a="twidth" data-id="${Math.max(400,TSET.width-40)}" aria-label="Decrease width">−</button><span class="di-editval">${TSET.width}</span><button class="di-editstepbtn" data-a="twidth" data-id="${Math.min(860,TSET.width+40)}" aria-label="Increase width">+</button></div></label><label class="di-edittool"><span>Row</span><div class="di-editstep"><button class="di-editstepbtn" data-a="trowh" data-id="${Math.max(28,TSET.rowHeight-4)}" aria-label="Decrease row height">−</button><span class="di-editval">${TSET.rowHeight}</span><button class="di-editstepbtn" data-a="trowh" data-id="${Math.min(56,TSET.rowHeight+4)}" aria-label="Increase row height">+</button></div></label><label class="di-edittool"><span>Pager</span><button class="di-editstepbtn ${TSET.pager?'on':''}" data-a="tpagertoggle" data-id="1" aria-pressed="${TSET.pager}" aria-label="Toggle pager">${TSET.pager?'On':'Off'}</button></label>${EEDIT.pagerPos!=='bottom'?pager:''}</div><div class="di-edittools di-edittools2" aria-label="Canvas options"><label class="di-edittool"><span>Preview</span><button class="di-editstepbtn ${EEDIT.preview?'on':''}" data-a="teditpreview" aria-pressed="${EEDIT.preview}" aria-label="Toggle section previews">${EEDIT.preview?'On':'Off'}</button></label><label class="di-edittool"><span>Density</span><button class="di-editstepbtn" data-a="teditdensity" aria-pressed="${EEDIT.density==='compact'}" aria-label="Density: ${EEDIT.density}">${EEDIT.density==='compact'?'Compact':'Comfy'}</button></label><label class="di-edittool"><span>Layout</span><button class="di-editstepbtn" data-a="teditlayout" aria-pressed="${EEDIT.layout==='list'}" aria-label="Layout: ${EEDIT.layout}">${EEDIT.layout==='list'?'List':'Grid'}</button></label><label class="di-edittool"><span>Pager</span><button class="di-editstepbtn" data-a="teditpagerstyle" aria-pressed="${EEDIT.pagerStyle!=='dots'}" aria-label="Pager style: ${EEDIT.pagerStyle}">${EEDIT.pagerStyle}</button></label><label class="di-edittool"><span>Per page</span><div class="di-editstep"><button class="di-editstepbtn" data-a="teditpagesize" data-id="${Math.max(0,EEDIT.pageSize-1)}" aria-label="Fewer per page">−</button><span class="di-editval">${EEDIT.pageSize||'Auto'}</span><button class="di-editstepbtn" data-a="teditpagesize" data-id="${Math.min(6,EEDIT.pageSize+1)}" aria-label="More per page">+</button></div></label></div></div>`;
  const chips=ed?`<div class="di-editpalette tchiprow ticons"><span class="ttitle di-editbar-title">Sections</span><div class="di-editpalettechips">${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon di-editicon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}</div><span class="tendbtns di-editend"><button class="tround di-editround cancel" data-a="tcancel" aria-label="Cancel layout changes" title="Cancel">${ic('x',13)}</button><button class="tround di-editround ok" data-a="tconfirm" aria-label="Keep layout" title="Save">${ic('check',13)}</button></span></div>`:'';
- const lays=ed?`<div class="di-editlayouts tlayrow"><span class="di-editbar-title">Saved layouts</span><div class="di-editlayoutlist">${layoutNames().map(n=>`<span class="tlay di-editlay"><button class="tchip di-editchipbtn lay" data-a="tapply" data-id="${esc(n)}" title="Apply ${esc(n)}">${esc(n)}${EEDIT.layoutMeta?`<small class="di-editlaymeta">${TSET.layouts[n]&&Array.isArray(TSET.layouts[n].order)?Math.max(0,TSET.layouts[n].order.length-(TSET.layouts[n].hidden||[]).length):0}</small>`:''}</button><button class="tchip di-editchipbtn tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}" title="Delete ${esc(n)}">${ic('x',9)}</button></span>`).join('')||`<span class="di-editempty">No saved layouts yet.</span>`}</div><div class="di-editsave"><input class="tinput di-editinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip di-editchipbtn" data-a="tsave">Save</button><button class="tchip di-editchipbtn" data-a="tdefault">Reset layout</button></div></div>`:'';
+ const lays=ed?`<div class="di-editlayouts tlayrow"><span class="di-editbar-title">Saved layouts</span><div class="di-editlayoutlist">${layoutNames().map(n=>`<span class="tlay di-editlay"><button class="tchip di-editchipbtn lay" data-a="tapply" data-id="${esc(n)}" title="Apply ${esc(n)}">${esc(n)}${EEDIT.layoutMeta?`<small class="di-editlaymeta">${layoutCount(n)}</small>`:''}</button><button class="tchip di-editchipbtn tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}" title="Delete ${esc(n)}">${ic('x',9)}</button></span>`).join('')||`<span class="di-editempty">No saved layouts yet.</span>`}</div><div class="di-editsave"><input class="tinput di-editinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip di-editchipbtn" data-a="tsave">Save</button><button class="tchip di-editchipbtn" data-a="tdefault">Reset layout</button></div></div>`:'';
  S.movedSec=null;
- return{x:'',b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span>${headStatus()}<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="tedit" aria-label="Done customizing" title="Done customizing">${ic('sliders',15)}</button><button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button></div><div class="${canvasCls}" style="margin-top:12px;max-height:${EEDIT.maxHeight}px">${toolbar}<div class="di-editgrid tgrid ${EEDIT.layout==='list'?'edi-list':''}" style="--tcols:${effCols};--tgap:${TSET.gap}px;--edit-min:${EEDIT.cardMin}px">${cards}</div>${chips}${lays}${EEDIT.pagerPos!=='top'?`<div class="di-editpagerrow">${pager}</div>`:''}</div>`}}
+ return{x:'',b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span>${headStatus()}<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="tedit" aria-label="Done customizing" title="Done customizing">${ic('sliders',15)}</button><button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button></div><div class="${canvasCls}" style="margin-top:12px;max-height:${EEDIT.maxHeight}px">${toolbar}<div class="di-editgrid tgrid ${EEDIT.layout==='list'?'edi-list':''}" data-cols="${effCols}" style="--tcols:${effCols};--tgap:${TSET.gap}px;--edit-min:${EEDIT.cardMin}px">${cards}</div>${chips}${lays}${EEDIT.pagerPos!=='top'&&pager?`<div class="di-editpagerrow">${pager}</div>`:''}</div>`}}
 function body(){const p=S.panel;if(p==='table')return tableBody();return secBody(p)||{b:''}}
 /* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
 function setBody(){
@@ -1650,8 +1714,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePan
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!(ae&&ae.matches&&ae.matches('input[type=range]'))){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
 /* ===== ACTIONS (delegated) ===== */
 isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=b&&b.dataset.id;
- if(a){e.stopPropagation();({bell:()=>togglePanel('table',b,'notif'),set:()=>togglePanel('table',b,'set'),bt:()=>togglePanel('table',b,'bt'),priv:()=>togglePanel('table',b,'priv'),more:()=>togglePanel('table',b,'xf'),tset:()=>{const br=window.shiru;if(br&&br.openSettings){if(!TSET.keepOpen)closePanel();br.openSettings()}else togglePanel('set',b)},tedit:()=>{if(S.tedit){const sn=S.teditSnap;if(EEDIT.confirm==='revert'&&sn){TSET.order=sn.order;TSET.hidden=sn.hidden;TSET.sections=sn.sections;TSET.columns=sn.columns;TSET.gap=sn.gap;TSET.layouts=sn.layouts;TSET.collapsed=sn.collapsed;saveTable()}S.teditSnap=null;S.tedit=false;renderPanel(false);if(EEDIT.confirm==='revert')toast('Layout changes reverted');return}S.teditSnap={order:TSET.order.slice(),hidden:TSET.hidden.slice(),sections:TSET.sections.slice(),columns:TSET.columns,gap:TSET.gap,layouts:TSET.layouts,collapsed:TSET.collapsed.slice()};S.tedit=true;if(!EEDIT.rememberPage)S.tpage=1;renderPanel(false)},tcancel:()=>{const sn=S.teditSnap;if(sn){TSET.order=sn.order;TSET.hidden=sn.hidden;TSET.sections=sn.sections;TSET.columns=sn.columns;TSET.gap=sn.gap;TSET.layouts=sn.layouts;TSET.collapsed=sn.collapsed;saveTable()}S.teditSnap=null;S.tedit=false;renderPanel(false);toast('Layout changes reverted')},tconfirm:()=>{S.teditSnap=null;S.tedit=false;renderPanel(false)},tpage:()=>{S.tpage=+id;renderPanel(false)},tsection:()=>{S.tsection=id;rememberSection(id);renderPanel(false)},tcol:()=>{TSET.collapsed=TSET.collapsed.includes(id)?TSET.collapsed.filter(x=>x!==id):[...TSET.collapsed,id];saveTable();renderPanel(false)},trem:()=>{TSET.hidden=[...new Set([...TSET.hidden,id])];syncSections();rememberSection(activeSection());renderPanel(false)},
- tapply:()=>{if(applyLayout(id)){renderPanel(false);toast('Layout "'+id+'" applied')}},
+ if(a){e.stopPropagation();({bell:()=>togglePanel('table',b,'notif'),set:()=>togglePanel('table',b,'set'),bt:()=>togglePanel('table',b,'bt'),priv:()=>togglePanel('table',b,'priv'),more:()=>togglePanel('table',b,'xf'),tset:()=>{const br=window.shiru;if(br&&br.openSettings){if(!TSET.keepOpen)closePanel();br.openSettings()}else togglePanel('set',b)},tedit:()=>{if(S.tedit){const sn=S.teditSnap;if(EEDIT.confirm==='revert'&&sn){TSET.order=sn.order;TSET.hidden=sn.hidden;TSET.sections=sn.sections;TSET.columns=sn.columns;TSET.gap=sn.gap;TSET.layouts=sn.layouts;TSET.collapsed=sn.collapsed;TSET.lastSection=sn.lastSection;saveTable()}S.teditSnap=null;S.tedit=false;renderPanel(false);if(EEDIT.confirm==='revert')toast('Layout changes reverted');return}S.teditSnap={order:TSET.order.slice(),hidden:TSET.hidden.slice(),sections:TSET.sections.slice(),columns:TSET.columns,gap:TSET.gap,layouts:JSON.parse(JSON.stringify(TSET.layouts)),collapsed:TSET.collapsed.slice(),lastSection:TSET.lastSection};S.tedit=true;if(!EEDIT.rememberPage)S.tpage=1;renderPanel(false)},tcancel:()=>{const sn=S.teditSnap;if(sn){TSET.order=sn.order;TSET.hidden=sn.hidden;TSET.sections=sn.sections;TSET.columns=sn.columns;TSET.gap=sn.gap;TSET.layouts=sn.layouts;TSET.collapsed=sn.collapsed;TSET.lastSection=sn.lastSection;saveTable()}S.teditSnap=null;S.tedit=false;renderPanel(false);toast('Layout changes reverted')},tconfirm:()=>{S.teditSnap=null;S.tedit=false;renderPanel(false)},tpage:()=>{const v=+id;if(Number.isFinite(v))setPage(Math.max(1,Math.min(tablePages(),Math.round(v))))},tsection:()=>{S.tsection=id;rememberSection(id);renderPanel(false)},tcol:()=>{TSET.collapsed=TSET.collapsed.includes(id)?TSET.collapsed.filter(x=>x!==id):[...TSET.collapsed,id];saveTable();renderPanel(false)},trem:()=>{TSET.hidden=[...new Set([...TSET.hidden,id])];syncSections();rememberSection(activeSection());renderPanel(false)},
+ tapply:()=>{if(applyLayout(id)){saveTable();renderPanel(false);toast('Layout "'+id+'" applied')}},
  tdel:()=>{delete TSET.layouts[id];saveTable();renderPanel(false)},
  tsave:()=>{const i=document.getElementById('tname'),base=(i&&i.value.trim())||('Layout '+(Object.keys(TSET.layouts).length+1)),name=base.slice(0,24);TSET.layouts={...TSET.layouts,[name]:{order:tableOrder(),hidden:TSET.hidden.slice(),columns:TSET.columns,gap:TSET.gap}};saveTable();renderPanel(false);toast('Layout "'+name+'" saved')},
  tdefault:()=>{if(EEDIT.defaultLayout&&TSET.layouts[EEDIT.defaultLayout]){applyLayout(EEDIT.defaultLayout);renderPanel(false);toast('Layout "'+EEDIT.defaultLayout+'" applied');return}TSET.order=[];TSET.hidden=[];TSET.sections=[];TSET.columns=1;TSET.gap=9;S.hl=null;saveTable();renderPanel(false)},tcols:()=>{TSET.columns=Math.max(1,Math.min(2,Math.round(+id)||1));saveTable();renderPanel(false)},tgap:()=>{const v=+id;if(Number.isFinite(v))TSET.gap=Math.max(4,Math.min(24,Math.round(v)));saveTable();renderPanel(false)},twidth:()=>{const v=+id;if(Number.isFinite(v)){setTableWidth(v);saveTable();renderPanel(false)}},trowh:()=>{const v=+id;if(Number.isFinite(v)){TSET.rowHeight=Math.max(28,Math.min(56,Math.round(v)));setTableLook();saveTable();renderPanel(false)}},tpagertoggle:()=>{TSET.pager=!TSET.pager;if(!TSET.pager)S.tpage=1;saveTable();renderPanel(false)},teditpreview:()=>{EEDIT.preview=!EEDIT.preview;saveTable();renderPanel(false)},teditdensity:()=>{EEDIT.density=EEDIT.density==='compact'?'comfy':'compact';saveTable();renderPanel(false)},teditlayout:()=>{EEDIT.layout=EEDIT.layout==='list'?'grid':'list';saveTable();renderPanel(false)},teditpagerstyle:()=>{const o=['dots','numbers','labels'];EEDIT.pagerStyle=o[(o.indexOf(EEDIT.pagerStyle)+1)%o.length];saveTable();renderPanel(false)},teditpagesize:()=>{const v=+id;if(Number.isFinite(v))EEDIT.pageSize=Math.max(0,Math.min(6,Math.round(v)));saveTable();renderPanel(false)},tpageprev:()=>goPage(S.tpage-1),tpagenext:()=>goPage(S.tpage+1),ttoggle:()=>{TSET.hidden=TSET.hidden.includes(id)?TSET.hidden.filter(x=>x!==id):[...TSET.hidden,id];syncSections();rememberSection(activeSection());renderPanel(false)},close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
@@ -1663,7 +1727,9 @@ isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dat
  const p=e.target.closest('.pl[data-k]');if(p&&S.map[p.dataset.k]&&S.map[p.dataset.k].click){S.map[p.dataset.k].click();return}
  /* left click on the pill itself opens the one table; clicks inside the panel or banner keep their own behaviour */
  if(!e.target.closest('#pnc')&&!e.target.closest('#ban'))togglePanel('table')});
-isl.addEventListener('wheel',e=>{if(e.target.closest('#pnc,#ban')||S.panel||S.banner)return;e.preventDefault();cycleFace()},{passive:false});
+/* island.scrollAction: none disables the wheel; face keeps the face cycle;
+   sections is owned by the dropdown shell and is not implemented in the pill. */
+isl.addEventListener('wheel',e=>{if(ISLAND.scrollAction!=='face'||!FACE.scrollCycle||e.target.closest('#pnc,#ban')||S.panel||S.banner)return;e.preventDefault();cycleFace(e.deltaY<0?-1:1)},{passive:false});
 $('#bell').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
 $('#bell').addEventListener('auxclick',e=>{if(e.button===1)S.dnd?unmute():setMute(0)});
 const TOAST_MS=3000;
@@ -1675,7 +1741,7 @@ const toastRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(anchorToast
 if(toastRO)toastRO.observe(isl);
 function toast(m,undo){
  document.querySelectorAll('#toast').forEach(t=>t.remove());
- const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');
+ const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.setAttribute('aria-live',A11Y.ariaLive||'polite');
  t.innerHTML=`<span>${esc(m)}</span>${undo?'<button class="tb" id="undo">Undo</button>':''}`;
  t.style.top=Math.round(islBottom()+8)+'px';
  /* straight timing line under the toast content, drains over the 3s lifetime */
@@ -1691,14 +1757,29 @@ function setTrack(){if(ti<0)ti=0;const t=TRK[ti];S.media={title:t[0],artist:t[1]
 let PFACE='full',PSET='full';
 const FACES=['full','minimal','media','auto'];
 /* auto follows activity: the media face while something plays, otherwise full */
-const faceFor=set=>set==='auto'?(S.media?'media':'full'):set;
-function applyPillFace(f){PSET=FACES.includes(f)?f:'full';PFACE=faceFor(PSET);document.documentElement.dataset.face=PFACE;refresh()}
+const faceFor=set=>{
+ if(FACE.focusFace&&S.timer)return 'full';
+ if(set==='auto'){if(S.banner&&FACE.notificationFace)return 'full';return S.media?'media':'full'}
+ return set};
+function applyPillFace(f){PSET=FACES.includes(f)?f:'full';PFACE=faceFor(PSET);document.documentElement.dataset.face=PFACE;
+ if(FACE.rememberFace){try{localStorage.setItem('shiru.face.v1',PSET)}catch(_){}}
+ refresh()}
 function applyPillOpts(o){if(!o||typeof o!=='object')return;
  const y=+o.offsetY,d=+o.hideDelay;
  if(Number.isFinite(y))document.documentElement.style.setProperty('--pill-offset',Math.max(-20,Math.min(40,y))+'px');
  if(Number.isFinite(d))C.HIDE=Math.max(500,Math.min(5000,d));
  S.smonOn=!!(o.widgets&&o.widgets.sysmon);S.clipOn=!!(o.widgets&&o.widgets.clipboard);refresh()}
-function cycleFace(){const o=FACES,i=o.indexOf(PSET);applyPillFace(o[(i+1)%o.length]);const br=window.shiru;if(br&&br.setSettings)br.setSettings({pill:{face:PSET}}).catch(()=>{});toast('Pill face: '+PSET)}
+function cycleFace(dir){const o=faceSeq(),i=o.indexOf(PSET),n=o.length,next=o[((i<0?0:i)+(dir<0?n-1:1))%n];applyPillFace(next);const br=window.shiru;if(br&&br.setSettings)br.setSettings({pill:{face:PSET}}).catch(()=>{});toast('Pill face: '+PSET)}
+/* pill.faces: opt-in hover face; the face under the pointer is restored on leave.
+   double-click cycles too (single clicks keep their V2 behaviour). */
+isl.addEventListener('pointerenter',()=>{if(!FACE.faceOnHover||S.panel||S.banner||hoverPrevFace)return;hoverPrevFace=PSET;setFaceLive(FACE.hoverFace)});
+isl.addEventListener('pointerleave',()=>{if(!FACE.faceOnHover||!hoverPrevFace)return;const f=hoverPrevFace;hoverPrevFace='';setFaceLive(f)});
+/* island.doubleTapWindow: once configured it narrows the native double-click
+   window (the default 280 keeps the OS/browser window so shipped behaviour is
+   untouched). The two clicks of a dblclick have already fired when it arrives. */
+let pillClickT=0,pillPrevClickT=0;
+isl.addEventListener('click',()=>{pillPrevClickT=pillClickT;pillClickT=now()});
+isl.addEventListener('dblclick',e=>{if(!FACE.doubleClickCycle||e.target.closest('button,[data-a],#pnc,#ban'))return;if(ISLAND.doubleTapWindow!==ISLAND_DEFAULTS.doubleTapWindow&&pillClickT-pillPrevClickT>ISLAND.doubleTapWindow)return;cycleFace(1)});
 function applyGeneral(g){if(!g||typeof g!=='object')return;S.h12=!!g.h12;S.longDate=!!g.longDate;S.rm=!!g.reducedMotion;S.hc=!!g.highContrast;document.body.classList.toggle('rm',S.rm);document.body.classList.toggle('hc',S.hc);refresh()}
 function nextTrack(d){if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand(d>0?'next':'prev');return}ti=(ti+d+TRK.length)%TRK.length;setTrack()}
 /* next/prev: directional micro-transition so the track change reads as motion, not a text swap */

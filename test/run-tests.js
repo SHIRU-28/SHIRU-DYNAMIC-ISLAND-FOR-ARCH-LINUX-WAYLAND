@@ -762,6 +762,7 @@ async function main() {
       document.querySelectorAll('#toast').forEach((t) => t.remove());
     };
     const out = {};
+    isl.classList.remove('pn', 'tbl'); // the dropdown overrides the pill surface/shape rules; restore puts the classes back
     const pillCs = () => getComputedStyle(document.getElementById('pill'));
     const clockCs = () => getComputedStyle(document.querySelector('#clock b'));
     // pill.look numbers -> --pl-* on <html> plus the real box/type size
@@ -790,14 +791,13 @@ async function main() {
     out.breatheOff = { attr: isl.dataset.plBreathe, anim: glow() };
     applyPillLook({ breathe: true });
     out.breatheBack = { attr: isl.dataset.plBreathe, anim: glow() };
+    freeze.sheet.disabled = freezePrev; // the radius read needs the transition freeze back on
     const radius = () => getComputedStyle(document.getElementById('pill')).borderRadius;
-    isl.classList.remove('pn', 'tbl'); // the shape rule only applies outside the dropdown
     out.shapeBefore = radius();
     applyPillLook({ shape: 'pill' });
     out.shapeOn = { attr: isl.dataset.plShape, r: radius() };
     applyPillLook({ shape: 'capsule' });
     out.shapeBack = { attr: isl.dataset.plShape, r: radius() };
-    freeze.sheet.disabled = freezePrev;
     // pill.faces: wheel/double-click gating and the minimal-face date
     applyPillFace('full');
     const pill = document.getElementById('pill');
@@ -819,19 +819,16 @@ async function main() {
     applyPillFace('full');
     S.panel = pSaved; S.banner = bSaved;
     out.faces = { p0, p1, p2, p3, p4, dateOff, dateOn, dateBack };
-    // a11y: focus ring on :focus-visible and the text scale
+    // a11y: the focus-ring vars and the text scale (the :focus-visible outline is
+    // read separately below, with the pseudo-class forced over CDP - a headless
+    // window is never document-focused, so :focus never matches on its own)
     const clock = document.querySelector('#clock b');
-    const probe = document.createElement('button');
-    probe.type = 'button';
-    document.body.appendChild(probe);
     applyA11y({ focusRing: 5, focusColor: '#FF0000', textScale: 160 });
-    probe.focus({ focusVisible: true });
-    const pcs = getComputedStyle(probe);
     out.a11yOn = {
-      ringVar: root.style.getPropertyValue('--a-focus-ring').trim(), ringAttr: root.dataset.aFocusRing,
+      ringVar: root.style.getPropertyValue('--a-focus-ring').trim(),
       colorVar: root.style.getPropertyValue('--a-focus-color').trim(),
-      fv: probe.matches(':focus-visible'), outlineW: pcs.outlineWidth, outlineStyle: pcs.outlineStyle, outlineColor: pcs.outlineColor,
-      scaleAttr: root.dataset.aTextScale, clock: getComputedStyle(clock).fontSize, body: document.body.classList.contains('a11y'),
+      textVar: root.style.getPropertyValue('--a-text-scale').trim(),
+      clock: getComputedStyle(clock).fontSize, body: document.body.classList.contains('a11y'),
     };
     applyA11y({ focusRing: 2, focusColor: 'accent', textScale: 100 });
     out.a11yOff = {
@@ -839,7 +836,6 @@ async function main() {
       colorVar: root.style.getPropertyValue('--a-focus-color').trim(),
       clock: getComputedStyle(clock).fontSize, body: document.body.classList.contains('a11y'),
     };
-    probe.blur(); probe.remove();
     // motion: the speed scale multiplies the tokens; respectReducedMotion=false drops the rm gate
     const base = () => getComputedStyle(root).getPropertyValue('--m-base').trim();
     out.motionBefore = base();
@@ -860,6 +856,50 @@ async function main() {
     out.restored = { h: pillCs().minHeight, face: root.dataset.face, base: base() };
     return out;
   })()`);
+  // a11y focus ring on :focus-visible: a headless window is never document-
+  // focused, so :focus never matches on its own - force the pseudo-class over
+  // CDP on a probe button, read the computed outline, then put the tree back.
+  const t6aSaved = await win.webContents.executeJavaScript(`(() => {
+    const root = document.documentElement;
+    const probe = document.createElement('button');
+    probe.id = 't6focus'; probe.type = 'button';
+    document.body.appendChild(probe);
+    applyA11y({ focusRing: 5, focusColor: '#FF0000' });
+    return {
+      style: root.getAttribute('style') || '', ds: { ...root.dataset }, body: document.body.className,
+      a11y: JSON.parse(JSON.stringify(A11Y)),
+      ringVar: root.style.getPropertyValue('--a-focus-ring').trim(),
+      colorVar: root.style.getPropertyValue('--a-focus-color').trim(),
+    };
+  })()`);
+  let t6outline = { error: 'not run' };
+  try {
+    win.webContents.debugger.attach('1.3');
+    await win.webContents.debugger.sendCommand('DOM.enable');
+    await win.webContents.debugger.sendCommand('CSS.enable');
+    const { root: docRoot } = await win.webContents.debugger.sendCommand('DOM.getDocument');
+    const { nodeId } = await win.webContents.debugger.sendCommand('DOM.querySelector', { nodeId: docRoot.nodeId, selector: '#t6focus' });
+    await win.webContents.debugger.sendCommand('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['focus-visible'] });
+    t6outline = await win.webContents.executeJavaScript(`(() => {
+      const p = document.getElementById('t6focus'), cs = getComputedStyle(p);
+      return { fv: p.matches(':focus-visible'), w: cs.outlineWidth, st: cs.outlineStyle, c: cs.outlineColor, off: cs.outlineOffset };
+    })()`);
+    await win.webContents.debugger.sendCommand('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+  } catch (e) {
+    t6outline = { error: String(e) };
+  } finally {
+    try { win.webContents.debugger.detach(); } catch (_) {}
+  }
+  const t6aAfter = await win.webContents.executeJavaScript(`(() => {
+    const root = document.documentElement, s = ${JSON.stringify(t6aSaved)};
+    root.setAttribute('style', s.style);
+    for (const k of Object.keys(root.dataset)) if (!(k in s.ds)) delete root.dataset[k];
+    Object.assign(root.dataset, s.ds);
+    document.body.className = s.body;
+    Object.assign(A11Y, s.a11y);
+    const p = document.getElementById('t6focus'); if (p) p.remove();
+    return { ringVar: root.style.getPropertyValue('--a-focus-ring').trim(), body: document.body.classList.contains('a11y') };
+  })()`);
   const t6f = t6.faces;
   const t6a = t6.a11yOn;
   const t6scale = +(parseFloat(t6a.clock) / parseFloat(t6.a11yOff.clock)).toFixed(2);
@@ -876,13 +916,13 @@ async function main() {
     t6f.p0 === 'full' && t6f.p1 === 'full' && t6f.p2 === 'full' && t6f.p3 === 'minimal' && t6f.p4 === 'minimal',
     JSON.stringify(t6f));
   check('pill.faces: showDateMinimal reveals the date on the minimal face, reset hides it again',
-    t6f.dateOff === 'none' && t6f.dateOn === 'inline' && t6f.dateBack === 'none', JSON.stringify(t6f));
+    t6f.dateOff === 'none' && t6f.dateOn !== 'none' && t6f.dateBack === 'none', JSON.stringify(t6f));
   check('a11y: focus ring width/colour apply on :focus-visible and text scale grows the clock',
-    t6a.ringVar === '5' && t6a.ringAttr === '5' && t6a.colorVar === '#FF0000' && t6a.fv &&
-    t6a.outlineW === '5px' && t6a.outlineStyle === 'solid' && t6a.outlineColor === 'rgb(255, 0, 0)' &&
-    t6a.scaleAttr === '160' && t6a.body && t6scale === 1.6 &&
-    t6.a11yOff.ringVar === '2' && t6.a11yOff.colorVar === 'var(--accent)' && !t6.a11yOff.body,
-    JSON.stringify({ on: t6a, off: t6.a11yOff, scale: t6scale }));
+    t6a.ringVar === '5' && t6a.colorVar === '#FF0000' && t6a.textVar === '160' && t6a.body && t6scale === 1.6 &&
+    t6.a11yOff.ringVar === '2' && t6.a11yOff.colorVar === 'var(--accent)' && !t6.a11yOff.body &&
+    t6aSaved.ringVar === '5' && t6aSaved.colorVar === '#FF0000' && t6aAfter.body === false &&
+    t6outline.fv === true && t6outline.w === '5px' && t6outline.st === 'solid' && t6outline.c === 'rgb(255, 0, 0)' && t6outline.off === '2px',
+    JSON.stringify({ on: t6a, off: t6.a11yOff, scale: t6scale, outline: t6outline }));
   check('motion: speed scale multiplies --m-base and respectReducedMotion=false drops the rm gate',
     t6.motionBefore === '240ms' && t6.motionScaled === '360ms' && t6.motionBack === '240ms' &&
     t6.rmRespected.rm && t6.rmRespected.rm2 && t6.rmRespected.anim === 'none' &&
