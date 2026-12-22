@@ -209,6 +209,29 @@ async function main() {
   await sleep(SETTLE);
   checkState('table', await capture(win));
 
+  // the panel container must size to its content after panel-to-panel switches
+  // (regression: the .pw switch-animation class `sw` collided with the accent
+  // swatch `.sw` rule - 26x26, padding 0 - collapsing #pnl to 26px), and the
+  // direct-open case must keep matching.
+  const panelSizeFacts = await win.webContents.executeJavaScript(`(() => {
+    const m = () => {
+      const pnl = document.querySelector('#pnl');
+      const pw = document.querySelector('#pnc .pw');
+      const cs = getComputedStyle(pw);
+      return { h: pnl.offsetHeight, content: pw.scrollHeight, over: pw.scrollHeight - pw.clientHeight, padT: parseFloat(cs.paddingTop), padB: parseFloat(cs.paddingBottom) };
+    };
+    const switched = m();
+    closePanel();
+    togglePanel('table');
+    const direct = m();
+    return { switched, direct };
+  })()`);
+  check('panel height matches its content after switching panels and on direct open',
+    panelSizeFacts.switched.h >= panelSizeFacts.switched.content - 2 && panelSizeFacts.switched.over <= 2 &&
+    panelSizeFacts.switched.padT >= 2 && panelSizeFacts.switched.padB >= 16 &&
+    panelSizeFacts.direct.h >= panelSizeFacts.direct.content - 2 && panelSizeFacts.direct.over <= 2,
+    JSON.stringify(panelSizeFacts));
+
   await win.webContents.executeJavaScript(`togglePanel('table', null, 'bt'); true`);
   await sleep(SETTLE);
   checkState('table-highlight', await capture(win));
