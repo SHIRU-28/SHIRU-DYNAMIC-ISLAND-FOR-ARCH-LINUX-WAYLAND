@@ -132,9 +132,13 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .tgrid{display:grid;grid-template-columns:repeat(var(--tcols,1),minmax(0,1fr));gap:var(--tgap,9px);align-items:start}
 .tcard{position:relative;border:1px solid var(--line1);border-radius:var(--r3);padding:14px 16px;background:linear-gradient(180deg,var(--surf1),var(--surf0));box-shadow:var(--hi1);transition:border-color var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),opacity var(--m-base) var(--e-enter)}
 .tcard.hl{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 22px -8px var(--accent)}
-.th{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:1px 2px 9px;border-bottom:1px solid var(--line1)}
+.thwrap{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:1px 2px 9px;border-bottom:1px solid var(--line1);min-width:0}
+.th{display:flex;align-items:center;gap:6px;min-width:0;flex:1;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.th[data-a]{cursor:pointer;border-radius:6px}
 .th b{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--t2);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.th>span{display:flex;gap:6px;align-items:center;flex:none}
+.th[data-a]:hover b{color:var(--t1)}
+.th .chevt{flex:none;color:var(--t3)}
+.thacts{display:flex;gap:6px;align-items:center;flex:none}
 .tcb{display:flex;flex-direction:column;gap:8px;min-width:0}
 .tbar2{display:flex;justify-content:flex-start;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
 .tcard .card{margin:0}
@@ -200,8 +204,8 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .trailit.on .trail-ic{color:var(--accent)}
 .ttitle{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--t2);margin-right:auto;margin-left:4px;opacity:.8}
 .tcard.on{border-color:transparent;background:none;box-shadow:none;padding:0;width:100%}
-.tcard.on>.th{margin-bottom:12px}
-.tcard.on>.th b{font-size:11px;color:var(--t1);letter-spacing:.12em}
+.tcard.on>.thwrap{margin-bottom:12px}
+.tcard.on>.thwrap b{font-size:11px;color:var(--t1);letter-spacing:.12em}
 .tpager{display:inline-flex;gap:5px;align-items:center;margin-left:auto}
 .tpdot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.22);cursor:pointer;transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
 .tpdot:hover{transform:scale(1.25)}
@@ -219,7 +223,8 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 #sysb{width:auto;padding:0 3px;gap:5px;font-size:11px;color:var(--t1);display:flex;align-items:center}
 .eq{display:flex;gap:2px;align-items:flex-end;height:10px}.eq i{width:2px;background:var(--ac);border-radius:1px;animation:eq 800ms ease-in-out infinite}.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}@keyframes eq{0%,100%{height:3px}50%{height:10px}}
 .dv{flex-direction:column;align-items:stretch;gap:8px}.dv.off{opacity:.72}
-.dh{display:flex;gap:10px;align-items:center;cursor:pointer;margin:-2px;padding:2px;border-radius:10px;transition:background var(--m-base) var(--e-enter),transform var(--m-base) var(--e-emph)}
+.dh{display:flex;gap:10px;align-items:center;margin:-2px;padding:2px;border-radius:10px;transition:background var(--m-base) var(--e-enter),transform var(--m-base) var(--e-emph)}
+.dht{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer;border-radius:8px}
 .dh:hover{background:var(--surf1)}.dh:active{transform:scale(.995)}.dv:not(.open) .dh:hover .chev{transform:translateX(2px)}
 .dd{display:grid;gap:10px;animation:cin var(--m-base) var(--e-enter) both}
 .chev{transition:transform var(--m-base) var(--e-emph);display:grid}.open .chev{transform:rotate(90deg)}
@@ -510,8 +515,8 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .ov{display:flex;flex-direction:column;gap:10px;min-width:0}
 .ov-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;min-width:0;align-items:start}
 .tcard.ov{min-height:0;border-radius:var(--r2);padding:12px 13px;background:linear-gradient(180deg,var(--surf1),var(--surf0));box-shadow:var(--hi1)}
-.tcard.ov .th{margin-bottom:8px;padding-bottom:7px}
-.tcard.ov .th b{font-size:9.5px}
+.tcard.ov .thwrap{margin-bottom:8px;padding-bottom:7px}
+.tcard.ov .thwrap b{font-size:9.5px}
 .tcard.ov .tcb{gap:7px}
 .tcard.ov .empty{padding:6px 7px;font-size:11px}
 .sx-flatrow{display:flex;align-items:center;gap:10px;padding:7px 2px;min-width:0}
@@ -936,7 +941,7 @@ function secBody(p,compact){const E=m=>`<div class="empty">${m}</div>`;
  if(p==='overview'){
   if(S.tedit)return{b:'<div class="dim">Now playing, agenda and quick controls side by side.</div>'};
   const md=secBody('media',true),ag=secBody('agenda'),sy=secBody('sys',true),st=secBody('sto');
-  const card=(title,sec,id,cls='')=>`<div class="tcard ov ${cls}"><div class="th"><b><i class="tdot"></i>${title}</b><span>${sec.x||''}<button class="thgo" data-a="tsection" data-id="${id}" aria-label="Open ${title}" title="Open ${title}">${ic('chev',12)}</button></span></div><div class="tcb">${sec.b||`<div class="empty">Nothing here.</div>`}</div></div>`;
+  const card=(title,sec,id,cls='')=>`<div class="tcard ov ${cls}"><div class="thwrap"><div class="th"><b><i class="tdot"></i>${title}</b></div><span class="thacts">${sec.x||''}<button class="thgo" data-a="tsection" data-id="${id}" aria-label="Open ${title}" title="Open ${title}">${ic('chev',12)}</button></span></div><div class="tcb">${sec.b||`<div class="empty">Nothing here.</div>`}</div></div>`;
   return{b:`<div class="ov">${card('Now playing',md,'media')}<div class="ov-pair">${card('Agenda',ag,'agenda')}${card('System',sy,'sys')}</div>${card('Storage',st,'sto')}</div>`}}
  if(p==='agenda'){const nowT=now(),ev=(S.cal||[]).filter(e=>e.start>=nowT-6e5).slice(0,6);
   const head=ev.length?`<div class="sx-actions">${sxChip(ev.length+' upcoming')}${sxChip('Next '+new Date(ev[0].start).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}),'acc')}</div>`:'';
@@ -982,7 +987,7 @@ function tableBody(){const ed=S.tedit;
   S.tpage=1;
   const active=activeSection();
   const sec=secBody(active)||{},t=tableTitle(active),co=TSET.collapsed.includes(active);
-  const rail=ids.map(id=>`<button class="trailit ${id===active?'on':''}" data-a="tsection" data-id="${id}" role="tab" aria-label="${tableTitle(id)}" aria-selected="${id===active}" aria-controls="tact" title="${tableTitle(id)}"><span class="trail-ic">${ic(SEC_ICON[id]||'bell',15)}</span><span class="trail-lb">${RAIL_LABEL[id]||tableTitle(id)}</span></button>`).join('');
+  const rail=ids.map(id=>`<button class="trailit ${id===active?'on':''}" data-a="tsection" data-id="${id}" role="tab" tabindex="${id===active?0:-1}" aria-label="${tableTitle(id)}" aria-selected="${id===active}" aria-controls="tact" title="${tableTitle(id)}"><span class="trail-ic">${ic(SEC_ICON[id]||'bell',15)}</span><span class="trail-lb">${RAIL_LABEL[id]||tableTitle(id)}</span></button>`).join('');
   /* dock: quick actions only - the rail already navigates sections */
   const dockActs=[
    { id:'focus', icon:'timer', label:S.timer?'End focus':'Focus', act:'focusdock', on:!!S.timer, pressed:true },
@@ -991,8 +996,8 @@ function tableBody(){const ed=S.tedit;
    { id:'set', icon:'sliders', label:'Settings', act:'tset', on:false }];
   const dock=dockActs.map(d=>`${d.id==='notif'?'<span class="tdsep" aria-hidden="true"></span>':''}<button class="tdockit ${d.on?'on':''}" data-a="${d.act}" data-id="${d.id}" aria-label="${d.label}"${d.pressed?` aria-pressed="${d.on}"`:''}${d.id==='notif'&&d.on?' aria-current="page"':''}><span class="tdi">${ic(d.icon,15)}</span><span class="tdl">${d.label}</span></button>`).join('');
   const headActs=`<button class="tb" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="tb" data-a="tedit" aria-label="Customize layout" title="Customize layout">${ic('sliders',12)}<span>Customize</span></button>`;
-  return{x:headActs,rail:1,b:`<div class="tframe"><div class="trail" role="tablist" aria-orientation="vertical" aria-label="Sections">${rail}</div><div class="tact" role="tabpanel" aria-label="${t}" id="tact"><div class="tcard on" id="sec-${active}"><div class="th" data-a="tcol" data-id="${active}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${sec.x||''}<i class="chevt ${co?'':'ex'}">${ic('chev',12)}</i></span></div>${co?'':`<div class="tcb">${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div></div><div class="tdock" role="toolbar" aria-label="Quick actions">${dock}</div>`}}
- const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id);return `<section class="tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}"><div class="th" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!TSET.collapsed.includes(id)}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${s.x||''}<i class="chevt ${TSET.collapsed.includes(id)?'':'ex'}">${ic('chev',12)}</i></span></div>${TSET.collapsed.includes(id)?'':`<div class="tcb">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem" data-a="trem" data-id="${id}" aria-label="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
+  return{x:headActs,rail:1,b:`<div class="tframe"><div class="trail" role="tablist" aria-orientation="vertical" aria-label="Sections">${rail}</div><div class="tact" role="tabpanel" aria-label="${t}" aria-labelledby="tactTitle" id="tact"><div class="tcard on" id="sec-${active}"><div class="thwrap"><div class="th" data-a="tcol" data-id="${active}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}"><b id="tactTitle"><i class="tdot"></i>${t}</b><i class="chevt ${co?'':'ex'}">${ic('chev',12)}</i></div>${sec.x?`<span class="thacts">${sec.x}</span>`:''}</div>${co?'':`<div class="tcb">${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div></div><div class="tdock" role="toolbar" aria-label="Quick actions">${dock}</div>`}}
+ const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id);return `<section class="tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}"><div class="thwrap"><div class="th" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!TSET.collapsed.includes(id)}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><i class="chevt ${TSET.collapsed.includes(id)?'':'ex'}">${ic('chev',12)}</i></div>${s.x?`<span class="thacts">${s.x}</span>`:''}</div>${TSET.collapsed.includes(id)?'':`<div class="tcb">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem" data-a="trem" data-id="${id}" aria-label="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
  const chips=ed?`<div class="tchiprow ticons"><span class="ttitle">Sections</span>${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}<span class="tendbtns"><button class="tround cancel" data-a="tcancel" aria-label="Cancel layout changes">${ic('x',13)}</button><button class="tround ok" data-a="tconfirm" aria-label="Keep layout">${ic('check',13)}</button></span></div>`:'';
  const lays=ed?`<div class="tlayrow">${Object.keys(TSET.layouts).map(n=>`<span class="tlay"><button class="tchip lay" data-a="tapply" data-id="${esc(n)}">${esc(n)}</button><button class="tchip tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}">${ic('x',9)}</button></span>`).join('')}<input class="tinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip" data-a="tsave">Save layout</button><button class="tchip" data-a="tdefault">Reset layout</button></div>`:'';
  S.movedSec=null;
@@ -1179,7 +1184,7 @@ const bc=x=>x<=20?'#EF4444':x<=50?'#38BDF8':'#00D100',TI={earbuds:'ear',headphon
 const bar=(x,l)=>`<div class="bt1"><b>${x}%</b><div class="prog"><i style="width:${x}%;background:${bc(x)}"></i></div><span class="dim">${l}</span></div>`;
 const ago=t=>{const m=(now()-t)/6e4|0;return m<1?'just now':m<60?m+' min':(m/60|0)+'h '+m%60+'m'};
 function devRow(v,i){const o=S.btOpen===v.id,conn=v.connected!==false,hr=v.rssi<0,sg=!hr?0:v.rssi>-55?4:v.rssi>-65?3:v.rssi>-72?2:1,ty=v.t[0].toUpperCase()+v.t.slice(1),sub=conn?(v.t==='earbuds'?`L ${v.l}% · R ${v.r}% · Case ${v.c}%`:`${ty} · ${v.b}%`):`${ty} · Not connected`;
- return `<div class="card dv ${o?'open':''} ${conn?'':'off'}" ${stag(i)} data-id="${v.id}"><div class="dh" data-a="dvt" data-id="${v.id}" tabindex="0" role="button" aria-expanded="${o}">${sxIco(TI[v.t],conn?'info':'')}<div class="sx-rowbody"><b class="el">${esc(v.n)}</b><div class="dim" style="${conn&&v.b<=20?'color:#EF4444':''}">${sub}</div></div>${conn&&v.b>0?`<span class="sx-meter mini" style="--v:${v.b}%;--c:${bc(v.b)}"><i></i></span>`:''}<span class="chev">${ic('chev',14)}</span><button class="pb2" data-a="${conn?'disc':'conn'}" data-id="${v.id}">${conn?'Disconnect':'Connect'}</button></div>${o?`<div class="dd">${conn?`${v.t==='earbuds'?`<div class="bt3">${bar(v.l,'Left')}${bar(v.r,'Right')}${bar(v.c,'Case')}</div>`:bar(v.b,'Battery')}${insChip(v)}<div class="kv"><span>Est. left</span><span>~${eta(v)}</span><span>Signal</span><span>${hr?'▂▄▆█'.slice(0,sg)+' '+v.rssi+' dBm':'unavailable'}</span>${v.codec?`<span>Codec</span><span>${v.codec}</span>`:''}<span>Connected</span><span data-since="${v.since}">${ago(v.since)}</span>${v.fw?`<span>Firmware</span><span>${v.fw}</span>`:''}<span>Address</span><span>${v.mac}</span></div>`:`<div class="kv"><span>Status</span><span>Not connected</span><span>Address</span><span>${v.mac}</span></div>`}</div>`:''}</div>`}
+ return `<div class="card dv ${o?'open':''} ${conn?'':'off'}" ${stag(i)} data-id="${v.id}"><div class="dh"><div class="dht" data-a="dvt" data-id="${v.id}" tabindex="0" role="button" aria-expanded="${o}">${sxIco(TI[v.t],conn?'info':'')}<div class="sx-rowbody"><b class="el">${esc(v.n)}</b><div class="dim" style="${conn&&v.b<=20?'color:#EF4444':''}">${sub}</div></div>${conn&&v.b>0?`<span class="sx-meter mini" style="--v:${v.b}%;--c:${bc(v.b)}"><i></i></span>`:''}<span class="chev">${ic('chev',14)}</span></div><button class="pb2" data-a="${conn?'disc':'conn'}" data-id="${v.id}">${conn?'Disconnect':'Connect'}</button></div>${o?`<div class="dd">${conn?`${v.t==='earbuds'?`<div class="bt3">${bar(v.l,'Left')}${bar(v.r,'Right')}${bar(v.c,'Case')}</div>`:bar(v.b,'Battery')}${insChip(v)}<div class="kv"><span>Est. left</span><span>~${eta(v)}</span><span>Signal</span><span>${hr?'▂▄▆█'.slice(0,sg)+' '+v.rssi+' dBm':'unavailable'}</span>${v.codec?`<span>Codec</span><span>${v.codec}</span>`:''}<span>Connected</span><span data-since="${v.since}">${ago(v.since)}</span>${v.fw?`<span>Firmware</span><span>${v.fw}</span>`:''}<span>Address</span><span>${v.mac}</span></div>`:`<div class="kv"><span>Status</span><span>Not connected</span><span>Address</span><span>${v.mac}</span></div>`}</div>`:''}</div>`}
 /* click-and-drag scrubbing for the media timeline and the volume slider (QML: MouseArea + drag.target) */
 let sk=null;
 const paintSeek=()=>{const m=S.media;if(m&&m.dur&&$('#mpos')){$('#mpos').textContent=mmss(m.pos/1000);$('#mbar').style.width=m.pos/m.dur*100+'%';const sl=document.querySelector('#pnc .prog[data-a=seek]');if(sl){sl.setAttribute('aria-valuenow',Math.round(m.pos/1000));sl.setAttribute('aria-valuetext',mmss(m.pos/1000)+' of '+mmss(m.dur/1000))}}};
