@@ -919,10 +919,14 @@ function sync(){if(PSET==='auto'){const f=faceFor(PSET);if(f!==PFACE){PFACE=f;do
  const els=list.map(i=>[i,ex[i.k]]).filter(p=>p[1]);S.over=[];
  const avail=416-24-(src.length?pv.offsetWidth+10:0),forced=els.filter(p=>p[0].over),norm=els.filter(p=>!p[0].over);
  forced.forEach(p=>{S.over.push(p[0]);p[1].style.display='none'});
- const tot=norm.reduce((s,p)=>s+p[1].offsetWidth+10,0);let sum=0,shown=0,full=tot-10<=avail+40;
- norm.forEach(p=>{const w=p[1].offsetWidth+10;
+ /* batch reads before writes to avoid layout thrash */
+ const widths=norm.map(p=>p[1].offsetWidth+10);
+ const tot=widths.reduce((s,w)=>s+w,0);let sum=0,shown=0;const full=tot-10<=avail+40;
+ const hide=new Set();
+ norm.forEach((p,idx)=>{const w=widths[idx];
   /* at most 2 transient pills: the island frame only fits that many; the rest collapse into +N */
-  if(shown>=2||(!full&&sum+w>avail-40)){S.over.push(p[0]);p[1].style.display='none'}else{sum+=w;shown++}});
+  if(shown>=2||(!full&&sum+w>avail-40)){S.over.push(p[0]);hide.add(p[1])}else{sum+=w;shown++}});
+ norm.forEach(p=>{if(hide.has(p[1]))p[1].style.display='none'});
  const mo=$('#more');mo.classList.toggle('on',S.over.length>0);mo.textContent='+'+S.over.length;
  /* FLIP: existing pills slide to their new slot instead of snapping */
  const o2=top_.getBoundingClientRect().left;top_.querySelectorAll('.pl[data-k]').forEach(c=>{const k=c.dataset.k;if(L[k]!=null&&!S.rm&&!c.classList.contains('out')&&c.style.display!=='none'){const dx=L[k]-(c.getBoundingClientRect().left-o2);if(Math.abs(dx)>2)c.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:340,easing:'cubic-bezier(.34,1.3,.64,1)'})}});
@@ -939,8 +943,12 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
  const hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=PFACE==='media'?esc(S.media?mid(S.media.title,18):'Nothing playing'):n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
  const ck=`<b>${hm.replace(':','<u>:</u>')}</b><i></i><span>${dt}</span>`;if(S._ck!==ck){S._ck=ck;$('#clock').innerHTML=ck}
  const bc=S.unread?'#38BDF8':S.dnd?'var(--t3)':'var(--t1)';
- html($('#bell'),ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd||inQuiet()?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:''));$('#bell').setAttribute('aria-label',S.unread?'Notifications, '+S.unread+' unread':'Notifications');
- const dv=S.bt.on?S.bt.dev.filter(d=>d.connected):[];html($('#sysb'),batSvg());html($('#btb'),ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':''));ringUpdate()}
+ const bellH=ic('bell',18,bc)+(S.unread?`<span class="bdg">${S.unread>9?'9+':S.unread}</span>`:'')+(S.dnd||inQuiet()?`<span style="position:absolute;bottom:-3px;right:-5px">${ic('moon',10,'rgba(255,255,255,.45)')}</span>`:'');
+ if(S._bellH!==bellH){S._bellH=bellH;html($('#bell'),bellH)}
+ const bellA=S.unread?'Notifications, '+S.unread+' unread':'Notifications';const bellEl=$('#bell');if(bellEl.getAttribute('aria-label')!==bellA)bellEl.setAttribute('aria-label',bellA);
+ const dv=S.bt.on?S.bt.dev.filter(d=>d.connected):[];const sysH=batSvg();if(S._sysH!==sysH){S._sysH=sysH;html($('#sysb'),sysH)}
+ const btH=ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':'');if(S._btH!==btH){S._btH=btH;html($('#btb'),btH)}
+ ringUpdate()}
 const list0=()=>Object.keys(S.map).length;
 function refresh(){sync();chrome();scheduleHide();patchPanel()}
 /* QML: minute-boundary single-shot timer instead of 1s interval */
@@ -1161,7 +1169,7 @@ function unmute(){S.dnd=false;S.muteUntil=0;S.muteMenu=false;toast('Notification
 /* ===== STORAGE + BLUETOOTH INSIGHT + LIVE SIM ===== */
 const fmtGB=v=>v>=1000?(v/1000).toFixed(2)+' TB':v.toFixed(1)+' GB';
 const drCol=p=>p>90?'#EF4444':'#38BDF8';
-function ringUpdate(){const o=S.dr.filter(x=>x.on),g=$('#rg'),sw=$('#stw');if(!o.length){g.style.strokeDashoffset=50.27;g.style.stroke='#38BDF8';sw.classList.remove('io');sw.title='Storage';return}const t=o.reduce((a,x)=>a+x.tot,0),u=o.reduce((a,x)=>a+x.used,0),worst=Math.max(...o.map(x=>x.pct!==undefined?x.pct:(x.used/x.tot*100)));g.style.strokeDashoffset=50.27*(1-worst/100);g.style.stroke=worst>90?'#EF4444':'#38BDF8';sw.classList.toggle('io',o.some(x=>x.act));sw.title='Storage '+(u/t*100|0)+'% used'}
+function ringUpdate(){const o=S.dr.filter(x=>x.on),g=$('#rg'),sw=$('#stw');let off,stroke,io,title;if(!o.length){off=50.27;stroke='#38BDF8';io=false;title='Storage'}else{const t=o.reduce((a,x)=>a+x.tot,0),u=o.reduce((a,x)=>a+x.used,0),worst=Math.max(...o.map(x=>x.pct!==undefined?x.pct:(x.used/x.tot*100)));off=50.27*(1-worst/100);stroke=worst>90?'#EF4444':'#38BDF8';io=o.some(x=>x.act);title='Storage '+(u/t*100|0)+'% used'}const key=off+'|'+stroke+'|'+io+'|'+title;if(S._rgKey===key)return;S._rgKey=key;g.style.strokeDashoffset=off;g.style.stroke=stroke;sw.classList.toggle('io',io);sw.title=title}
 function stoBody(compact){const on=S.dr.filter(x=>x.on);
   if(!on.length)return{x:'',b:sxEmpty('drive','No storage mounted','Internal and removable volumes appear here.')};
   const t=on.reduce((a,x)=>a+x.tot,0),u=on.reduce((a,x)=>a+x.used,0),p=t?u/t*100:0,free=fmtGB(t-u);
