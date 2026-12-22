@@ -1,3 +1,10 @@
+## Final integration - Part 6 already integrated (2026-12-23)
+`daf0569` is already an ancestor of cycle-2 (it landed through the Part 4
+chain), so no merge commit was needed. Verified in the integrated tree:
+daemon/status.js, settings-guard.js and logbus.js exist; preload exposes
+getStatus, getRegistry, validateSettings, backups and the log stream; the
+Part 6 unit files (status, logbus, settings-guard, system-facts) pass 26/26.
+
 ## Final integration - Part 3 merge (2026-12-23)
 Merged autonomous/part3-sections (2d18c98) into cycle-2. 8 files resolved,
 no conflict markers, no unmerged paths. Harness on the merged tree initially
