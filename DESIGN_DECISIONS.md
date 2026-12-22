@@ -59,6 +59,30 @@ Ambiguous choices in this project and why they went the way they did.
   secondary grid, then list rows - and the same card anatomy (leading chip,
   title + meta, trailing action).
 
+## macOS capsule redesign (from-scratch dropdown)
+- **Direction:** the open dropdown is a black capsule inspired by the macOS
+  Dynamic Island: pure-black sheet with its own scoped dark tokens, compact
+  header with circular glass buttons, segmented horizontal navigation and a
+  floating circular dock under the scrolling content.
+- **Navigation:** `.di-nav` is a real tablist (tab/tabpanel, aria-selected,
+  roving tabindex, Home/End + arrows). The active tab is a white pill.
+- **Sheet scope:** `.di-sheet` keeps white-on-black type in every theme; the
+  Light theme only keeps its light surface for the collapsed pill. Panel
+  states render the pill transparent so the capsule is edge-to-edge.
+- **Overview:** media hero full width, then Agenda / System / Storage / Focus
+  compact tiles with `.di-go` navigation - compact embeds never nest a hero
+  or repeat a label.
+- **Width:** the panel width morph targets the real table width
+  (`TSET.width`), not the 440 px generic panel width.
+- **Section anatomy:** every body uses the shared `.sx-*` primitives (hero,
+  flat rows, chips, meters, compact empty rows); Focus keeps a big countdown
+  hero and preset tiles, Bluetooth an adapter hero with device rows.
+- **Edit canvas:** Customize is a tile grid of section cards (grip, icon
+  chip, state chip, collapse) plus a capsule layout toolbar, palette and
+  saved-layouts block; all legacy hooks kept.
+- **Contrast:** `--t3` is `.56` alpha so 11 px text on `--surf2` reaches
+  WCAG AA; the Light theme overrides surface/border tokens with dark tints.
+
 ## Test harness
 - `test/run-tests.js` runs the renderer offscreen with the real HTML/CSS and
   mock data (no `window.shiru`), freezes the clock, seeded random, CSS
