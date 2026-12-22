@@ -238,7 +238,7 @@ async function main() {
     return { saved, reapplied, chips, afterDelete: Object.keys(TSET.layouts).length };
   })()`);
   check('saved layouts: save, apply and delete', layFacts.saved === 'media' && layFacts.reapplied === 'media' && layFacts.chips === 1 && layFacts.afterDelete === 0, JSON.stringify(layFacts));
-  await win.webContents.executeJavaScript(`S.tedit = true; TSET = { order: [], hidden: [], columns: 2, gap: 16, width: 440, perPage: 0, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
+  await win.webContents.executeJavaScript(`S.tedit = true; TSET = { order: [], hidden: [], sections: [], columns: 2, gap: 16, width: 440, rowHeight: 40, pager: true, perPage: 0, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
   await sleep(SETTLE);
   checkState('table-columns', await capture(win));
   const colFacts = await win.webContents.executeJavaScript(`(() => {
@@ -270,7 +270,28 @@ async function main() {
   })()`);
   check('paging shows 3 sections per page and the dots switch pages',
     pageFacts.dots === 4 && pageFacts.p1.length === 3 && pageFacts.p2.length === 3 && pageFacts.p1[0] === 'overview' && pageFacts.p2[0] === 'agenda', JSON.stringify(pageFacts));
-  await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], columns: 1, gap: 9, width: 440, layouts: {}, collapsed: [] }; true`);
+  await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], sections: [], columns: 1, gap: 9, width: 440, rowHeight: 40, pager: true, layouts: {}, collapsed: [] }; true`);
+
+  // table look: row height, pager visibility and the rail's section list
+  const tableKnobFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = { rowHeight: TSET.rowHeight, pager: TSET.pager, sections: TSET.sections, order: TSET.order.slice(), hidden: TSET.hidden.slice(), last: TSET.lastSection, perPage: TSET.perPage, tpage: S.tpage, tsection: S.tsection };
+    TSET.rowHeight = 56; setTableLook(); TSET.pager = true; TSET.perPage = 3; S.tpage = 1; S.tedit = true; renderPanel(false);
+    const card = document.querySelector('#pnc .tcard[data-sec] .card');
+    const rowH = card ? getComputedStyle(card).minHeight : '';
+    const dotsOn = document.querySelectorAll('.tpdot').length;
+    TSET.pager = false; renderPanel(false);
+    const dotsOff = document.querySelectorAll('.tpdot').length;
+    S.tedit = false;
+    applyTable({ sections: [{ id: 'bt', hidden: true }, { id: 'overview' }], lastSection: saved.last });
+    const rail = [...document.querySelectorAll('.trailit')].map((t) => t.dataset.id);
+    applyTable({ sections: [] });
+    Object.assign(TSET, saved); setTableLook(); S.tpage = saved.tpage; S.tsection = saved.tsection; renderPanel(false);
+    return { rowH, dotsOn, dotsOff, railFirst: rail[0], railHasBt: rail.includes('bt'), railLen: rail.length, restored: TSET.sections.length };
+  })()`);
+  check('table look: row height, pager toggle and a hidden rail section apply',
+    tableKnobFacts.rowH === '56px' && tableKnobFacts.dotsOn === 4 && tableKnobFacts.dotsOff === 0 &&
+    tableKnobFacts.railFirst === 'overview' && !tableKnobFacts.railHasBt && tableKnobFacts.railLen === 11 && tableKnobFacts.restored === 0,
+    JSON.stringify(tableKnobFacts));
 
   // island theme applied to the pill
   await win.webContents.executeJavaScript(`pickTheme('blue'); true`);
@@ -285,6 +306,27 @@ async function main() {
   checkState('theme-custom', await capture(win));
   await win.webContents.executeJavaScript(`APPEARANCE.pillColor=''; APPEARANCE.radius=22; APPEARANCE.apply(); true`);
   await sleep(400);
+
+  // pill look knobs: edge visibility, icon size and font scale apply as root vars
+  const pillKnobFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = { edge: APPEARANCE.edge, iconSize: APPEARANCE.iconSize, fontScale: APPEARANCE.fontScale };
+    APPEARANCE.edge = 50; APPEARANCE.iconSize = 120; APPEARANCE.fontScale = 130; APPEARANCE.apply();
+    const root = getComputedStyle(document.documentElement);
+    const out = {
+      edge: root.getPropertyValue('--pill-edge-k').trim(),
+      icon: root.getPropertyValue('--icon-k').trim(),
+      font: root.getPropertyValue('--font-k').trim(),
+      clock: getComputedStyle(document.querySelector('#clock b')).fontSize,
+      iconScale: getComputedStyle(document.querySelector('#bell svg')).scale,
+      ick: document.body.classList.contains('ick'),
+    };
+    Object.assign(APPEARANCE, saved); APPEARANCE.apply();
+    return out;
+  })()`);
+  check('pill look: edge, icon and font knobs apply live and reset',
+    pillKnobFacts.edge === '0.50' && pillKnobFacts.icon === '1.20' && pillKnobFacts.font === '1.30' &&
+    pillKnobFacts.clock === '18.2px' && parseFloat(pillKnobFacts.iconScale) === 1.2 && pillKnobFacts.ick,
+    JSON.stringify(pillKnobFacts));
   // light theme: surface tokens and their real contrast ratios
   await win.webContents.executeJavaScript(`APPEARANCE.theme='light'; APPEARANCE.accent='#0E7490'; APPEARANCE.apply(); togglePanel('table', null, 'notif'); true`);
   await sleep(SETTLE);
@@ -749,9 +791,67 @@ async function main() {
   check('custom pill colour + radius apply to the preview',
     customFacts.radius === '28px' && customFacts.rgb === '124,58,237' && customFacts.miniRadius === '34px' && /28/.test(customFacts.radiusLabel), JSON.stringify(customFacts));
 
+  // pill look controls: live preview vars, labels and the per-group reset
+  const lookFacts = await win.webContents.executeJavaScript(`(() => {
+    const move = (k, v) => { const r = document.querySelector('[data-k2="' + k + '"]'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); };
+    move('fontScale', 130); move('iconSize', 120); move('edge', 50);
+    const mini = document.querySelector('#mini');
+    const out = {
+      fontK: mini.style.getPropertyValue('--font-k').trim(),
+      iconK: mini.style.getPropertyValue('--icon-k').trim(),
+      edgeK: mini.style.getPropertyValue('--edge-k').trim(),
+      fontPx: getComputedStyle(mini.querySelector('b')).fontSize,
+      bellW: getComputedStyle(mini.querySelector('.bell')).width,
+      labels: ['fontScale', 'iconSize', 'edge'].map((k) => document.querySelector('[data-v="' + k + '"]').textContent).join('|'),
+    };
+    document.querySelector('#pilllookreset').click();
+    out.afterReset = document.querySelector('[data-v="fontScale"]').textContent;
+    return out;
+  })()`);
+  check('settings pill look controls update the live preview and reset',
+    lookFacts.fontK === '1.30' && lookFacts.iconK === '1.20' && lookFacts.edgeK === '0.50' &&
+    lookFacts.fontPx === '19.5px' && Math.abs(parseFloat(lookFacts.bellW) - 19.2) < 0.05 && lookFacts.labels === '130%|120%|50%' && lookFacts.afterReset === '100%',
+    JSON.stringify(lookFacts));
+
+  // the search finds the new pill look options
+  const lookSearch = await win.webContents.executeJavaScript(`(() => {
+    const q = document.querySelector('#q');
+    q.value = 'icon';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    const vis = (k) => document.querySelector('[data-k2="' + k + '"]').closest('.ctl').style.display !== 'none';
+    const out = { icon: vis('iconSize'), font: vis('fontScale'), edge: vis('edge') };
+    q.value = '';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    return out;
+  })()`);
+  check('settings search finds the new pill look options', lookSearch.icon && !lookSearch.font && !lookSearch.edge, JSON.stringify(lookSearch));
+
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="table"]').click(); true`);
   await sleep(400);
   checkState('settings-window-table', await capture(win));
+
+  // table look controls: row height preview, pager toggle and the section editor
+  const tableLookFacts = await win.webContents.executeJavaScript(`(() => {
+    const move = (sel, v, ev) => { const i = document.querySelector(sel); i.value = v; i.dispatchEvent(new Event(ev, { bubbles: true })); };
+    move('[data-t6="rowHeight"]', 56, 'input');
+    const prev = document.querySelector('#tprev');
+    const out = { rowH: getComputedStyle(prev.querySelector('.tprev-row')).minHeight, label: document.querySelector('[data-v="rowHeight"]').textContent, previewVar: prev.style.getPropertyValue('--row-h').trim() };
+    const cb = document.querySelector('[data-t7="pager"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true }));
+    out.pagerOff = prev.querySelector('.tprev-pager').classList.contains('off');
+    const rows = [...document.querySelectorAll('.secrow')].map((r) => r.dataset.secrow);
+    document.querySelector('[data-sl="hide"][data-id="bt"]').click();
+    out.btOff = document.querySelector('.secrow[data-secrow="bt"]').classList.contains('off');
+    document.querySelector('[data-sl="up"][data-id="notif"]').click();
+    out.reordered = [...document.querySelectorAll('.secrow')].map((r) => r.dataset.secrow).join(',') !== rows.join(',');
+    out.before = rows.length;
+    document.querySelector('#tablelookreset').click();
+    out.afterReset = document.querySelector('[data-v="rowHeight"]').textContent;
+    return out;
+  })()`);
+  check('settings table look controls preview live and the section editor reorders/hides',
+    tableLookFacts.rowH === '56px' && tableLookFacts.label === '56 px' && tableLookFacts.previewVar === '56px' &&
+    tableLookFacts.pagerOff && tableLookFacts.btOff && tableLookFacts.reordered && tableLookFacts.before === 12 && tableLookFacts.afterReset === '40 px',
+    JSON.stringify(tableLookFacts));
 
   await win.webContents.executeJavaScript(`(() => {
     const q = document.querySelector('#q');

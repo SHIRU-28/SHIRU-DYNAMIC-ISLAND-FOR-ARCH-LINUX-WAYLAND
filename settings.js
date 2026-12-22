@@ -8,6 +8,11 @@ const path = require('path');
 
 const VERSION = 1;
 
+// Section ids the dropdown rail knows, in built-in order. Keep in sync with
+// TABLE_SECS in renderer/index.html: table.sections is normalized against this
+// list so a stored rail layout survives sections being added or removed.
+const SECTION_IDS = Object.freeze(['overview', 'notif', 'media', 'agenda', 'sto', 'sys', 'bt', 'priv', 'xf', 'focus', 'clip', 'set']);
+
 // Safe defaults. Every key here is guaranteed to exist in the stored value.
 const DEFAULTS = Object.freeze({
   version: VERSION,
@@ -18,6 +23,9 @@ const DEFAULTS = Object.freeze({
     theme: 'default', // island surface theme id (renderer knows the list)
     pillColor: '', // custom pill surface #RRGGBB ('' = theme colour)
     radius: 22, // 14..30 px pill corner radius
+    edge: 100, // 0..100 edge/outline visibility (%)
+    iconSize: 100, // 60..140 % icon size in the pill
+    fontScale: 100, // 80..130 % pill text scale
   }),
   general: Object.freeze({
     h12: false, // 12-hour clock
@@ -60,6 +68,9 @@ const DEFAULTS = Object.freeze({
     layouts: Object.freeze({}), // saved presets: name -> { order, hidden, columns, gap }
     lastSection: '', // section id the rail was last on ('' = first section)
     keepOpen: false, // keep the dropdown open while the settings window is in use
+    rowHeight: 40, // 28..56 px row height in the table
+    pager: true, // show the page dots when the table is paged
+    sections: Object.freeze([]), // [{ id, hidden }] rail order + visibility; [] = built-in order
   }),
 });
 
@@ -151,6 +162,12 @@ function normalize(raw) {
   }
   const radius = num(a.radius, 14, 30, 'appearance.radius');
   if (radius !== undefined) value.appearance.radius = Math.round(radius);
+  const edge = num(a.edge, 0, 100, 'appearance.edge');
+  if (edge !== undefined) value.appearance.edge = Math.round(edge);
+  const iconSize = num(a.iconSize, 60, 140, 'appearance.iconSize');
+  if (iconSize !== undefined) value.appearance.iconSize = Math.round(iconSize);
+  const fontScale = num(a.fontScale, 80, 130, 'appearance.fontScale');
+  if (fontScale !== undefined) value.appearance.fontScale = Math.round(fontScale);
 
   const g = group('general');
   for (const key of ['h12', 'longDate', 'reducedMotion', 'highContrast']) {
@@ -251,6 +268,40 @@ function normalize(raw) {
   }
   const keepOpen = bool(tb.keepOpen, 'table.keepOpen');
   if (keepOpen !== undefined) value.table.keepOpen = keepOpen;
+  const rowHeight = num(tb.rowHeight, 28, 56, 'table.rowHeight');
+  if (rowHeight !== undefined) value.table.rowHeight = Math.round(rowHeight);
+  const pager = bool(tb.pager, 'table.pager');
+  if (pager !== undefined) value.table.pager = pager;
+  /* Rail section list: [{ id, hidden }] in rail order. Unknown and duplicate
+     ids are dropped and every known section missing from a stored list is
+     appended, so a list saved before a section existed migrates instead of
+     losing it. Plain id strings are accepted as { id, hidden: false }. */
+  if (tb.sections !== undefined) {
+    if (!Array.isArray(tb.sections)) warnings.push('table.sections is not a list; using default');
+    else if (!tb.sections.length) value.table.sections = [];
+    else {
+      const out = [];
+      for (const x of tb.sections) {
+        const id = typeof x === 'string' ? x : isObject(x) ? x.id : undefined;
+        if (typeof id !== 'string' || !SECTION_IDS.includes(id)) {
+          warnings.push(`table.sections: ignoring unknown section ${show(id === undefined ? x : id)}`);
+          continue;
+        }
+        if (out.some((s) => s.id === id)) {
+          warnings.push(`table.sections: ignoring duplicate section "${id}"`);
+          continue;
+        }
+        let hidden = false;
+        if (isObject(x) && x.hidden !== undefined) {
+          if (typeof x.hidden === 'boolean') hidden = x.hidden;
+          else warnings.push(`table.sections.${id}.hidden ${show(x.hidden)} is not a boolean; showing it`);
+        }
+        out.push({ id, hidden });
+      }
+      for (const id of SECTION_IDS) if (!out.some((s) => s.id === id)) out.push({ id, hidden: false });
+      value.table.sections = out;
+    }
+  }
 
   const nt = group('notifications');
   const dnd = bool(nt.dnd, 'notifications.dnd');
@@ -407,4 +458,4 @@ class SettingsStore {
   }
 }
 
-module.exports = { VERSION, DEFAULTS, normalize, atomicWrite, defaultPath, SettingsStore };
+module.exports = { VERSION, SECTION_IDS, DEFAULTS, normalize, atomicWrite, defaultPath, SettingsStore };

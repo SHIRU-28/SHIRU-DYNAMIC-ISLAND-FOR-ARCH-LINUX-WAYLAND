@@ -482,6 +482,20 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .tdockit:active .tdi{transform:scale(.92)}
 /* attention: a critical banner heats the pill sheen and quickens its breathe */
 #isl.crit #pill::after{background:radial-gradient(120% 80% at 50% 0%,rgba(239,68,68,.3),transparent 60%);animation-duration:2.4s}
+
+/* ===== PILL + TABLE LOOK KNOBS (driven by the settings window) =====
+   One root-level custom property per knob, set by APPEARANCE.apply() and
+   setTableLook(); every default reproduces the shipped look exactly. */
+#pill{box-shadow:inset 0 0 0 calc(1px * var(--pill-edge-k,1)) var(--pill-edge,transparent)}
+#clock b{font-size:calc(14px * var(--font-k,1))}
+#clock span{font-size:calc(12px * var(--font-k,1))}
+.pl{font-size:calc(11.5px * var(--font-k,1))}
+#btw{font-size:calc(11px * var(--font-k,1))}
+/* the icon scale rule only exists while the setting differs from its default,
+   so the default tree keeps its exact rendering (no extra stacking context) */
+body.ick #bot .ib svg,body.ick #top .pl svg{scale:var(--icon-k,1);overflow:visible}
+/* row density: the 40px default is the natural height of a one-line card */
+.tcard .card{min-height:var(--row-h,40px);padding-top:calc(var(--row-h,40px) * .2);padding-bottom:calc(var(--row-h,40px) * .2)}
 </style></head><body>
 <div id="strip"><i><em class="fl"><b></b></em><em class="fg"><b></b></em></i><span>HOVER ZONE</span></div>
 <!-- ISLAND CORE -->
@@ -537,7 +551,7 @@ const THEMES={
  glass:{n:'Liquid glass',v:{'--pill-rgb':'32,38,50','--pill-edge':'rgba(255,255,255,.22)'}},
  light:{n:'Light',accent:'#0E7490',v:{'--pill-rgb':'243,245,249','--pill-edge':'rgba(0,0,0,.14)','--t1':'#0B0F14','--t2':'rgba(11,15,20,.72)','--t3':'rgba(11,15,20,.55)','--card-bg':'#E8ECF2','--card-hover':'#DFE5EE'}}};
 const THEME_VARS=['--pill-rgb','--pill-edge','--t1','--t2','--t3','--card-bg','--card-hover'];
-const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22};
+const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22,edge:100,iconSize:100,fontScale:100};
 /* the glow breathes via an animation: restart it so a changed --glow-op is picked up immediately */
 const restartGlow=()=>{const g=document.querySelector('.glow');if(g){g.style.animation='none';void g.offsetWidth;g.style.animation=''}};
 const APPEARANCE={...DEFAULTS,
@@ -548,7 +562,11 @@ const APPEARANCE={...DEFAULTS,
   if(typeof v.theme==='string'&&THEMES[v.theme])APPEARANCE.theme=v.theme;
   APPEARANCE.pillColor=typeof v.pillColor==='string'&&/^#[0-9a-f]{6}$/i.test(v.pillColor)?v.pillColor.toUpperCase():'';
   const rr=+v.radius;
-  if(Number.isFinite(rr))APPEARANCE.radius=Math.max(14,Math.min(30,rr))};
+  if(Number.isFinite(rr))APPEARANCE.radius=Math.max(14,Math.min(30,rr));
+  const eg=+v.edge,isz=+v.iconSize,fsc=+v.fontScale;
+  if(Number.isFinite(eg))APPEARANCE.edge=Math.max(0,Math.min(100,eg));
+  if(Number.isFinite(isz))APPEARANCE.iconSize=Math.max(60,Math.min(140,isz));
+  if(Number.isFinite(fsc))APPEARANCE.fontScale=Math.max(80,Math.min(130,fsc))};
   const bridge=window.shiru;
   if(bridge&&bridge.getSettings){const legacy=(()=>{try{return JSON.parse(localStorage.getItem('shiru.appearance.v1'))}catch(_){return null}})();
    bridge.getSettings().then(s=>{const a=(s&&s.appearance)||{};apply(a);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);applyPillFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);
@@ -563,7 +581,7 @@ const APPEARANCE={...DEFAULTS,
     APPEARANCE.apply()}).catch(()=>{});
    if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{apply(s&&s.appearance);applyGeneral(s&&s.general);applyDnd(s&&s.notifications);applyTable(s&&s.table);applyPillFace(s&&s.pill&&s.pill.face);applyPillOpts(s&&s.pill);APPEARANCE.apply()});return}
   try{apply(JSON.parse(localStorage.getItem('shiru.appearance.v1')))}catch(_){/* no storage or bad JSON: keep defaults */}},
- save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity,theme:APPEARANCE.theme,pillColor:APPEARANCE.pillColor,radius:APPEARANCE.radius};
+ save(){const v={accent:APPEARANCE.accent,glow:APPEARANCE.glow,pillOpacity:APPEARANCE.pillOpacity,theme:APPEARANCE.theme,pillColor:APPEARANCE.pillColor,radius:APPEARANCE.radius,edge:APPEARANCE.edge,iconSize:APPEARANCE.iconSize,fontScale:APPEARANCE.fontScale};
   const bridge=window.shiru;
   if(bridge&&bridge.setSettings){clearTimeout(APPEARANCE._st);APPEARANCE._st=setTimeout(()=>bridge.setSettings({appearance:v}),120);return}
   try{localStorage.setItem('shiru.appearance.v1',JSON.stringify(v))}catch(_){/* storage unavailable: settings stay session-only */}},
@@ -571,7 +589,10 @@ const APPEARANCE={...DEFAULTS,
   /* an explicit custom pill colour wins over the theme's surface */
   if(/^#[0-9a-f]{6}$/i.test(APPEARANCE.pillColor||'')){const n=parseInt(APPEARANCE.pillColor.slice(1),16);r.setProperty('--pill-rgb',[(n>>16)&255,(n>>8)&255,n&255].join(','))}
   r.setProperty('--pill-r',APPEARANCE.radius+'px');
-  r.setProperty('--accent',APPEARANCE.accent);r.setProperty('--glow-op',(APPEARANCE.glow/100).toFixed(3));r.setProperty('--pill-alpha',(APPEARANCE.pillOpacity/100).toFixed(3))},
+  r.setProperty('--accent',APPEARANCE.accent);r.setProperty('--glow-op',(APPEARANCE.glow/100).toFixed(3));r.setProperty('--pill-alpha',(APPEARANCE.pillOpacity/100).toFixed(3));
+  r.setProperty('--pill-edge-k',(APPEARANCE.edge/100).toFixed(2));r.setProperty('--icon-k',(APPEARANCE.iconSize/100).toFixed(2));r.setProperty('--font-k',(APPEARANCE.fontScale/100).toFixed(2));
+  /* the icon scale rule only exists while customized, so the default look is untouched */
+  document.body.classList.toggle('ick',APPEARANCE.iconSize!==DEFAULTS.iconSize)},
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== STATE ===== */
@@ -787,19 +808,31 @@ function secBody(p){const E=m=>`<div class="empty">${m}</div>`;
 const GEAR='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>';
 const SEC_ICON={overview:'home',notif:'bell',media:'play',sto:'drive',sys:'bat',bt:'bt',priv:'mic',xf:'down',focus:'timer',clip:'clip',agenda:'cal',set:'sliders'};
 const TABLE_SECS=['overview','notif','media','agenda','sto','sys','bt','priv','xf','focus','clip','set'];
-/* user table layout (persisted in the settings store); [] = built-in order */
-let TSET={order:[],hidden:[],columns:1,gap:9,width:860,perPage:0,layouts:{},collapsed:[],lastSection:'',keepOpen:false};
+/* user table layout (persisted in the settings store); [] = built-in order.
+   `sections` is the rail's ordered [{ id, hidden }] list: [] = derive it from
+   order/hidden (the built-in behaviour), otherwise it wins. */
+let TSET={order:[],hidden:[],sections:[],columns:1,gap:9,width:860,rowHeight:40,pager:true,perPage:0,layouts:{},collapsed:[],lastSection:'',keepOpen:false};
 const tableTitle=id=>id==='media'?'Media':PT[id]||id;
 const tableOrder=()=>{const o=TSET.order.filter(id=>TABLE_SECS.includes(id));for(const id of TABLE_SECS)if(!o.includes(id))o.push(id);return o};
-const tableShown=()=>tableOrder().filter(id=>!TSET.hidden.includes(id));
+const railEntries=()=>TSET.sections&&TSET.sections.length?TSET.sections:tableOrder().map(id=>({id,hidden:TSET.hidden.includes(id)}));
+const tableShown=()=>railEntries().filter(s=>!s.hidden).map(s=>s.id);
 /* paging: perPage 0 = everything on one page */
 const tablePages=()=>!TSET.perPage?1:Math.max(1,Math.ceil(tableShown().length/TSET.perPage));
 const tablePaged=()=>{const l=tableShown();if(!TSET.perPage)return l;const n=tablePages(),pg=Math.min(Math.max(1,S.tpage),n);return l.slice((pg-1)*TSET.perPage,pg*TSET.perPage)};
-function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,columns:TSET.columns,gap:TSET.gap,width:TSET.width,layouts:TSET.layouts,collapsed:TSET.collapsed,lastSection:TSET.lastSection,keepOpen:TSET.keepOpen}}).catch(()=>{})}
+function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,sections:TSET.sections,columns:TSET.columns,gap:TSET.gap,width:TSET.width,rowHeight:TSET.rowHeight,pager:TSET.pager,layouts:TSET.layouts,collapsed:TSET.collapsed,lastSection:TSET.lastSection,keepOpen:TSET.keepOpen}}).catch(()=>{})}
+/* after an edit-mode change, fold order/hidden into the complete rail list */
+function syncSections(){TSET.sections=tableOrder().map(id=>({id,hidden:TSET.hidden.includes(id)}))}
 function rememberSection(id){TSET.lastSection=id||'';saveTable()}
-function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];TSET.order=arr(t.order);TSET.hidden=arr(t.hidden);if(Number.isFinite(+t.columns))TSET.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));if(Number.isFinite(+t.gap))TSET.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);TSET.lastSection=typeof t.lastSection==='string'?t.lastSection:'';TSET.keepOpen=t.keepOpen===true;setTableWidth(t.width);if(S.panel==='table')renderPanel(false)}
+function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
+ if(Array.isArray(t.sections)&&t.sections.length){const list=[];for(const x of t.sections){const id=typeof x==='string'?x:x&&typeof x.id==='string'?x.id:'';if(!id||!TABLE_SECS.includes(id)||list.some(s=>s.id===id))continue;list.push({id,hidden:!!(x&&x.hidden)})}for(const id of TABLE_SECS)if(!list.some(s=>s.id===id))list.push({id,hidden:false});
+  TSET.sections=list;TSET.order=list.map(s=>s.id);TSET.hidden=list.filter(s=>s.hidden).map(s=>s.id);
+ }else{TSET.sections=[];TSET.order=arr(t.order);TSET.hidden=arr(t.hidden)}
+ if(Number.isFinite(+t.columns))TSET.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));if(Number.isFinite(+t.gap))TSET.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));
+ if(Number.isFinite(+t.rowHeight))TSET.rowHeight=Math.max(28,Math.min(56,Math.round(+t.rowHeight)));if(typeof t.pager==='boolean')TSET.pager=t.pager;
+ TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);TSET.lastSection=typeof t.lastSection==='string'?t.lastSection:'';TSET.keepOpen=t.keepOpen===true;setTableWidth(t.width);setTableLook();if(S.panel==='table')renderPanel(false)}
 function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.min(860,Math.round(+w)));document.documentElement.style.setProperty('--table-w',TSET.width+'px')}
-function moveSec(from,to){const o=tableOrder(),i=o.indexOf(from),j=o.indexOf(to);if(i<0||j<0||i===j)return;o.splice(i,1);o.splice(j,0,from);TSET.order=o;S.movedSec=from;saveTable();renderPanel(false)}
+function setTableLook(){document.documentElement.style.setProperty('--row-h',TSET.rowHeight+'px')}
+function moveSec(from,to){const o=tableOrder(),i=o.indexOf(from),j=o.indexOf(to);if(i<0||j<0||i===j)return;o.splice(i,1);o.splice(j,0,from);TSET.order=o;S.movedSec=from;syncSections();saveTable();renderPanel(false)}
 function tableBody(){const ed=S.tedit;
  if(!ed){const ids=tableShown();if(!ids.length)return{b:'<div class="empty">Every section is hidden. Use Customize to bring some back.</div>'};
   S.tpage=1;
@@ -819,7 +852,7 @@ function tableBody(){const ed=S.tedit;
  const chips=ed?`<div class="tchiprow ticons">${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}<span class="tendbtns"><button class="tround cancel" data-a="tcancel" aria-label="Cancel layout changes">${ic('x',13)}</button><button class="tround ok" data-a="tconfirm" aria-label="Keep layout">${ic('check',13)}</button></span></div>`:'';
  const lays=ed?`<div class="tlayrow">${Object.keys(TSET.layouts).map(n=>`<span class="tlay"><button class="tchip lay" data-a="tapply" data-id="${esc(n)}">${esc(n)}</button><button class="tchip tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}">${ic('x',9)}</button></span>`).join('')}<input class="tinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip" data-a="tsave">Save layout</button><button class="tchip" data-a="tdefault">Reset layout</button></div>`:'';
  S.movedSec=null;
- return{b:`<div class="tbar2"><button class="tb" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button>${ed?'':'<button class="tb" data-a="tedit">Customize</button>'}${(()=>{const n=tablePages();if(n<2)return'';const pg=Math.min(Math.max(1,S.tpage),n);return `<span class="tpager">${Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('')}</span>`})()}</div><div class="tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}`}}
+ return{b:`<div class="tbar2"><button class="tb" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button>${ed?'':'<button class="tb" data-a="tedit">Customize</button>'}${(()=>{const n=tablePages();if(!TSET.pager||n<2)return'';const pg=Math.min(Math.max(1,S.tpage),n);return `<span class="tpager">${Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('')}</span>`})()}</div><div class="tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}`}}
 function body(){const p=S.panel;if(p==='table')return tableBody();return secBody(p)||{b:''}}
 /* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
 function setBody(){
@@ -902,11 +935,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePan
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!(ae&&ae.matches&&ae.matches('input[type=range]'))){e.preventDefault();f[(i+(e.key==='ArrowDown'?1:-1)+f.length)%f.length].focus({focusVisible:true})}});
 /* ===== ACTIONS (delegated) ===== */
 isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=b&&b.dataset.id;
- if(a){e.stopPropagation();({bell:()=>togglePanel('table',b,'notif'),set:()=>togglePanel('table',b,'set'),bt:()=>togglePanel('table',b,'bt'),priv:()=>togglePanel('table',b,'priv'),more:()=>togglePanel('table',b,'xf'),tset:()=>{const br=window.shiru;if(br&&br.openSettings){if(!TSET.keepOpen)closePanel();br.openSettings()}else togglePanel('set',b)},tedit:()=>{S.teditSnap={order:TSET.order.slice(),hidden:TSET.hidden.slice(),columns:TSET.columns,gap:TSET.gap,layouts:TSET.layouts,collapsed:TSET.collapsed.slice()};S.tedit=true;renderPanel(false)},tcancel:()=>{const sn=S.teditSnap;if(sn){TSET.order=sn.order;TSET.hidden=sn.hidden;TSET.columns=sn.columns;TSET.gap=sn.gap;TSET.layouts=sn.layouts;TSET.collapsed=sn.collapsed;saveTable()}S.teditSnap=null;S.tedit=false;renderPanel(false);toast('Layout changes reverted')},tconfirm:()=>{S.teditSnap=null;S.tedit=false;renderPanel(false)},tpage:()=>{S.tpage=+id;renderPanel(false)},tsection:()=>{S.tsection=id;rememberSection(id);renderPanel(false)},tcol:()=>{TSET.collapsed=TSET.collapsed.includes(id)?TSET.collapsed.filter(x=>x!==id):[...TSET.collapsed,id];saveTable();renderPanel(false)},trem:()=>{TSET.hidden=[...new Set([...TSET.hidden,id])];saveTable();renderPanel(false)},
- tapply:()=>{const l=TSET.layouts[id];if(!l)return;TSET.order=Array.isArray(l.order)?l.order.slice():[];TSET.hidden=Array.isArray(l.hidden)?l.hidden.slice():[];TSET.columns=Number.isFinite(+l.columns)?+l.columns:1;TSET.gap=Number.isFinite(+l.gap)?+l.gap:9;S.hl=null;saveTable();renderPanel(false);toast('Layout "'+id+'" applied')},
+ if(a){e.stopPropagation();({bell:()=>togglePanel('table',b,'notif'),set:()=>togglePanel('table',b,'set'),bt:()=>togglePanel('table',b,'bt'),priv:()=>togglePanel('table',b,'priv'),more:()=>togglePanel('table',b,'xf'),tset:()=>{const br=window.shiru;if(br&&br.openSettings){if(!TSET.keepOpen)closePanel();br.openSettings()}else togglePanel('set',b)},tedit:()=>{S.teditSnap={order:TSET.order.slice(),hidden:TSET.hidden.slice(),sections:TSET.sections.slice(),columns:TSET.columns,gap:TSET.gap,layouts:TSET.layouts,collapsed:TSET.collapsed.slice()};S.tedit=true;renderPanel(false)},tcancel:()=>{const sn=S.teditSnap;if(sn){TSET.order=sn.order;TSET.hidden=sn.hidden;TSET.sections=sn.sections;TSET.columns=sn.columns;TSET.gap=sn.gap;TSET.layouts=sn.layouts;TSET.collapsed=sn.collapsed;saveTable()}S.teditSnap=null;S.tedit=false;renderPanel(false);toast('Layout changes reverted')},tconfirm:()=>{S.teditSnap=null;S.tedit=false;renderPanel(false)},tpage:()=>{S.tpage=+id;renderPanel(false)},tsection:()=>{S.tsection=id;rememberSection(id);renderPanel(false)},tcol:()=>{TSET.collapsed=TSET.collapsed.includes(id)?TSET.collapsed.filter(x=>x!==id):[...TSET.collapsed,id];saveTable();renderPanel(false)},trem:()=>{TSET.hidden=[...new Set([...TSET.hidden,id])];syncSections();saveTable();renderPanel(false)},
+ tapply:()=>{const l=TSET.layouts[id];if(!l)return;TSET.order=Array.isArray(l.order)?l.order.slice():[];TSET.hidden=Array.isArray(l.hidden)?l.hidden.slice():[];TSET.sections=[];TSET.columns=Number.isFinite(+l.columns)?+l.columns:1;TSET.gap=Number.isFinite(+l.gap)?+l.gap:9;S.hl=null;saveTable();renderPanel(false);toast('Layout "'+id+'" applied')},
  tdel:()=>{delete TSET.layouts[id];saveTable();renderPanel(false)},
  tsave:()=>{const i=document.getElementById('tname'),base=(i&&i.value.trim())||('Layout '+(Object.keys(TSET.layouts).length+1)),name=base.slice(0,24);TSET.layouts={...TSET.layouts,[name]:{order:tableOrder(),hidden:TSET.hidden.slice(),columns:TSET.columns,gap:TSET.gap}};saveTable();renderPanel(false);toast('Layout "'+name+'" saved')},
- tdefault:()=>{TSET.order=[];TSET.hidden=[];TSET.columns=1;TSET.gap=9;S.hl=null;saveTable();renderPanel(false)},ttoggle:()=>{TSET.hidden=TSET.hidden.includes(id)?TSET.hidden.filter(x=>x!==id):[...TSET.hidden,id];saveTable();renderPanel(false)},close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
+ tdefault:()=>{TSET.order=[];TSET.hidden=[];TSET.sections=[];TSET.columns=1;TSET.gap=9;S.hl=null;saveTable();renderPanel(false)},ttoggle:()=>{TSET.hidden=TSET.hidden.includes(id)?TSET.hidden.filter(x=>x!==id):[...TSET.hidden,id];syncSections();saveTable();renderPanel(false)},close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
   mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),seek:()=>0,sto:()=>togglePanel('table',b,'sto'),sys:()=>togglePanel('table',b,'sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
   acc:()=>setAccent(id),thm:()=>pickTheme(id),clipcopy:()=>{if(window.shiru&&window.shiru.clipboardCommand)window.shiru.clipboardCommand({cmd:'copy',id:+id});else{const c=S.clip.find(x=>x.id==id);if(c){try{navigator.clipboard.writeText(c.text)}catch(_){}toast('Copied')}}},cliprm:()=>{if(window.shiru&&window.shiru.clipboardCommand)window.shiru.clipboardCommand({cmd:'remove',id:+id});else{S.clip=S.clip.filter(x=>x.id!=id);refresh()}},clipclear:()=>{if(window.shiru&&window.shiru.clipboardCommand)window.shiru.clipboardCommand({cmd:'clear'});else{S.clip=[];refresh()}},colreset:()=>{APPEARANCE.pillColor='';APPEARANCE.apply();APPEARANCE.save();renderPanel(false)},setreset:()=>{APPEARANCE.reset();renderPanel(false)},focus:()=>startFocus(+id*60),focusdock:()=>handleShortcut({action:'focus'}),mutetoggle:()=>handleShortcut({action:'mute'}),focusend:()=>{S.timer=null;refresh();toast('Focus session ended')},
   nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app));if(n&&n.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(n.id,'default')},

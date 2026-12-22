@@ -47,6 +47,17 @@ Resolved in this commit:
   definitions were already the ones winning).
 - reduced-motion test names no longer overclaim ("sampled").
 
+## V2 Loop 2l - settings: pill look + table/section customization (2026-12-22)
+New persisted, clamped settings: appearance.edge (0..100), iconSize (60..140),
+fontScale (80..130); table.rowHeight (28..56), pager (bool), sections
+([{id,hidden}] with migration: unknown ids dropped, missing known ids
+appended). Settings window gained pill-look sliders, a table preview,
+row-height/pager controls and a section editor (reorder/hide); search finds
+them; per-group reset; import/export round-trips. Renderer applies via root
+CSS vars (--pill-edge-k, --icon-k, --font-k, --row-h) and the rail follows
+the section list. Baselines regenerated: settings-window-appearance, -table,
+-search (intended UI additions). 35 unit tests pass; harness 68/68 PASS twice.
+
 ## Big Pickle review loop (2026-12-22)
 Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
 after every design step. First review verdict: FAIL.

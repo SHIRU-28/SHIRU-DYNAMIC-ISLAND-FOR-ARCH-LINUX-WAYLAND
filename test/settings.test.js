@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { DEFAULTS, normalize, atomicWrite, defaultPath, SettingsStore } = require('../settings');
+const { DEFAULTS, SECTION_IDS, normalize, atomicWrite, defaultPath, SettingsStore } = require('../settings');
 
 function tmpSettings() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shiru-settings-'));
@@ -45,7 +45,7 @@ test('values are validated and clamped', () => {
 
 test('unknown keys are dropped with a warning', () => {
   const { value, warnings } = normalize({ appearance: { accent: '#EF4444', evil: true }, backdoor: 1 });
-  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'glow', 'pillColor', 'pillOpacity', 'radius', 'theme']);
+  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'edge', 'fontScale', 'glow', 'iconSize', 'pillColor', 'pillOpacity', 'radius', 'theme']);
   assert.ok(!('backdoor' in value));
   assert.strictEqual(warnings.filter((w) => /unknown setting/.test(w)).length, 2);
 });
@@ -266,4 +266,79 @@ test('shortcut accelerators are validated', () => {
   assert.strictEqual(value.shortcuts.table, 'Control+Alt+I');
   assert.strictEqual(value.shortcuts.focus, 'Control+Alt+F');
   assert.strictEqual(warnings.filter((w) => /shortcuts\./.test(w)).length, 2);
+});
+
+test('pill look knobs (edge, icon size, font scale) are clamped', () => {
+  const { value, warnings } = normalize({ appearance: { edge: 150, iconSize: 5, fontScale: 999 } });
+  assert.strictEqual(value.appearance.edge, 100);
+  assert.strictEqual(value.appearance.iconSize, 60);
+  assert.strictEqual(value.appearance.fontScale, 130);
+  assert.strictEqual(warnings.filter((w) => /appearance\.(edge|iconSize|fontScale)/.test(w)).length, 3);
+
+  const low = normalize({ appearance: { edge: -4, iconSize: 90.6, fontScale: 1 } });
+  assert.strictEqual(low.value.appearance.edge, 0);
+  assert.strictEqual(low.value.appearance.iconSize, 91);
+  assert.strictEqual(low.value.appearance.fontScale, 80);
+
+  // NaN / null / garbage fall back to the defaults instead of leaking through
+  const bad = normalize({ appearance: { edge: NaN, iconSize: null, fontScale: 'wide' } });
+  assert.strictEqual(bad.value.appearance.edge, DEFAULTS.appearance.edge);
+  assert.strictEqual(bad.value.appearance.iconSize, DEFAULTS.appearance.iconSize);
+  assert.strictEqual(bad.value.appearance.fontScale, DEFAULTS.appearance.fontScale);
+  assert.ok([bad.value.appearance.edge, bad.value.appearance.iconSize, bad.value.appearance.fontScale].every(Number.isFinite));
+});
+
+test('table row height and pager visibility are validated', () => {
+  const { value } = normalize({ table: { rowHeight: 999, pager: false } });
+  assert.strictEqual(value.table.rowHeight, 56);
+  assert.strictEqual(value.table.pager, false);
+  assert.strictEqual(normalize({ table: { rowHeight: 2 } }).value.table.rowHeight, 28);
+  assert.strictEqual(normalize({ table: { rowHeight: '44' } }).value.table.rowHeight, 44);
+  assert.strictEqual(normalize({ table: { pager: 'yes' } }).value.table.pager, true);
+});
+
+test('section list drops unknown ids and appends missing ones (migration)', () => {
+  const { value, warnings } = normalize({ table: { sections: ['bt', 'nope', { id: 'notif', hidden: true }, { id: 'bt' }] } });
+  const ids = value.table.sections.map((s) => s.id);
+  assert.strictEqual(ids[0], 'bt');
+  assert.strictEqual(ids[1], 'notif');
+  assert.deepStrictEqual([...ids].sort(), [...SECTION_IDS].sort());
+  assert.strictEqual(value.table.sections.find((s) => s.id === 'notif').hidden, true);
+  assert.strictEqual(value.table.sections.find((s) => s.id === 'bt').hidden, false);
+  assert.ok(warnings.some((w) => /unknown section/.test(w)));
+  assert.ok(warnings.some((w) => /duplicate section/.test(w)));
+
+  // an old stored list that predates a section gains it at the end
+  const old = SECTION_IDS.slice(0, -1).map((id) => ({ id, hidden: id === 'media' }));
+  const migrated = normalize({ table: { sections: old } }).value.table.sections;
+  assert.strictEqual(migrated.length, SECTION_IDS.length);
+  assert.strictEqual(migrated[migrated.length - 1].id, SECTION_IDS[SECTION_IDS.length - 1]);
+  assert.strictEqual(migrated.find((s) => s.id === 'media').hidden, true);
+
+  // a bad hidden flag shows the section; a non-list falls back to the default
+  assert.strictEqual(normalize({ table: { sections: [{ id: 'sys', hidden: 'yes' }] } }).value.table.sections.find((s) => s.id === 'sys').hidden, false);
+  assert.deepStrictEqual(normalize({ table: { sections: 'bt' } }).value.table.sections, []);
+  assert.deepStrictEqual(normalize({}).value.table.sections, []);
+});
+
+test('new pill and table keys survive an export/import round-trip', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({
+    appearance: { edge: 42, iconSize: 120, fontScale: 90 },
+    table: { rowHeight: 48, pager: false, sections: [{ id: 'bt', hidden: true }, { id: 'notif' }] },
+  });
+  const json = s.export();
+  s.reset();
+  assert.strictEqual(s.get().appearance.edge, DEFAULTS.appearance.edge);
+  const v = s.import(json);
+  assert.strictEqual(v.appearance.edge, 42);
+  assert.strictEqual(v.appearance.iconSize, 120);
+  assert.strictEqual(v.appearance.fontScale, 90);
+  assert.strictEqual(v.table.rowHeight, 48);
+  assert.strictEqual(v.table.pager, false);
+  assert.strictEqual(v.table.sections.length, SECTION_IDS.length);
+  assert.strictEqual(v.table.sections[0].id, 'bt');
+  assert.strictEqual(v.table.sections[0].hidden, true);
 });

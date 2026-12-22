@@ -62,10 +62,10 @@ textarea:focus{border-color:var(--accent)}
 .msg.err{color:#EF4444}
 .msg.ok{color:var(--accent)}
 .preview{display:flex;align-items:center;justify-content:center;padding:26px 10px 30px;position:relative}
-.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:calc(var(--pill-r,22px) + 6px);background:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
-.mini b{font-size:15px;letter-spacing:.3px;font-variant-numeric:tabular-nums}
-.mini .sub{color:var(--t2);font-size:11px}
-.mini .bell{width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:var(--glow-op)}
+.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:calc(var(--pill-r,22px) + 6px);background:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha));box-shadow:inset 0 0 0 calc(1px * var(--edge-k,1)) var(--pill-edge,transparent),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
+.mini b{font-size:calc(15px * var(--font-k,1));letter-spacing:.3px;font-variant-numeric:tabular-nums}
+.mini .sub{color:var(--t2);font-size:calc(11px * var(--font-k,1))}
+.mini .bell{width:calc(16px * var(--icon-k,1));height:calc(16px * var(--icon-k,1));border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:var(--glow-op)}
 .mini::before{content:'';position:absolute;inset:-1px;border-radius:inherit;border:1.5px solid var(--accent);opacity:calc(var(--glow-op) * .9);pointer-events:none}
 .mini::after{content:'';position:absolute;inset:-14px;border-radius:36px;background:radial-gradient(closest-side,var(--accent),transparent 72%);opacity:calc(var(--glow-op) * .35);filter:blur(10px);z-index:-1;pointer-events:none;animation:breathe 3.4s ease-in-out infinite}
 @keyframes breathe{50%{opacity:calc(var(--glow-op) * .12)}}
@@ -97,6 +97,23 @@ textarea,.kin{transition:border-color var(--m-fast) var(--e-enter),box-shadow va
 /* app reduced-motion setting (the toggle in General) mirrors the media query */
 body.rm *,body.rm *::before,body.rm *::after{animation:none!important;transition:none!important}
 body.rm #content{scroll-behavior:auto}
+/* sections editor + table preview (Table section) */
+.seclist{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.secrow{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)}
+.secrow b{flex:1;font-weight:500;font-size:12.5px}
+.secrow.off b{opacity:.4;text-decoration:line-through}
+.sbtn{width:24px;height:24px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--t1);cursor:pointer;display:grid;place-items:center;font-size:11px;padding:0;transition:background var(--m-fast) var(--e-enter)}
+.sbtn:hover{background:rgba(255,255,255,.14)}
+.sbtn:disabled{opacity:.3;cursor:default}
+.tprev{display:grid;grid-template-columns:repeat(var(--tcols,1),minmax(0,1fr));gap:var(--tgap,9px);margin-top:4px}
+.tprev-row{display:flex;align-items:center;gap:8px;min-height:var(--row-h,40px);padding:calc(var(--row-h,40px) * .2) 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);font-size:12px;color:var(--t2);overflow:hidden}
+.tprev-row i{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
+.tprev-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tprev-row em{margin-left:auto;width:22px;height:6px;border-radius:3px;background:rgba(255,255,255,.14);flex:none}
+.tprev-pager{display:flex;gap:5px;justify-content:flex-end;grid-column:1/-1}
+.tprev-pager i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22)}
+.tprev-pager i:first-child{background:var(--accent)}
+.tprev-pager.off{display:none}
 </style>
 </head>
 <body>
@@ -214,6 +231,30 @@ body.rm #content{scroll-behavior:auto}
           <div class="ctl" data-search="keep open dropdown settings window">
             <div class="tog"><div class="tt"><b>Keep dropdown open while using Settings</b><span>The table stays visible behind the settings window</span></div><input class="sw2" type="checkbox" data-t5="keepOpen" aria-label="Keep dropdown open while using Settings"></div>
           </div>
+          <div class="ctl" data-search="row height density compact spacing">
+            <div class="lbl"><b>Row height</b><span data-v="rowHeight"></span></div>
+            <input class="rng" type="range" min="28" max="56" step="1" data-t6="rowHeight" aria-label="Row height">
+          </div>
+          <div class="ctl" data-search="page dots pager pagination">
+            <div class="tog"><div class="tt"><b>Show page dots</b><span>The pager when sections are split over pages</span></div><input class="sw2" type="checkbox" data-t7="pager" aria-label="Show page dots"></div>
+          </div>
+          <div class="ctl" data-search="sections rail reorder hide move customize order">
+            <div class="lbl"><b>Sections in the rail</b></div>
+            <div id="seclist" class="seclist" aria-label="Dropdown sections"></div>
+            <div class="hint">Arrow buttons reorder; the dot button hides or shows a section. New sections are added automatically.</div>
+          </div>
+          <div class="ctl" data-search="preview table look">
+            <div class="lbl"><b>Preview</b></div>
+            <div class="tprev" id="tprev" aria-hidden="true">
+              <div class="tprev-row"><i></i><span>Notification row</span><em></em></div>
+              <div class="tprev-row"><i></i><span>Another row</span><em></em></div>
+              <div class="tprev-row"><i></i><span>Third row</span><em></em></div>
+              <div class="tprev-pager"><i></i><i></i><i></i></div>
+            </div>
+          </div>
+          <div class="ctl" data-search="reset table look defaults">
+            <button class="btn" id="tablelookreset">Reset table look</button>
+          </div>
         </div>
       </section>
 
@@ -271,7 +312,7 @@ body.rm #content{scroll-behavior:auto}
 <script src="../settings-registry.js"></script>
 <script>
 const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
-const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22};
+const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22,edge:100,iconSize:100,fontScale:100};
 const THEMES={
  default:{n:'Default',v:{}},
  blue:{n:'Deep blue',accent:'#38BDF8',v:{'--pill-rgb':'8,20,38','--pill-edge':'rgba(56,189,248,.22)'}},
@@ -283,11 +324,12 @@ const GDEFAULTS={h12:false,longDate:false,reducedMotion:false,highContrast:false
 const bridge=window.shiru;
 let cur={...DEFAULTS};
 let gen={...GDEFAULTS};
-const TDEFAULTS={columns:1,gap:9};
+const TDEFAULTS={columns:1,gap:9,rowHeight:40,pager:true};
 let tbl={...TDEFAULTS};
 let twidth=860;
 let tperpage=0;
 let tkeepopen=false;
+let seclist=[];
 let face='full';
 let popts={offsetY:0,hideDelay:1000};
 let pwidgets={sysmon:false,clipboard:false};
@@ -321,6 +363,12 @@ function renderControls(id,mount){
 }
 renderControls('appearance',document.querySelector('#appearance-controls'));
 renderControls('pill',document.querySelector('#pill-controls'));
+/* pill look extras rendered by this window itself (the shared registry stays
+   the source for the core settings): edge visibility, icon size, font scale */
+const PILL_LOOK=[['edge','Edge visibility',0,100,'edge border outline visibility pill'],['iconSize','Icon size',60,140,'icon size glyph pill'],['fontScale','Font scale',80,130,'font scale text size pill']];
+document.querySelector('#appearance-controls').insertAdjacentHTML('beforeend',
+  PILL_LOOK.map(([k,label,min,max,kw])=>`<div class="ctl" data-search="${kw}"><div class="lbl"><b>${label}</b><span data-v="${k}"></span></div><input class="rng" type="range" min="${min}" max="${max}" step="1" data-k2="${k}" aria-label="${label}"></div>`).join('')
+  +'<div class="ctl" data-search="reset pill look defaults appearance"><button class="btn" id="pilllookreset">Reset pill look</button></div>');
 
 function apply(v,{write=false}={}){
   if(!v||typeof v!=='object')return;
@@ -331,6 +379,10 @@ function apply(v,{write=false}={}){
   const g=+v.glow,p=+v.pillOpacity;
   if(Number.isFinite(g))cur.glow=Math.max(0,Math.min(100,g));
   if(Number.isFinite(p))cur.pillOpacity=Math.max(60,Math.min(100,p));
+  const eg=+v.edge,isz=+v.iconSize,fsc=+v.fontScale;
+  if(Number.isFinite(eg))cur.edge=Math.max(0,Math.min(100,eg));
+  if(Number.isFinite(isz))cur.iconSize=Math.max(60,Math.min(140,isz));
+  if(Number.isFinite(fsc))cur.fontScale=Math.max(80,Math.min(130,fsc));
   paint();
   if(write)push();
 }
@@ -414,12 +466,38 @@ function applyTableWidth(w,{write=false}={}){
   const l=document.querySelector('[data-v="twidth"]');if(l)l.textContent=twidth+' px';
   if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{width:twidth}});
 }
+/* rail section list: same ids as the renderer's TABLE_SECS. The store's
+   table.sections is the ordered [{ id, hidden }] list this editor writes. */
+const SEC_META=[['overview','Overview'],['notif','Notifications'],['media','Media'],['agenda','Agenda'],['sto','Storage'],['sys','System'],['bt','Bluetooth'],['priv','Privacy'],['xf','Transfers'],['focus','Focus'],['clip','Clipboard'],['set','Appearance']];
+function sectionsFromTable(t){
+  const known=SEC_META.map(x=>x[0]);
+  if(!t||typeof t!=='object')return SEC_META.map(([id])=>({id,hidden:false}));
+  if(Array.isArray(t.sections)&&t.sections.length){
+    const out=[];
+    for(const x of t.sections){const id=typeof x==='string'?x:x&&x.id;if(!known.includes(id)||out.some(s=>s.id===id))continue;out.push({id,hidden:!!(x&&x.hidden)})}
+    for(const id of known)if(!out.some(s=>s.id===id))out.push({id,hidden:false});
+    return out;
+  }
+  const order=[],rawOrder=Array.isArray(t.order)?t.order:[],hidden=Array.isArray(t.hidden)?t.hidden:[];
+  for(const id of rawOrder)if(known.includes(id)&&!order.includes(id))order.push(id);
+  for(const id of known)if(!order.includes(id))order.push(id);
+  return order.map(id=>({id,hidden:hidden.includes(id)}));
+}
+function applySections(t){seclist=sectionsFromTable(t);paintSections()}
+function paintSections(){
+  const host=document.querySelector('#seclist');if(!host)return;
+  host.innerHTML=seclist.map((s,i)=>{const m=SEC_META.find(x=>x[0]===s.id)||[s.id,s.id];
+    return `<div class="secrow ${s.hidden?'off':''}" data-secrow="${s.id}"><b>${m[1]}</b><button class="sbtn" data-sl="up" data-id="${s.id}" aria-label="Move ${m[1]} up" ${i===0?'disabled':''}>↑</button><button class="sbtn" data-sl="down" data-id="${s.id}" aria-label="Move ${m[1]} down" ${i===seclist.length-1?'disabled':''}>↓</button><button class="sbtn" data-sl="hide" data-id="${s.id}" aria-pressed="${!s.hidden}" aria-label="${s.hidden?'Show':'Hide'} ${m[1]}">${s.hidden?'○':'●'}</button></div>`}).join('');
+}
+function saveSections(){if(bridge&&bridge.setSettings)bridge.setSettings({table:{sections:seclist.map(s=>({id:s.id,hidden:s.hidden}))}})}
 function applyTableCfg(t,{write=false}={}){
   if(!t||typeof t!=='object')return;
   if(Number.isFinite(+t.columns))tbl.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));
   if(Number.isFinite(+t.gap))tbl.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));
+  if(Number.isFinite(+t.rowHeight))tbl.rowHeight=Math.max(28,Math.min(56,Math.round(+t.rowHeight)));
+  if(typeof t.pager==='boolean')tbl.pager=t.pager;
   paintTable();
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{columns:tbl.columns,gap:tbl.gap}});
+  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{columns:tbl.columns,gap:tbl.gap,rowHeight:tbl.rowHeight,pager:tbl.pager}});
 }
 function applyKeepOpen(v,{write=false}={}){
   if(typeof v==='boolean')tkeepopen=v;
@@ -433,6 +511,18 @@ function paintTable(){
   if(g){g.value=tbl.gap;g.style.setProperty('--v',(tbl.gap-4)/20*100+'%')}
   const l=document.querySelector('[data-v="gap"]');if(l)l.textContent=tbl.gap+' px';
   const ko=document.querySelector('[data-t5="keepOpen"]');if(ko)ko.checked=tkeepopen;
+  const rh=document.querySelector('[data-t6="rowHeight"]');
+  if(rh){rh.value=tbl.rowHeight;rh.style.setProperty('--v',(tbl.rowHeight-28)/28*100+'%')}
+  const rl=document.querySelector('[data-v="rowHeight"]');if(rl)rl.textContent=tbl.rowHeight+' px';
+  const pg=document.querySelector('[data-t7="pager"]');if(pg)pg.checked=tbl.pager;
+  const prev=document.querySelector('#tprev');
+  if(prev){prev.style.setProperty('--row-h',tbl.rowHeight+'px');prev.style.setProperty('--tcols',tbl.columns);prev.style.setProperty('--tgap',tbl.gap+'px');
+    const dots=prev.querySelector('.tprev-pager');if(dots)dots.classList.toggle('off',!tbl.pager)}
+}
+function paintKnobs(){
+  $$('[data-k2]').forEach(i=>{const k=i.dataset.k2,v=cur[k],min=+i.min,max=+i.max;
+    i.value=v;i.style.setProperty('--v',(v-min)/(max-min)*100+'%');
+    const l=document.querySelector(`[data-v="${k}"]`);if(l)l.textContent=v+'%'});
 }
 function paintGeneral(){
   document.querySelectorAll('[data-g]').forEach(i=>{i.checked=!!gen[i.dataset.g]});
@@ -453,6 +543,10 @@ function paint(){
   for(const[k,v]of Object.entries(th.v))mr.setProperty(k,v);
   if(/^#[0-9a-f]{6}$/i.test(cur.pillColor||'')){const n=parseInt(cur.pillColor.slice(1),16);mr.setProperty('--pill-rgb',[(n>>16)&255,(n>>8)&255,n&255].join(','))}
   mr.setProperty('--pill-r',cur.radius+'px');
+  mr.setProperty('--edge-k',(cur.edge/100).toFixed(2));
+  mr.setProperty('--icon-k',(cur.iconSize/100).toFixed(2));
+  mr.setProperty('--font-k',(cur.fontScale/100).toFixed(2));
+  paintKnobs();
   const pc=document.querySelector('#pillcolor');if(pc)pc.value=cur.pillColor||'#111827';
   const rr=document.querySelector('[data-t="radius"]');if(rr){rr.value=cur.radius;rr.style.setProperty('--v',(cur.radius-14)/16*100+'%')}
   const rl=document.querySelector('[data-v="radius"]');if(rl)rl.textContent=cur.radius+' px';
@@ -467,6 +561,7 @@ function applyAll(s){
   apply(s.appearance);
   applyGeneral(s.general);
   applyTableCfg(s.table);
+  applySections(s.table);
   applyFace(s.pill&&s.pill.face);
   applyPillOpts(s.pill);
   applyPillWidgets(s.pill&&s.pill.widgets);
@@ -482,18 +577,34 @@ $('#themes').addEventListener('click',e=>{const b=e.target.closest('[data-thm]')
 $('#pillcolor').addEventListener('input',e=>apply({pillColor:e.target.value},{write:true}));
 $('#colreset').addEventListener('click',()=>apply({pillColor:''},{write:true}));
 document.querySelector('[data-t="radius"]').addEventListener('input',e=>apply({radius:+e.target.value},{write:true}));
-$$('.rng').forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;apply({...cur,[k==='glow'?'glow':'pillOpacity']:+i.value},{write:true})}));
+$$('.rng[data-k]').forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;apply({...cur,[k==='glow'?'glow':'pillOpacity']:+i.value},{write:true})}));
+$$('[data-k2]').forEach(i=>i.addEventListener('input',()=>apply({[i.dataset.k2]:+i.value},{write:true})));
+$('#pilllookreset').addEventListener('click',()=>apply({edge:DEFAULTS.edge,iconSize:DEFAULTS.iconSize,fontScale:DEFAULTS.fontScale},{write:true}));
+document.querySelector('[data-t6="rowHeight"]').addEventListener('input',e=>applyTableCfg({rowHeight:+e.target.value},{write:true}));
+document.querySelector('[data-t7="pager"]').addEventListener('change',e=>applyTableCfg({pager:e.target.checked},{write:true}));
+$('#seclist').addEventListener('click',e=>{
+  const b=e.target.closest('[data-sl]');if(!b)return;
+  const i=seclist.findIndex(s=>s.id===b.dataset.id);if(i<0)return;
+  if(b.dataset.sl==='hide')seclist[i]={...seclist[i],hidden:!seclist[i].hidden};
+  else{const j=b.dataset.sl==='up'?i-1:i+1;if(j<0||j>=seclist.length)return;[seclist[i],seclist[j]]=[seclist[j],seclist[i]]}
+  paintSections();saveSections();
+});
+$('#tablelookreset').addEventListener('click',()=>{
+  tbl={...TDEFAULTS};seclist=SEC_META.map(([id])=>({id,hidden:false}));
+  paintTable();paintSections();
+  if(bridge&&bridge.setSettings)bridge.setSettings({table:{columns:tbl.columns,gap:tbl.gap,rowHeight:tbl.rowHeight,pager:tbl.pager,sections:seclist}});
+});
 $('#copy').addEventListener('click',async()=>{const t=$('#exp').value;try{await navigator.clipboard.writeText(t);$('#expmsg').className='msg ok';$('#expmsg').textContent='Copied.'}catch(_){$('#expmsg').className='msg err';$('#expmsg').textContent='Clipboard unavailable - select and copy manually.'}});
 $('#doimp').addEventListener('click',async()=>{
   const t=$('#imp').value.trim();if(!t){$('#impmsg').className='msg err';$('#impmsg').textContent='Paste JSON first.';return}
   try{
-    if(bridge&&bridge.importSettings){const s=await bridge.importSettings(t);apply(s&&s.appearance);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
-    else{const v=JSON.parse(t);apply(v&&v.appearance);applyGeneral(v&&v.general);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
+    if(bridge&&bridge.importSettings){const s=await bridge.importSettings(t);applyAll(s);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
+    else{const v=JSON.parse(t);applyAll(v);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
   }catch(err){$('#impmsg').className='msg err';$('#impmsg').textContent=String(err&&err.message||'Import failed.').replace(/^Error invoking remote method '[^']+': /,'')}
 });
 $('#doreset').addEventListener('click',async()=>{
-  if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();apply(s&&s.appearance);applyGeneral(s&&s.general)}
-  else{apply({...DEFAULTS});applyGeneral({...GDEFAULTS})}
+  if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();applyAll(s)}
+  else{applyAll({appearance:{...DEFAULTS},general:{...GDEFAULTS},table:{columns:1,gap:9,rowHeight:40,pager:true,sections:[]}})}
   $('#impmsg').className='msg ok';$('#impmsg').textContent='Reset to defaults.';
 });
 
@@ -551,7 +662,7 @@ document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()
 document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
 document.querySelector('[data-t5="keepOpen"]').addEventListener('change',e=>applyKeepOpen(e.target.checked,{write:true}));
 if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>applyAll(s)).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{applyAll(s);const ip=document.querySelector('#icspath');if(ip&&s&&s.calendar)ip.value=s.calendar.icsPath||''});}
-else{paint();paintGeneral();paintTable();paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
+else{paint();paintGeneral();paintTable();applySections(undefined);paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
 </script>
 </body>
 </html>
