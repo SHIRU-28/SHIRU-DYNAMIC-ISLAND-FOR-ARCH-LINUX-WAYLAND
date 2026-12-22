@@ -1,3 +1,8 @@
+## Ruling: Settings window owns bridge consumption
+The Settings window is the single place that consumes the backend bridge
+(status, registry, validation, backups, safe mode, log stream, config watch)
+and renders the registry-driven controls. Other windows keep their existing
+IPC surface. Cost if wrong: duplicate controls would surface elsewhere.
 # DESIGN DECISIONS
 
 Ambiguous choices in this project and why they went the way they did.

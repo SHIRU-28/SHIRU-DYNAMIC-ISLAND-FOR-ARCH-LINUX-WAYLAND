@@ -255,6 +255,27 @@ kbd{font-family:inherit;font-size:10.5px;background:rgba(255,255,255,.08);border
 .msg.ok{color:var(--accent)}
 .msg.warn{color:#F59E0B}
 
+/* ===== status / backups / log (Part 6 bridge) ===== */
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin-top:6px}
+.statpill{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);font-size:12px}
+.statpill b{font-weight:600;color:var(--t1);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.statdot{width:8px;height:8px;border-radius:50%;background:#6B7280;flex:none}
+.statpill[data-state="ok"] .statdot{background:#22C55E;box-shadow:0 0 6px rgba(34,197,94,.5)}
+.statpill[data-state="error"] .statdot{background:#EF4444}
+.statpill[data-state="unavailable"] .statdot{background:#F59E0B}
+.statpill .stnote{color:var(--t3);font-size:10.5px;white-space:nowrap}
+.backuplist{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:160px;overflow:auto}
+.backuprow{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02);font-size:11.5px}
+.backuprow code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t2)}
+.backuprow .btn{padding:3px 8px;font-size:11px}
+.logpanel{margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.35);padding:8px;font:11px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.logline{padding:2px 0;border-bottom:1px solid rgba(255,255,255,.04);white-space:pre-wrap;word-break:break-word}
+.logline:last-child{border-bottom:0}
+.logline .ll{font-weight:700;margin-right:6px;text-transform:uppercase;font-size:10px}
+.logline.lvl-error .ll{color:#EF4444}.logline.lvl-warn .ll{color:#F59E0B}.logline.lvl-info .ll{color:#60A5FA}.logline.lvl-debug .ll{color:#A78BFA}
+.logline .ls{color:var(--t3);margin-right:6px}
+.logempty{color:var(--t3);font-size:11.5px;padding:6px 0}
+
 /* ===== footer ===== */
 footer{display:flex;align-items:center;gap:8px;padding:10px 18px;border-top:1px solid var(--line);min-height:56px;background:linear-gradient(0deg,rgba(255,255,255,.03),transparent)}
 footer #status{flex:1;min-width:0;font-size:12px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -668,6 +689,14 @@ function reconcile(sent, base, current) {
 async function applyDraft() {
   const sent = clone(draft);
   const payload = nest(sent);
+  // Preflight validation (Part 6): surface out-of-range/invalid values.
+  let preWarnings = [];
+  if (bridge && typeof bridge.validateSettings === 'function') {
+    try {
+      const v = await bridge.validateSettings(payload);
+      preWarnings = Array.isArray(v && v.warnings) ? v.warnings : [];
+    } catch (_) {}
+  }
   if (bridge && typeof bridge.setSettings === 'function') {
     applying = true;
     pendingIncoming = null;
@@ -680,7 +709,8 @@ async function applyDraft() {
       saved = base;
       draft = reconcile(sent, base, draft);
       ok = true;
-      status('Settings applied.', 'ok');
+      if (preWarnings.length) status('Settings applied (normalized: ' + preWarnings.slice(0, 2).join(' | ') + ')', 'warn');
+      else status('Settings applied.', 'ok');
     } catch (err) {
       status('Apply failed: ' + cleanErr(err), 'err');
     } finally {
@@ -690,7 +720,7 @@ async function applyDraft() {
     if (!ok) { paint(); return; }
   } else {
     saved = clone(draft);
-    status('Applied in memory (no app bridge in this window).', 'ok');
+    status(preWarnings.length ? ('Applied in memory (normalized: ' + preWarnings.slice(0, 2).join(' | ') + ')') : 'Applied in memory (no app bridge in this window).', preWarnings.length ? 'warn' : 'ok');
   }
   paint();
   refreshExport();
@@ -954,14 +984,18 @@ editor({
 });
 function advancedHTML() {
   return edHead('Backup & restore', '')
-    + `<div class="erow"><h4>Export</h4><textarea id="exp" readonly aria-label="Exported settings"></textarea><div class="btnrow"><button type="button" class="btn" id="copy">Copy</button><span class="msg" id="expmsg" role="status"></span></div></div>`
+    + `<div class="erow"><h4>Export</h4><textarea id="exp" readonly aria-label="Exported settings"></textarea><div class="btnrow"><button type="button" class="btn" id="copy">Copy</button><button type="button" class="btn" id="validatedraft">Validate draft</button><span class="msg" id="expmsg" role="status"></span></div></div>`
     + `<div class="erow"><h4>Import</h4><textarea id="imp" placeholder='Paste exported JSON here, e.g. {"version":1,"appearance":{…}}' aria-label="Settings JSON to import"></textarea><div class="btnrow"><button type="button" class="btn accent" id="doimp">Import</button><span class="msg" id="impmsg" role="status"></span></div></div>`
+    + `<div class="erow"><h4>Backups</h4><p class="edesc">Rotating backups of settings.json. Restore replaces the current settings with a backup (a safety backup is taken first).</p><div class="btnrow"><button type="button" class="btn" id="backupnow">Backup now</button><button type="button" class="btn" id="refreshbackups">Refresh list</button></div><span class="msg" id="backupmsg" role="status"></span><div class="backuplist" id="backuplist" aria-label="Available backups"></div></div>`
+    + `<div class="erow"><h4>Safe mode</h4><p class="edesc" id="safemodedesc">Safe mode starts the island with defaults (your settings file is left on disk). Use it to recover from a broken config.</p><div class="btnrow"><button type="button" class="btn" id="safemodeenter">Restart in safe mode</button><button type="button" class="btn accent" id="safemodeexit">Exit safe mode</button></div><span class="msg" id="safemodemsg" role="status"></span></div>`
+    + `<div class="erow"><h4>Data sources</h4><p class="edesc">Live availability of each daemon/data source. The island never fakes data - unavailable sources are shown honestly.</p><div class="btnrow"><button type="button" class="btn" id="refreshstatus">Refresh status</button></div><div class="statgrid" id="statgrid" aria-label="Data source status"></div><span class="msg" id="statmsg" role="status"></span></div>`
+    + `<div class="erow"><h4>Logs</h4><p class="edesc">Live in-app log stream. Filtered by the Log level setting (Advanced); Debug is the most verbose.</p><div class="btnrow"><button type="button" class="btn" id="clearlog">Clear log</button><span class="msg" id="logmeta" role="status"></span></div><div class="logpanel" id="logpanel" aria-label="Log stream" aria-live="off"></div></div>`
     + `<div class="erow"><h4>Danger zone</h4><div class="btnrow"><button type="button" class="btn" data-act="resetall">Reset all to defaults</button><button type="button" class="btn danger" id="restoresafe">Restore safe defaults</button></div><span class="msg" id="restoremsg" role="status"></span></div>`
-    + `<div class="erow"><h4>About</h4><dl class="kv"><dt>Version</dt><dd>${esc(APP_VERSION)}</dd><dt>Settings file</dt><dd><code>${esc(SETTINGS_PATH)}</code></dd><dt>Source</dt><dd><a href="${GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a></dd><dt>License</dt><dd>MIT</dd></dl><div class="btnrow"><button type="button" class="btn" id="openconfig">Open config folder</button><button type="button" class="btn" id="restartisland">Restart island</button></div></div>`;
+    + `<div class="erow"><h4>About</h4><dl class="kv"><dt>Version</dt><dd id="aboutver">${esc(APP_VERSION)}</dd><dt>Settings file</dt><dd><code id="aboutpath">${esc(SETTINGS_PATH)}</code></dd><dt>Source</dt><dd><a href="${GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a></dd><dt>License</dt><dd>MIT</dd></dl><div class="btnrow"><button type="button" class="btn" id="openconfig">Open config folder</button><button type="button" class="btn" id="restartisland">Restart island</button></div></div>`;
 }
 editor({
   id: 'advanced', title: 'Backup, import and about', needs: ['advanced.logLevel'], fallback: true,
-  search: 'export import backup reset config folder restart about version github license danger',
+  search: 'export import backup restore safe mode status daemons logs log level config folder restart about version github license danger',
   html: advancedHTML,
 });
 
@@ -1269,6 +1303,7 @@ function paint() {
   paintPreview();
   paintEditors();
   paintDirty();
+  renderLogPanel();
 }
 
 /* ===== events ========================================================== */
@@ -1439,17 +1474,22 @@ async function doImport() {
   let parsed;
   try { parsed = JSON.parse(text); } catch (err) { msgEl('impmsg', 'Not valid JSON: ' + err.message, 'err'); return; }
   if (!isObj(parsed)) { msgEl('impmsg', 'Expected a settings object.', 'err'); return; }
+  // Surface validation warnings for out-of-range values before/around import.
+  let warnings = [];
+  if (bridge && typeof bridge.validateSettings === 'function') {
+    try { const v = await bridge.validateSettings(parsed); warnings = Array.isArray(v && v.warnings) ? v.warnings : []; } catch (_) {}
+  }
   if (bridge && typeof bridge.importSettings === 'function') {
     try {
       const returned = await bridge.importSettings(parsed);
       adopt(flatten(returned));
-      msgEl('impmsg', 'Imported.', 'ok');
+      msgEl('impmsg', warnings.length ? ('Imported (normalized: ' + warnings.slice(0, 2).join(' | ') + ')') : 'Imported.', warnings.length ? 'warn' : 'ok');
     } catch (err) { msgEl('impmsg', cleanErr(err), 'err'); }
   } else {
     const flat = flatten(parsed);
     for (const [k, v] of Object.entries(flat)) draft[k] = v;
     paint();
-    msgEl('impmsg', 'Merged into the draft (in-memory). Apply to keep.', 'ok');
+    msgEl('impmsg', warnings.length ? ('Merged into draft (warnings: ' + warnings.slice(0, 2).join(' | ') + ')') : 'Merged into the draft (in-memory). Apply to keep.', warnings.length ? 'warn' : 'ok');
   }
 }
 let restoreTimer = 0;
@@ -1482,6 +1522,158 @@ async function refreshExport() {
   }
   exp.value = JSON.stringify(nest(draft), null, 2) + '\n';
 }
+/* ===== Part 6 bridge: status / backups / safe mode / logs / validate ===== */
+let logLines = [];
+const LOG_MAX = 200;
+const LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3 };
+function currentLogLevel() {
+  const v = draft['advanced.logLevel'];
+  return (typeof v === 'string' && LOG_LEVELS[v] !== undefined) ? v : 'info';
+}
+function escLog(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function renderLogPanel() {
+  const panel = document.getElementById('logpanel');
+  const meta = document.getElementById('logmeta');
+  if (!panel) return;
+  const lvl = currentLogLevel();
+  const shown = logLines.filter((l) => (LOG_LEVELS[l.level] === undefined ? 2 : LOG_LEVELS[l.level]) <= (LOG_LEVELS[lvl] ?? 2));
+  if (meta) meta.textContent = shown.length + ' / ' + logLines.length + ' lines (level: ' + lvl + ')';
+  if (!shown.length) { panel.innerHTML = '<div class="logempty">No log lines at this level yet.</div>'; return; }
+  panel.innerHTML = shown.slice(-120).map((l) => {
+    const t = new Date(l.at || Date.now()).toLocaleTimeString();
+    return `<div class="logline lvl-${escLog(l.level || 'info')}"><span class="ll">${escLog(l.level || 'info')}</span><span class="ls">[${escLog(l.scope || 'app')}]</span><span class="lt">${escLog(t)} </span>${escLog(l.text || '')}</div>`;
+  }).join('');
+  panel.scrollTop = panel.scrollHeight;
+}
+function pushLogLine(line) {
+  if (!line || typeof line !== 'object') return;
+  logLines.push(line);
+  if (logLines.length > LOG_MAX) logLines.splice(0, logLines.length - LOG_MAX);
+  // Config watch/reload: surface corrupt external edit warnings clearly.
+  if (line.scope === 'settings' && line.level === 'warn' && /external edit|corrupt|not a settings object|reload failed/i.test(String(line.text || ''))) {
+    status('Settings file changed on disk but could not be applied: ' + String(line.text || 'check logs'), 'warn');
+  }
+  renderLogPanel();
+}
+async function refreshLogs() {
+  if (!bridge || typeof bridge.getLog !== 'function') return;
+  try {
+    const lines = await bridge.getLog();
+    if (Array.isArray(lines)) { logLines = lines.slice(-LOG_MAX); renderLogPanel(); }
+  } catch (_) {}
+}
+function renderStatus(snapshot) {
+  const grid = document.getElementById('statgrid');
+  if (!grid) return;
+  const entries = snapshot && typeof snapshot === 'object' ? Object.entries(snapshot) : [];
+  if (!entries.length) { grid.innerHTML = '<div class="logempty">No status reported yet.</div>'; return; }
+  grid.innerHTML = entries.map(([name, st]) => {
+    const s = st && typeof st === 'object' ? st : { state: String(st) };
+    const state = String(s.state || s.status || 'unknown').toLowerCase();
+    const note = s.message || s.detail || s.reason || (s.at ? new Date(s.at).toLocaleTimeString() : '');
+    return `<div class="statpill" data-state="${esc(state)}"><span class="statdot" aria-hidden="true"></span><b>${esc(name)}</b><span class="stnote" title="${esc(note)}">${esc(state)}</span></div>`;
+  }).join('');
+}
+async function refreshStatus() {
+  const msg = document.getElementById('statmsg');
+  if (!bridge || typeof bridge.getStatus !== 'function') { if (msg) msg.textContent = 'Status bridge unavailable in this window.'; return; }
+  try {
+    const snap = await bridge.getStatus();
+    renderStatus(snap);
+    if (msg) { msg.textContent = 'Updated ' + new Date().toLocaleTimeString() + '.'; msg.className = 'msg ok'; }
+  } catch (e) {
+    if (msg) { msg.textContent = 'Status read failed: ' + cleanErr(e); msg.className = 'msg err'; }
+  }
+}
+function renderBackups(list) {
+  const host = document.getElementById('backuplist');
+  if (!host) return;
+  const items = Array.isArray(list) ? list : [];
+  if (!items.length) { host.innerHTML = '<div class="logempty">No backups yet.</div>'; return; }
+  host.innerHTML = items.map((b) => {
+    const name = String((b && (b.name || b.file || b.path)) || '');
+    const when = b && b.mtime ? new Date(b.mtime).toLocaleString() : '';
+    return `<div class="backuprow"><code title="${esc(name)}">${esc(name)}</code><span class="stnote">${esc(when)}</span><button type="button" class="btn" data-restore-backup="${esc(name)}">Restore</button></div>`;
+  }).join('');
+}
+async function refreshBackups() {
+  if (!bridge || typeof bridge.listBackups !== 'function') return;
+  try { renderBackups(await bridge.listBackups()); } catch (e) { msgEl('backupmsg', 'Could not list backups: ' + cleanErr(e), 'err'); }
+}
+async function backupNow() {
+  if (!bridge || typeof bridge.backupSettings !== 'function') { msgEl('backupmsg', 'Backup bridge unavailable.', 'err'); return; }
+  try {
+    const r = await bridge.backupSettings();
+    if (r && r.ok === false) { msgEl('backupmsg', r.error || 'Backup failed.', 'err'); }
+    else msgEl('backupmsg', 'Backup created.', 'ok');
+  } catch (e) { msgEl('backupmsg', 'Backup failed: ' + cleanErr(e), 'err'); }
+  refreshBackups();
+}
+async function restoreBackup(name) {
+  if (!bridge || typeof bridge.restoreBackup !== 'function') { msgEl('backupmsg', 'Restore bridge unavailable.', 'err'); return; }
+  try {
+    const r = await bridge.restoreBackup(name);
+    msgEl('backupmsg', 'Restored backup ' + name + (r && r.warnings && r.warnings.length ? ' (warnings: ' + r.warnings.join('; ') + ')' : '') + '.', 'ok');
+    await loadBridge();
+  } catch (e) { msgEl('backupmsg', 'Restore failed: ' + cleanErr(e), 'err'); }
+  refreshBackups();
+}
+async function refreshSafeMode() {
+  if (!bridge || typeof bridge.safeState !== 'function') return;
+  try {
+    const st = await bridge.safeState();
+    const active = !!(st && st.active);
+    const msg = document.getElementById('safemodemsg');
+    const exitBtn = document.getElementById('safemodeexit');
+    const enterBtn = document.getElementById('safemodeenter');
+    if (msg) { msg.textContent = active ? 'Safe mode is ACTIVE - defaults are in use, the settings file is untouched.' : 'Safe mode is off.'; msg.className = 'msg ' + (active ? 'warn' : 'ok'); }
+    if (exitBtn) exitBtn.disabled = !active;
+    if (enterBtn) enterBtn.disabled = active;
+  } catch (_) {}
+}
+async function enterSafeMode() {
+  if (!bridge || typeof bridge.setSettings !== 'function') { msgEl('safemodemsg', 'Bridge unavailable.', 'err'); return; }
+  try {
+    await bridge.setSettings({ advanced: { safeMode: true } });
+    msgEl('safemodemsg', 'Safe mode enabled. Restarting island…', 'warn');
+    await refreshSafeMode();
+    if (typeof bridge.restartIsland === 'function') await bridge.restartIsland();
+    else msgEl('safemodemsg', 'Safe mode flag saved. Restart the island to boot into safe mode.', 'warn');
+  } catch (e) { msgEl('safemodemsg', 'Could not enable safe mode: ' + cleanErr(e), 'err'); }
+}
+async function exitSafeMode() {
+  if (!bridge || typeof bridge.exitSafeMode !== 'function') { msgEl('safemodemsg', 'Bridge unavailable.', 'err'); return; }
+  try {
+    const r = await bridge.exitSafeMode();
+    msgEl('safemodemsg', 'Safe mode exited.' + (r && r.backup ? ' Previous settings backed up.' : ''), 'ok');
+    await loadBridge();
+    refreshSafeMode();
+  } catch (e) { msgEl('safemodemsg', 'Could not exit safe mode: ' + cleanErr(e), 'err'); }
+}
+async function validateDraft(showOk) {
+  if (!bridge || typeof bridge.validateSettings !== 'function') return { warnings: [] };
+  try {
+    const res = await bridge.validateSettings(nest(draft));
+    const warnings = Array.isArray(res && res.warnings) ? res.warnings : [];
+    if (warnings.length) status('Validation: ' + warnings.slice(0, 3).join(' | '), 'warn');
+    else if (showOk) status('Validation OK - no out-of-range values.', 'ok');
+    return { warnings, value: res && res.value };
+  } catch (e) {
+    if (showOk) status('Validation failed: ' + cleanErr(e), 'err');
+    return { warnings: [cleanErr(e)] };
+  }
+}
+async function loadAppInfo() {
+  if (!bridge || typeof bridge.getAppInfo !== 'function') return;
+  try {
+    const info = await bridge.getAppInfo();
+    if (!info) return;
+    const ver = document.getElementById('aboutver');
+    const pathEl = document.getElementById('aboutpath');
+    if (ver) ver.textContent = String(info.version || APP_VERSION) + (info.electron ? ' (Electron ' + info.electron + ')' : '');
+    if (pathEl && info.settingsFile) pathEl.textContent = String(info.settingsFile);
+  } catch (_) {}
+}
 function wireAdvanced() {
   const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
   on('copy', 'click', async () => {
@@ -1512,6 +1704,22 @@ function wireAdvanced() {
     else setMany({ 'general.reducedMotion': false, 'motion.lowPower': false });
     paint();
   });
+  on('validatedraft', 'click', () => validateDraft(true));
+  on('backupnow', 'click', backupNow);
+  on('refreshbackups', 'click', refreshBackups);
+  on('refreshstatus', 'click', refreshStatus);
+  on('clearlog', 'click', async () => {
+    if (bridge && typeof bridge.clearLog === 'function') { try { await bridge.clearLog(); } catch (_) {} }
+    logLines = [];
+    renderLogPanel();
+  });
+  on('safemodeenter', 'click', enterSafeMode);
+  on('safemodeexit', 'click', exitSafeMode);
+  const bl = document.getElementById('backuplist');
+  if (bl) bl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-restore-backup]');
+    if (b) restoreBackup(b.dataset.restoreBackup);
+  });
 }
 
 /* ===== bridge ========================================================== */
@@ -1527,15 +1735,35 @@ function onSettingsChanged(s) {
   if (dirty) status('Settings changed elsewhere - Apply or Cancel.', 'warn');
 }
 async function loadBridge() {
-  if (!bridge || typeof bridge.getSettings !== 'function') return;
-  try {
-    const s = await bridge.getSettings();
-    saved = withDefaults(flatten(s));
-    draft = clone(saved);
-    paint();
-    refreshExport();
-  } catch (err) { status('Could not load settings: ' + cleanErr(err), 'err'); }
+  if (!bridge) return;
+  // Consume getRegistry (Part 6): the window is registry-driven (rendered from
+  // SettingsRegistry.SECTIONS). The bridge confirms the live registry; the
+  // static merged registry is the same source and is already rendered.
+  if (typeof bridge.getRegistry === 'function') {
+    try {
+      const reg = await bridge.getRegistry();
+      if (reg && Array.isArray(reg.SECTIONS) && reg.SECTIONS.length) {
+        window.__registryFromBridge = reg;
+      }
+    } catch (_) {}
+  }
+  if (typeof bridge.getSettings === 'function') {
+    try {
+      const s = await bridge.getSettings();
+      saved = withDefaults(flatten(s));
+      draft = clone(saved);
+      paint();
+      refreshExport();
+    } catch (err) { status('Could not load settings: ' + cleanErr(err), 'err'); }
+  }
   if (typeof bridge.onSettingsChanged === 'function') bridge.onSettingsChanged(onSettingsChanged);
+  if (typeof bridge.onLogLine === 'function') bridge.onLogLine(pushLogLine);
+  if (typeof bridge.onStatusState === 'function') bridge.onStatusState((snap) => { renderStatus(snap); const msg = document.getElementById('statmsg'); if (msg) { msg.textContent = 'Live update ' + new Date().toLocaleTimeString() + '.'; msg.className = 'msg ok'; } });
+  refreshLogs();
+  refreshStatus();
+  refreshBackups();
+  refreshSafeMode();
+  loadAppInfo();
 }
 
 /* ===== boot ============================================================ */

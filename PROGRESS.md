@@ -1,3 +1,13 @@
+## Final integration - Part 5 bridge consumption (2026-12-23)
+Settings window now consumes Part 6's bridge: live data-source status panel
+(getStatus/onStatusState), validateSettings preflight on Apply/import plus a
+Validate draft button, backups (create/list/restore), safe mode restart/exit,
+a logLevel-filtered live log panel (getLog/onLogLine/clear), and the existing
+config-watch path surfaces corrupt external edits in the status bar/log while
+keeping memory state. The merged registry is fully rendered, including the
+`sections` and `table` sections and the `clip.maxItems` control.
+Verified: 112 unit tests pass; harness 255/255 PASS twice, no baseline changes.
+
 ## Final integration - Part 6 already integrated (2026-12-23)
 `daf0569` is already an ancestor of cycle-2 (it landed through the Part 4
 chain), so no merge commit was needed. Verified in the integrated tree:
