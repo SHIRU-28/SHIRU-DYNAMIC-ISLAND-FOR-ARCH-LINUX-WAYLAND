@@ -1145,18 +1145,19 @@ function normalize(raw) {
     for (const key of Object.keys(rawGroup)) {
       if (!Object.prototype.hasOwnProperty.call(defaults, key)) warnings.push(`ignoring unknown setting "${groupPath}.${key}"`);
     }
-    for (const [key, range] of Object.entries(spec.nums)) {
+    // a group may describe only some kinds (e.g. only enums): missing ones are empty
+    for (const [key, range] of Object.entries(spec.nums || {})) {
       const [lo, hi, kind] = range;
       const n = num(rawGroup[key], lo, hi, `${groupPath}.${key}`);
       // 'int' ranges round after clamping; 2-element ranges keep the old rule:
       // integer defaults round, fractional ones (bannerDur 4.5, kickerSize 9.5) keep decimals
       if (n !== undefined) target[key] = kind === 'int' || Number.isInteger(defaults[key]) ? Math.round(n) : n;
     }
-    for (const key of spec.bools) {
+    for (const key of spec.bools || []) {
       const b = bool(rawGroup[key], `${groupPath}.${key}`);
       if (b !== undefined) target[key] = b;
     }
-    for (const [key, options] of Object.entries(spec.enums)) {
+    for (const [key, options] of Object.entries(spec.enums || {})) {
       const v = rawGroup[key];
       if (v === undefined) continue;
       const s = typeof v === 'number' ? String(v) : v; // fpsCap is a select with numeric ids
