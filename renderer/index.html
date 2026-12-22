@@ -42,7 +42,6 @@ body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sa
 #strip{position:fixed;top:0;left:50%;transform:translateX(-50%);width:340px;height:6px;z-index:9}
 #strip.dbg{background:#00D100;height:1px}
 button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emph),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-base) var(--e-enter)}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;animation:fr 120ms ease-out}
 @keyframes fr{from{opacity:0}}
 /* ===== ISLAND CORE ===== */
 #isl{position:fixed;top:calc(10px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp),width 420ms var(--ez)}
@@ -93,11 +92,10 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 #more{margin-left:0;--ac:#38BDF8}#priv{margin-left:auto;cursor:pointer;gap:6px}
 #more,#priv{display:none}#more.on,#priv.on{display:flex}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 1.5s ease-in-out infinite}@keyframes pd{50%{transform:scale(1.3)}}
-@keyframes pin{from{opacity:0;transform:translateX(30px) scale(.85);filter:blur(6px)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--banD) var(--e-enter)}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}.gr:not(.on){transition-duration:var(--m-base);transition-timing-function:var(--e-exit)}
 #pnl.on{transition-duration:var(--pnD)}
-.bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-slow) var(--e-emph) backwards}@keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96);filter:blur(5px)}}.bn .rc{padding-right:16px}
+.bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-slow) var(--e-emph) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
 .bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
 .dim{font-size:11px;color:var(--t3)}.el{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
@@ -357,7 +355,7 @@ body{font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,"S
 .wave{position:absolute;inset:0;border-radius:26px;border:1.5px solid var(--accent);box-shadow:0 0 22px color-mix(in srgb,var(--accent) 55%,transparent);pointer-events:none;transform-origin:50% 0;animation:wv .9s cubic-bezier(.2,.7,.2,1) forwards}
 @keyframes wv{to{transform:scale(1.3,2.1);opacity:0}}
 /* clock + badge + press ripple */
-#clock b{animation:ckin var(--m-slow) var(--e-enter)}@keyframes ckin{from{opacity:0;transform:translateY(7px);filter:blur(3px)}}
+#clock b{animation:ckin var(--m-slow) var(--e-enter)}
 .bdg{animation:bdgp var(--m-base) var(--e-emph),bdgBreath 2.4s ease-in-out infinite;box-shadow:0 0 10px rgba(239,68,68,.7),inset 0 1px 0 rgba(255,255,255,.4)}@keyframes bdgp{from{transform:scale(0)}}@keyframes bdgBreath{50%{opacity:.72}}
 .tb,.pb2{position:relative;overflow:hidden}
 s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transform:scale(0);animation:rpl .65s ease-out forwards;pointer-events:none;text-decoration:none}
@@ -369,7 +367,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .av,.alb{position:relative;overflow:hidden}
 .bn:not(.nf) .av{animation:avp var(--m-slow) var(--e-emph) .05s backwards}
 .bn:not(.nf) .rc>*{animation:rcin var(--m-base) var(--e-enter) backwards}.bn .rc>:nth-child(2){animation-delay:40ms}.bn .rc>:nth-child(3){animation-delay:80ms}.bn .rc>:nth-child(4){animation-delay:120ms}
-@keyframes avp{from{transform:scale(.3) rotate(-25deg);opacity:0}}@keyframes rcin{from{opacity:0;transform:translateY(8px);filter:blur(3px)}}
+@keyframes avp{from{transform:scale(.3) rotate(-25deg);opacity:0}}
 .bn.crit{background:rgba(239,68,68,.18);border-radius:0 0 24px 24px}
 .tbar{border-radius:2px}
 /* actions slide open instead of popping */
@@ -408,7 +406,6 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* panels: slide with the direction of travel; the old panel slides out as a ghost */
 #pnc{position:relative}
 .pw.gh{position:absolute;left:0;right:0;top:0;pointer-events:none;animation:pwout 260ms var(--ez) forwards}
-@keyframes pwout{to{opacity:0;transform:translateX(calc(var(--dir,1)*-22px)) scale(.98);filter:blur(4px)}}
 
 /* icons: spring on hover/press, play/pause pops, close turns */
 .ib svg{transition:transform var(--m-base) var(--e-emph)}.ib:hover svg{transform:scale(1.14)}.ib:active svg{transform:scale(.86)}
@@ -447,8 +444,8 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .empty .et{color:var(--t2);font-weight:550;white-space:nowrap}
 .empty .eh{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t3);font-size:11px}
 .empty .tb{margin-left:auto;flex:none}
-/* focus ring */
-:focus-visible{outline:2px solid var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
+/* focus ring (merged: outline + offset + shadow + fr fade-in; keeps cascaded visible behaviour) */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent);animation:fr 120ms ease-out}
 
 /* ===== v8: PERFORMANCE PASS (same look, far less per-frame work) ===== */
 /* 1. Idle animation budget: keep it compositor-only (the solid fill has no backdrop blur to recompute). */
