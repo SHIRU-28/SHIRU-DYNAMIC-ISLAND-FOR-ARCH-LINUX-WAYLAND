@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { DEFAULTS, SECTION_IDS, normalize, atomicWrite, defaultPath, SettingsStore } = require('../settings');
+const { DEFAULTS, SCHEMA, SECTION_IDS, normalize, atomicWrite, defaultPath, SettingsStore } = require('../settings');
 
 function tmpSettings() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shiru-settings-'));
@@ -45,7 +45,7 @@ test('values are validated and clamped', () => {
 
 test('unknown keys are dropped with a warning', () => {
   const { value, warnings } = normalize({ appearance: { accent: '#EF4444', evil: true }, backdoor: 1 });
-  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'edge', 'fontScale', 'glow', 'iconSize', 'pillColor', 'pillOpacity', 'radius', 'theme']);
+  assert.deepStrictEqual(Object.keys(value.appearance).sort(), ['accent', 'edge', 'fontScale', 'glow', 'iconSize', 'look', 'pillColor', 'pillOpacity', 'radius', 'theme']);
   assert.ok(!('backdoor' in value));
   assert.strictEqual(warnings.filter((w) => /unknown setting/.test(w)).length, 2);
 });
@@ -341,4 +341,391 @@ test('new pill and table keys survive an export/import round-trip', () => {
   assert.strictEqual(v.table.sections.length, SECTION_IDS.length);
   assert.strictEqual(v.table.sections[0].id, 'bt');
   assert.strictEqual(v.table.sections[0].hidden, true);
+});
+
+// Every Part 2 dropdown-shell option with its shipped default. Kept local so
+// the test fails loudly when a key is dropped from DEFAULTS.table.
+const SHELL_DEFAULTS = {
+  radius: 40, padX: 18, padT: 18, padB: 14, maxW: 560, offsetY: 0, offsetX: 0,
+  borderA: 9, shadow: 100, tint: 0, accentEdge: 0, headerH: 36, titleSize: 17, titleWeight: 650,
+  headerTitle: true, headerDot: true, headerStatus: 'full', headerGear: true, gearSide: 'right',
+  headerCustomize: true, headerCollapse: true, headerClose: true,
+  navStyle: 'segmented', navIcons: true, navLabels: true, navWrap: false, navGap: 3, navPad: 3,
+  navHeight: 28, navRadius: 14, navActive: 'white', navFont: 11.5, navKeys: true, navAutoscroll: false,
+  navMarginT: 14, navMarginB: 12,
+  dock: true, dockPos: 'bottom', dockFocus: true, dockMute: true, dockAlerts: true, dockSettings: true,
+  dockLabels: false, dockSize: 38, dockGap: 4, dockPad: 5, dockRadius: 25, dockActive: 'white',
+  dockBorder: true, dockShadow: true,
+  scrollMax: 336, sectionAnim: true, animSpeed: 100, openAnim: 'slide', closeOutside: true,
+  closeEscape: true, closeOnPill: true, rememberSection: true, scrollKeep: true, dockTooltips: true,
+};
+
+test('dropdown shell options all exist in DEFAULTS.table', () => {
+  assert.strictEqual(Object.keys(SHELL_DEFAULTS).length, 60);
+  for (const [key, def] of Object.entries(SHELL_DEFAULTS)) assert.strictEqual(DEFAULTS.table[key], def, `table.${key}`);
+  const normalized = normalize({}).value.table;
+  for (const [key, def] of Object.entries(SHELL_DEFAULTS)) assert.strictEqual(normalized[key], def, `normalize keeps table.${key}`);
+});
+
+test('dropdown shell numbers clamp and round to their step', () => {
+  const { value, warnings } = normalize({
+    table: {
+      radius: 99, padX: 0, maxW: 999, offsetX: -999, borderA: 90, headerH: 3,
+      titleWeight: 674, navFont: 14.26, dockSize: 999, scrollMax: 12, animSpeed: 999,
+      navGap: 3.6,
+    },
+  });
+  assert.strictEqual(value.table.radius, 48);
+  assert.strictEqual(value.table.padX, 8);
+  assert.strictEqual(value.table.maxW, 680);
+  assert.strictEqual(value.table.offsetX, -80);
+  assert.strictEqual(value.table.borderA, 40);
+  assert.strictEqual(value.table.headerH, 28);
+  assert.strictEqual(value.table.titleWeight, 650); // nearest 50
+  assert.strictEqual(value.table.navFont, 14.5); // nearest 0.5
+  assert.strictEqual(value.table.dockSize, 46);
+  assert.strictEqual(value.table.scrollMax, 200);
+  assert.strictEqual(value.table.animSpeed, 160);
+  assert.strictEqual(value.table.navGap, 4); // integers round
+  assert.ok(warnings.filter((w) => /table\./.test(w)).length >= 9);
+  // in range values are only rounded, never clamped
+  const fine = normalize({ table: { titleWeight: 676, navFont: 11.2 } }).value.table;
+  assert.strictEqual(fine.titleWeight, 700);
+  assert.strictEqual(fine.navFont, 11);
+  // garbage falls back to the default
+  const bad = normalize({ table: { radius: 'wide', navFont: null } }).value.table;
+  assert.strictEqual(bad.radius, 40);
+  assert.strictEqual(bad.navFont, 11.5);
+});
+
+test('dropdown shell enums and booleans fall back to their defaults', () => {
+  const { value, warnings } = normalize({
+    table: { navStyle: 'fancy', headerStatus: 3, gearSide: 'up', dockActive: 'loud', openAnim: 'zoom', headerTitle: 'yes', dock: 0, navKeys: null },
+  });
+  for (const key of ['navStyle', 'headerStatus', 'gearSide', 'dockActive', 'openAnim', 'headerTitle', 'dock', 'navKeys']) {
+    assert.strictEqual(value.table[key], SHELL_DEFAULTS[key], `table.${key} falls back`);
+  }
+  assert.strictEqual(warnings.filter((w) => /table\.(navStyle|headerStatus|gearSide|dockActive|openAnim)/.test(w)).length, 5);
+  assert.strictEqual(warnings.filter((w) => /not a boolean/.test(w)).length, 3);
+  // valid values are kept
+  const ok = normalize({
+    table: { navStyle: 'pills', headerStatus: 'battery', gearSide: 'left', dockActive: 'accent', openAnim: 'fade', headerTitle: false, dock: false, navKeys: false },
+  }).value.table;
+  assert.strictEqual(ok.navStyle, 'pills');
+  assert.strictEqual(ok.headerStatus, 'battery');
+  assert.strictEqual(ok.gearSide, 'left');
+  assert.strictEqual(ok.dockActive, 'accent');
+  assert.strictEqual(ok.openAnim, 'fade');
+  assert.strictEqual(ok.headerTitle, false);
+  assert.strictEqual(ok.dock, false);
+  assert.strictEqual(ok.navKeys, false);
+});
+
+test('dropdown shell partial set merges and round-trips through export/import', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ table: { navStyle: 'pills', dock: false } });
+  const v = s.set({ table: { radius: 32, navFont: 12.3, titleWeight: 710 } });
+  assert.strictEqual(v.table.navStyle, 'pills');
+  assert.strictEqual(v.table.dock, false);
+  assert.strictEqual(v.table.radius, 32);
+  assert.strictEqual(v.table.navFont, 12.5);
+  assert.strictEqual(v.table.titleWeight, 700);
+  assert.strictEqual(v.table.width, DEFAULTS.table.width); // sibling table keys survive
+  assert.strictEqual(v.table.headerStatus, 'full');
+  const json = s.export();
+  s.reset();
+  assert.strictEqual(s.get().table.navStyle, DEFAULTS.table.navStyle);
+  const r = s.import(json);
+  assert.strictEqual(r.table.navStyle, 'pills');
+  assert.strictEqual(r.table.dock, false);
+  assert.strictEqual(r.table.radius, 32);
+  assert.strictEqual(r.table.navFont, 12.5);
+  assert.strictEqual(r.table.titleWeight, 700);
+});
+
+// ---- Part 1 customization surface (pill.look, table.look, island, ...) ----
+
+function atPath(obj, p) {
+  return p.split('.').reduce((o, k) => (o !== null && o !== undefined && typeof o === 'object' ? o[k] : undefined), obj);
+}
+// patchOf('pill.look', 'height', 36) -> { pill: { look: { height: 36 } } }
+function patchOf(p, key, v) {
+  const out = {};
+  const parts = p.split('.');
+  let o = out;
+  for (const part of parts.slice(0, -1)) o = o[part] = {};
+  o[parts[parts.length - 1]] = { [key]: v };
+  return out;
+}
+const specKeys = (spec) => [...Object.keys(spec.nums), ...spec.bools, ...Object.keys(spec.enums), ...Object.keys(spec.colors || {}), ...Object.keys(spec.texts || {})];
+
+test('every Part 1 default survives normalize({}) with the right type', () => {
+  const { value, warnings } = normalize({});
+  assert.deepStrictEqual(warnings, []);
+  for (const p of ['pill.look', 'table.look', 'table.edit', 'appearance.look', 'pill.faces', 'island', 'modules', 'dock', 'notifMedia', 'system', 'motion', 'a11y', 'advanced']) assert.ok(SCHEMA[p], `${p} missing from SCHEMA`);
+  for (const [p, spec] of Object.entries(SCHEMA)) {
+    const group = atPath(value, p);
+    assert.deepStrictEqual(group, atPath(DEFAULTS, p), `${p} normalized away from DEFAULTS`);
+    assert.deepStrictEqual(Object.keys(group).sort(), specKeys(spec).sort(), `${p} keys differ from SCHEMA`);
+    for (const [k, [lo, hi]] of Object.entries(spec.nums)) {
+      assert.strictEqual(typeof group[k], 'number', `${p}.${k} is not a number`);
+      assert.ok(group[k] >= lo && group[k] <= hi, `${p}.${k} default outside ${lo}..${hi}`);
+    }
+    for (const k of spec.bools) assert.strictEqual(typeof group[k], 'boolean', `${p}.${k} is not a boolean`);
+    for (const k of Object.keys(spec.enums)) assert.strictEqual(typeof group[k], 'string', `${p}.${k} is not a string`);
+    for (const k of Object.keys(spec.colors || {})) assert.strictEqual(typeof group[k], 'string', `${p}.${k} is not a colour string`);
+  }
+});
+
+test('SCHEMA defaults are valid for their own rules', () => {
+  for (const [p, spec] of Object.entries(SCHEMA)) {
+    const def = atPath(DEFAULTS, p);
+    for (const [k, [lo, hi]] of Object.entries(spec.nums)) assert.ok(def[k] >= lo && def[k] <= hi, `${p}.${k} default outside its range`);
+    for (const [k, options] of Object.entries(spec.enums)) assert.ok(options.includes(def[k]), `${p}.${k} default is not one of its options`);
+    for (const [k, named] of Object.entries(spec.colors || {})) {
+      assert.ok(def[k] === '' || /^#[0-9A-F]{6}$/.test(def[k]) || (named || []).includes(def[k]), `${p}.${k} has an invalid default`);
+    }
+    for (const k of spec.bools) assert.strictEqual(typeof def[k], 'boolean', `${p}.${k} default is not a boolean`);
+    for (const [k, max] of Object.entries(spec.texts || {})) assert.ok(typeof def[k] === 'string' && def[k].length <= max, `${p}.${k} has an invalid text default`);
+  }
+});
+
+// One representative numeric key per group, clamped at both ends.
+const CLAMP_KEYS = {
+  'pill.look': 'height',
+  'table.look': 'radius',
+  'table.edit': 'maxHeight',
+  'appearance.look': 'blur',
+  'pill.faces': 'autoHold',
+  island: 'hoverStrip',
+  modules: 'maxVisible',
+  dock: 'height',
+  notifMedia: 'bannerDur',
+  system: 'pollInterval',
+  motion: 'speedScale',
+  a11y: 'focusRing',
+  advanced: 'backupCount',
+};
+
+test('each Part 1 group clamps at both ends', () => {
+  for (const [p, k] of Object.entries(CLAMP_KEYS)) {
+    const [lo, hi] = SCHEMA[p].nums[k];
+    const high = normalize(patchOf(p, k, hi + 1000));
+    assert.strictEqual(atPath(high.value, p)[k], hi, `${p}.${k} did not clamp high`);
+    assert.ok(high.warnings.some((w) => w.includes(`${p}.${k}`) && /clamped/.test(w)), `${p}.${k} high clamp not warned`);
+    const low = normalize(patchOf(p, k, lo - 1000));
+    assert.strictEqual(atPath(low.value, p)[k], lo, `${p}.${k} did not clamp low`);
+    assert.ok(low.warnings.some((w) => w.includes(`${p}.${k}`) && /clamped/.test(w)), `${p}.${k} low clamp not warned`);
+  }
+});
+
+test('Part 1 numbers accept numeric strings and reject garbage', () => {
+  assert.strictEqual(normalize(patchOf('system', 'pollInterval', '2000')).value.system.pollInterval, 2000);
+  assert.strictEqual(normalize(patchOf('system', 'pollInterval', 'fast')).value.system.pollInterval, DEFAULTS.system.pollInterval);
+  const bad = normalize(patchOf('notifMedia', 'bannerDur', NaN));
+  assert.strictEqual(bad.value.notifMedia.bannerDur, DEFAULTS.notifMedia.bannerDur);
+  assert.ok(bad.warnings.some((w) => /not a number/.test(w)));
+});
+
+test('Part 1 enums fall back to their default', () => {
+  const bad = normalize({ pill: { look: { shape: 'triangle', moreStyle: 42 } }, island: { position: 'middle' }, a11y: { ariaLive: 'loud' } });
+  assert.strictEqual(bad.value.pill.look.shape, 'capsule');
+  assert.strictEqual(bad.value.pill.look.moreStyle, 'count');
+  assert.strictEqual(bad.value.island.position, 'top-center');
+  assert.strictEqual(bad.value.a11y.ariaLive, 'polite');
+  assert.strictEqual(bad.warnings.filter((w) => /is not one of/.test(w)).length, 4);
+  // numeric select ids are accepted as numbers or strings
+  assert.strictEqual(normalize({ motion: { fpsCap: 120 } }).value.motion.fpsCap, '120');
+  assert.strictEqual(normalize({ motion: { fpsCap: 'unlimited' } }).value.motion.fpsCap, 'unlimited');
+});
+
+test('Part 1 booleans fall back to their default', () => {
+  const { value, warnings } = normalize({ pill: { look: { breathe: 'yes' } }, dock: { labels: true }, advanced: { safeMode: 1 } });
+  assert.strictEqual(value.pill.look.breathe, true);
+  assert.strictEqual(value.dock.labels, true);
+  assert.strictEqual(value.advanced.safeMode, false);
+  assert.strictEqual(warnings.filter((w) => /not a boolean/.test(w)).length, 2);
+});
+
+test('Part 1 colours are validated', () => {
+  const { value } = normalize({ pill: { look: { glassTint: '#a1b2c3', textTint: 'red' } }, a11y: { focusColor: '#00ff00' } });
+  assert.strictEqual(value.pill.look.glassTint, '#A1B2C3');
+  assert.strictEqual(value.pill.look.textTint, '');
+  assert.strictEqual(value.a11y.focusColor, '#00FF00');
+  assert.strictEqual(normalize({ a11y: { focusColor: 'accent' } }).value.a11y.focusColor, 'accent');
+  assert.strictEqual(normalize({ a11y: { focusColor: 'neon' } }).value.a11y.focusColor, 'accent');
+});
+
+test('unknown nested keys warn and are dropped', () => {
+  const { value, warnings } = normalize({ pill: { look: { height: 36, evil: 1 }, faces: { evil: 2 } }, island: { evil: 3 } });
+  assert.strictEqual(value.pill.look.height, 36);
+  assert.ok(!('evil' in value.pill.look));
+  assert.ok(warnings.some((w) => /pill\.look\.evil/.test(w)));
+  assert.ok(warnings.some((w) => /pill\.faces\.evil/.test(w)));
+  assert.ok(warnings.some((w) => /island\.evil/.test(w)));
+  // a non-object group falls back without touching the others
+  const mixed = normalize({ pill: { look: 'nope' }, island: { hoverStrip: 9 } });
+  assert.deepStrictEqual(mixed.value.pill.look, DEFAULTS.pill.look);
+  assert.strictEqual(mixed.value.island.hoverStrip, 9);
+  assert.ok(mixed.warnings.some((w) => /pill\.look is not an object/.test(w)));
+});
+
+test('set() deep-merges nested groups and keeps every sibling', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ pill: { look: { height: 36 }, faces: { autoHold: 7 } } });
+  const v = s.set({ pill: { look: { padX: 12 } } });
+  assert.strictEqual(v.pill.look.height, 36);
+  assert.strictEqual(v.pill.look.padX, 12);
+  assert.strictEqual(v.pill.look.clockSize, DEFAULTS.pill.look.clockSize);
+  assert.strictEqual(v.pill.faces.autoHold, 7);
+  assert.strictEqual(v.pill.face, DEFAULTS.pill.face);
+  assert.strictEqual(v.pill.widgets.sysmon, false);
+  // a top-level group with no sub-group keeps its other leaves
+  const w = s.set({ island: { position: 'top-left' } });
+  assert.strictEqual(w.island.position, 'top-left');
+  assert.strictEqual(w.island.hoverStrip, DEFAULTS.island.hoverStrip);
+  // the merged value is also what was persisted
+  assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).pill.look.height, 36);
+  // arrays and non-plain values replace instead of merging
+  s.set({ table: { order: ['bt', 'notif'] } });
+  const arr = s.set({ table: { order: ['media'] } });
+  assert.deepStrictEqual(arr.table.order, ['media']);
+  const nul = s.set({ table: { layouts: null } });
+  assert.deepStrictEqual(nul.table.layouts, {});
+});
+
+test('Part 1 numbers round only when the default is an integer', () => {
+  const { value } = normalize({
+    pill: { look: { height: 35.7, clockSize: '13.4' } },
+    table: { look: { radius: 21.4, kickerSize: 9.7 } },
+    notifMedia: { bannerDur: 4.7 },
+  });
+  assert.strictEqual(value.pill.look.height, 36); // integer default -> rounded
+  assert.strictEqual(value.pill.look.clockSize, 13); // numeric string is rounded too
+  assert.strictEqual(value.table.look.radius, 21);
+  assert.strictEqual(value.table.look.kickerSize, 9.7); // fractional default keeps decimals
+  assert.strictEqual(value.notifMedia.bannerDur, 4.7);
+});
+
+test('normalize is idempotent', () => {
+  const raw = {
+    appearance: { accent: '#abc', glow: '140', look: { blur: -3, accentMode: 'nope', gradientAccent: 'yes', surfaceTint: '#fff' } },
+    pill: { face: 3, offsetY: 99, look: { height: 35.7, shape: 'triangle', glassTint: '#a1b2c3' }, faces: { cycleOrder: 'media', autoHold: 12 } },
+    table: { order: ['bt', 'bt', 'nope'], columns: 7, look: { radius: 99, dockPos: 'left' }, sections: ['bt', { id: 'notif', hidden: 'yes' }] },
+    island: { position: 'middle', hoverStrip: 999 },
+    modules: { maxVisible: 0, media: 'yes' },
+    dock: { height: 999, position: 'up' },
+    notifMedia: { bannerDur: 4.7, stack: 0 },
+    system: { pollInterval: '2000', tempUnit: 'K' },
+    motion: { fpsCap: 120, easing: 'nope' },
+    a11y: { focusColor: 'neon', ariaLive: 'loud' },
+    advanced: { backupCount: 0.5, logLevel: 'NOPE' },
+  };
+  const once = normalize(raw).value;
+  const twice = normalize(once).value;
+  assert.deepStrictEqual(twice, once);
+  assert.deepStrictEqual(normalize(twice).value, once);
+});
+
+test('look values survive an export/import round-trip', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({
+    pill: { look: { height: 36, shape: 'rounded', glassTint: '#a1b2c3' } },
+    table: { look: { kickerSize: 10.5 } },
+    appearance: { look: { accentMode: 'duotone', followAccent: false } },
+  });
+  const json = s.export();
+  s.reset();
+  assert.strictEqual(s.get().pill.look.height, DEFAULTS.pill.look.height);
+  const v = s.import(json);
+  assert.strictEqual(v.pill.look.height, 36);
+  assert.strictEqual(v.pill.look.shape, 'rounded');
+  assert.strictEqual(v.pill.look.glassTint, '#A1B2C3');
+  assert.strictEqual(v.table.look.kickerSize, 10.5);
+  assert.strictEqual(v.appearance.look.accentMode, 'duotone');
+  assert.strictEqual(v.appearance.look.followAccent, false);
+});
+
+test('set() replaces table.layouts instead of merging saved presets', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ table: { layouts: { A: { columns: 1, gap: 4 }, B: { columns: 2, gap: 9 } }, look: { radius: 20 } } });
+  const v = s.set({ table: { layouts: { A: { columns: 1, gap: 4 } }, look: { padX: 12 } } });
+  assert.deepStrictEqual(Object.keys(v.table.layouts), ['A']); // deleted preset B stays deleted
+  assert.strictEqual(v.table.look.radius, 20); // sibling table.look keys still merge
+  assert.strictEqual(v.table.look.padX, 12);
+  assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).table.layouts.B, undefined);
+});
+
+// ---- Part 4 edit canvas (table.edit) and the generic SCHEMA groups ----
+
+test('table.edit defaults survive normalize', () => {
+  assert.deepStrictEqual(normalize({}).value.table.edit, DEFAULTS.table.edit);
+});
+
+test('table.edit numbers clamp and round as ints', () => {
+  const { value, warnings } = normalize({ table: { edit: { columns: 9, cardMin: -5, maxHeight: 999, pageSize: 9 } } });
+  assert.strictEqual(value.table.edit.columns, 3);
+  assert.strictEqual(value.table.edit.cardMin, 0);
+  assert.strictEqual(value.table.edit.maxHeight, 520);
+  assert.strictEqual(value.table.edit.pageSize, 6);
+  assert.strictEqual(normalize({ table: { edit: { columns: 2.7 } } }).value.table.edit.columns, 3); // 'int' rounds after clamping
+  assert.strictEqual(warnings.filter((w) => /table\.edit\./.test(w)).length, 4);
+});
+
+test('table.edit bad values fall back with a warning', () => {
+  const { value, warnings } = normalize({ table: { edit: { density: 'huge', preview: 'yes', bogus: 1 } } });
+  assert.strictEqual(value.table.edit.density, 'comfy');
+  assert.strictEqual(value.table.edit.preview, true);
+  assert.ok(!('bogus' in value.table.edit));
+  assert.ok(warnings.some((w) => /table\.edit\.density .*is not one of/.test(w)));
+  assert.ok(warnings.some((w) => /table\.edit\.preview .*is not a boolean/.test(w)));
+  assert.ok(warnings.some((w) => /ignoring unknown setting "table\.edit\.bogus"/.test(w)));
+});
+
+test('table.edit defaultLayout is a short free string', () => {
+  assert.strictEqual(normalize({ table: { edit: { defaultLayout: 'Compact' } } }).value.table.edit.defaultLayout, 'Compact');
+  assert.strictEqual(normalize({ table: { edit: { defaultLayout: 'x'.repeat(25) } } }).value.table.edit.defaultLayout, '');
+  assert.strictEqual(normalize({ table: { edit: { defaultLayout: 7 } } }).value.table.edit.defaultLayout, '');
+});
+
+test('generic look group persists and clamps from SCHEMA', () => {
+  const { value, warnings } = normalize({ pill: { look: { height: 100, breathe: false, shape: 'nope', glassTint: '#123456', bogus: 1 } } });
+  assert.strictEqual(value.pill.look.height, 44);
+  assert.strictEqual(value.pill.look.breathe, false);
+  assert.strictEqual(value.pill.look.shape, 'capsule');
+  assert.strictEqual(value.pill.look.glassTint, '#123456');
+  assert.ok(!('bogus' in value.pill.look));
+  assert.ok(warnings.some((w) => /pill\.look\.shape/.test(w)));
+  assert.ok(warnings.some((w) => /pill\.look\.bogus/.test(w)));
+  assert.deepStrictEqual(normalize({}).value.pill.look, DEFAULTS.pill.look);
+});
+
+test('appearance.look and island persist and clamp from SCHEMA', () => {
+  assert.strictEqual(normalize({ appearance: { look: { blur: 999 } } }).value.appearance.look.blur, 30);
+  const { value, warnings } = normalize({ island: { clickThrough: false, position: 'nope' } });
+  assert.strictEqual(value.island.clickThrough, false);
+  assert.strictEqual(value.island.position, 'top-center');
+  assert.ok(warnings.some((w) => /island\.position/.test(w)));
+});
+
+test('table.edit values survive a store round-trip', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ table: { edit: { columns: 3 } } });
+  assert.deepStrictEqual(s.warnings, []);
+  const json = s.export();
+  s.reset();
+  assert.strictEqual(s.get().table.edit.columns, 0);
+  const v = s.import(json);
+  assert.strictEqual(v.table.edit.columns, 3);
+  assert.strictEqual(v.table.edit.density, DEFAULTS.table.edit.density);
 });
