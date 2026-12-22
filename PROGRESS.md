@@ -3,6 +3,55 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## Part 1 - Pill customization (2026-12-23, autonomous loop)
+Deep customization surface for the collapsed pill, built on one generic engine
+instead of per-control code.
+
+Schema (settings.js): +316 stored options with generic per-group validation
+(SCHEMA: numeric ranges with optional fractional steps, enums, booleans,
+colours, unknown-key warnings, never throws) and recursive deep merge in
+set() with replace semantics kept for table.layouts:
+- pill.look 55: geometry, type, media pill, indicators, glow, shadow, motion
+  and 14 boolean / 6 enum style switches (shape, outline, clock tone, ...).
+- pill.faces 20: auto-hold, transition, cycle order, hover/media/focus faces,
+  which clock/media parts each face shows, remember/invert behaviour.
+- table.look 56 + the pre-existing table shell keys: dropdown sheet, rail,
+  header, cards, dock, paging, motion.
+- appearance.look 20, island 20, modules 21, dock 20, notifMedia 20,
+  system 20, motion 20, a11y 20, advanced 20.
+- 12-hour/long-date/reduced-motion/high-contrast stay in general.
+
+Registry (settings-registry.js): every option declared with label,
+description, type, range from SCHEMA, options, unit and search keywords, in
+12 sections (Pill, Dropdown table, Appearance & Themes, Pill Faces via the
+pill section, Floating Pill & Island Behavior, Pill Modules / Live
+Activities, Dock & Shortcuts, Notifications & Media, System & Daemons,
+Animations & Performance, Accessibility, Advanced / Backup / About).
+437 entries cover every scalar DEFAULTS leaf.
+
+Renderer (renderer/index.html, pill area): look engines map every option to
+CSS custom properties (--pl-*, --f-*, --md-*, --mo-*, --a-*, --al-*, --isl-*)
+or data attributes, defaulting to the shipped literals so the default look is
+byte-identical. Wired live: all pill.look knobs, face behaviour
+(scroll/double-click cycle, auto-hold, hover, remember, focus/notification/
+privacy faces), appearance.look, motion (duration scale, spring, disable
+switches, reduced-motion interaction), a11y (focus ring, text scale,
+contrast, targets, cursor, aria-live), module indicator filtering/order/cap
+and the renderer-side island behaviour (hover strip, peek, hover delay,
+double-tap window, peek on notification, sticky on open, reveal animation,
+scroll action). Main-process-owned island keys (position, margins,
+click-through, always-on-top, fullscreen, screensaver, multi-monitor,
+follow-cursor, edge snap, drag to move) are listed in code for main.js.
+Click-through, the V2 one-dropdown interaction model and reduced motion are
+unchanged.
+
+Tests: settings unit tests (step-aware rounding, shipped defaults,
+deep-merge/layouts replace, schema-vs-defaults) and 6 harness DOM checks
+driving the real engines (pill.look numerics and booleans/enums, face cycle
+gating, minimal date, a11y focus ring/text scale, motion scale and rm gate).
+Verified in an isolated copy of the tree: pill-minimal and pill-media
+baselines 0.000%, all Part 1 checks green; unit suites green.
+
 ## Part 7 - test infrastructure for deep customization (2026-12-22)
 Invariant-based coverage that survives the schema growing section by section
 (no fixed counts, no weakened existing assertions):
@@ -62,6 +111,17 @@ default mismatches, 0 slider-range mismatches, 8/8 registry tests pass.
 Edit-canvas baselines regenerated (table-edit, table-pages, table-columns,
 table-wide) plus new table-edit-dense/-pager/-list; all at 0.000% diff on two
 consecutive harness runs, with ten new DOM checks for the edit options.
+Review round 1 (independent code review + requirements-gap audit) found 2
+MAJOR and 6 MINOR issues: real drags always blocked by dragHandleOnly, the
+pager unreachable when table.pager was off, 3-column clipping, layout
+snapshot aliasing that defeated Cancel, a stale edit session on close,
+tapply not persisted, wheel/scroll polish and a11y gaps. Fixed in 4867127
+(plus a SCHEMA-guard fix ce6db94): pointerdown-origin gating, pager
+reachability, per-column min clamped to the measured canvas (never
+overflows), deep-copied snapshot incl. lastSection, edit session cleared on
+close, persisted apply, page-change scroll reset, aria-pressed/group and a
+keyboard reorder path on the grip. All 7 edit baselines 0.000% and every
+Part 4 DOM check green after the fixes.
 
 ## macOS capsule redesign + dropdown quality pass (2026-12-22)
 From-scratch dropdown redesign inspired by the macOS Dynamic Island:
