@@ -270,6 +270,8 @@ body.hc{--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
 #pill{min-height:44px;border-radius:var(--pill-r,22px)}
 .two #pill,.pn #pill,.bnr #pill{border-radius:calc(var(--pill-r,22px) + 4px)}
 .hid .scan{animation-play-state:paused}
+.hid .glow,.hid .dot,.hid .act.on,.hid .bdg,.hid .eq i,.hid .alb.on{animation-play-state:paused}
+#stw:not(.io) .scan{animation:none}
 .two #top{height:34px}#bot{height:44px}#bell{top:10px}#btw{top:10px}#stw{position:absolute;left:46px;top:10px}#setb{position:absolute;left:80px;top:10px}#clock{height:44px;max-width:calc(100% - 200px)}.two #clock{left:112px}#clock b{font-size:14px}
 #clock u{text-decoration:none;animation:cb 2.4s ease-in-out infinite}@keyframes cb{50%{opacity:.35}}.hid #clock u{animation-play-state:paused}
 .pl{height:24px;max-width:180px;border-radius:12px;background:#1F2937;box-shadow:inset 0 0 0 1px rgba(56,189,248,.45)}
@@ -321,7 +323,7 @@ body:has(#isl:not(.hid)) #strip i em b{animation:none}
 #strip span{position:absolute;left:0;right:0;top:14px;text-align:center;font-size:9px;letter-spacing:.18em;color:var(--t3);opacity:0;transition:opacity .4s;pointer-events:none}#strip.dbg span{opacity:.7}
 @keyframes flow{to{background-position:200% 0}}@keyframes flowx{to{transform:translateX(-50%)}}
 /* storage ring + panel */
-#rg{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1),stroke .5s}.scan{position:absolute;left:1px;top:1px;width:22px;height:22px;transform-origin:50% 50%;opacity:0;transition:opacity .4s;animation:rot 2.2s linear infinite;will-change:transform;pointer-events:none}#stw.io .scan{opacity:1}@keyframes rot{to{transform:rotate(360deg)}}
+#rg{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1),stroke .5s}.scan{position:absolute;left:1px;top:1px;width:22px;height:22px;transform-origin:50% 50%;opacity:0;transition:opacity .4s;animation:rot 2.2s linear infinite;pointer-events:none}#stw.io .scan{opacity:1;will-change:transform}@keyframes rot{to{transform:rotate(360deg)}}
 .drh{display:flex;justify-content:space-between;gap:8px;align-items:center}.dsk{height:8px;border-radius:4px;background:rgba(255,255,255,.14);margin:6px 0;overflow:hidden;position:relative}.dsk i{position:absolute;inset:0 auto 0 0;border-radius:4px;transition:width 1.1s cubic-bezier(.2,.8,.2,1);overflow:hidden}
 .act{display:inline-block;width:6px;height:6px;border-radius:50%;background:#38BDF8;margin-left:6px;vertical-align:middle;opacity:0;transition:opacity .3s}.act.on{opacity:1;animation:pd 1.2s ease-in-out infinite}
 /* bluetooth insight + bar entry */
@@ -468,10 +470,10 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .tbar{will-change:transform;animation:tm var(--bd) linear forwards}
 .pb{-webkit-mask-image:none;mask-image:none}
 /* 5. Promote moving layers so they animate on the compositor. */
-.wave,.pl{will-change:transform}
+.wave{will-change:transform}
 
 /* ===== 4E-1.9-PRE B2: will-change on transform/opacity-animated elements ===== */
-#isl,.pl,.bn,.wave,#toast,.card,#pill{will-change:transform,opacity}
+#isl,.bn,.wave,#toast,#pill{will-change:transform,opacity}
 .glow{will-change:transform,opacity}
 
 /* ===== APPEARANCE SETTINGS ===== */
