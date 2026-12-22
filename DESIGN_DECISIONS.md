@@ -118,6 +118,61 @@ Ambiguous choices in this project and why they went the way they did.
 - **Contrast:** `--t3` is `.56` alpha so 11 px text on `--surf2` reaches
   WCAG AA; the Light theme overrides surface/border tokens with dark tints.
 
+## Dropdown shell customization (Part 2)
+- **All 60 shell/header/nav/dock options live in the `table` settings group.**
+  They describe the dropdown, which is the table view, and `table` is already the
+  group the renderer persists as one unit (`saveTable` sends the whole group).
+- **Defaults must reproduce the shipped look exactly.** Every option is opt-in,
+  which is why the visual baselines did not move.
+- **Gear side:** the V2 interaction notes say the settings gear is top-left, but
+  the shipped capsule header places it in the right-hand action cluster.
+  `gearSide` defaults to `right` so nothing regresses; `left` is the opt-in that
+  matches the note.
+- **Dock radius is a pixel value (25 default), not 999px.** At the default 38px
+  buttons + 5px padding that is the same capsule, and a slider can express it.
+- **Nav radius applies to the tabs (14 = capsule at the default 28px height).**
+  The nav container keeps its own capsule radius.
+- **navAutoscroll defaults off.** At the default width the rail overflows, so an
+  auto-scrolling default would have changed the shipped screenshots. When it is
+  on it runs after the focus restore, so restoring focus cannot undo it.
+- **navLabels/navIcons fall back:** when both are off the label is shown, so a
+  tab is never empty.
+- **Header status modes** keep `#pnlTitle` in the DOM even when the title is
+  hidden, because the tabpanel's aria-labelledby points at it.
+
+## Dropdown shell merge + table.look precedence (Part 2 follow-up)
+- **One resolved value per concept.** `table.look.*` is the fine-grained look
+  schema (Part 1); `table.*` is the shell's composition/behaviour schema
+  (Part 2). Both stay persisted and live: for overlapping concepts (radius,
+  padX/padY, headerTitle, navItemH, navLabel, maxH, borderOpacity,
+  openDur/closeDur, rememberScroll, escClose, outsideClose) a non-default
+  `table.look` value wins, otherwise the `table.*` value applies. One helper
+  (`LB()`) resolves it and one CSS variable or behaviour reads it, so neither
+  schema is dropped and the precedence is visible to the user.
+- **Every look rule is class-gated.** An always-applied look rule overrode
+  component defaults by source order (`.di-sheet .card` padding beat
+  `.di-sheet .sx-lead`), so a rule may only match while its knob is non-default.
+- **navGap is not a table.look key** - only `table.navGap` exists, so it is not
+  an overlap despite an early spec draft listing it.
+- **navSide means nav alignment** (left/right justify): the V2 nav is the
+  horizontal segmented bar, not the old vertical rail the key was designed for.
+- **backdropBlur/blurBg are platform-limited**: XWayland gives this window no
+  real backdrop blur. They are wired to backdrop-filter and documented like the
+  existing "Liquid glass is not backdrop blur" note.
+- **Accepted review findings (no code change):** dimOpacity loses to the
+  high-contrast `--t3` override on purpose (accessibility wins); the stagger
+  knob covers the shipped four-card stagger pattern; classes for
+  default-true toggles are emitted when the toggle is off; pressScale and
+  hoverAlpha are pseudo-state effects, evidenced by class + variable.
+  Deferred minors (re-review notes, not blocking): the zebra row token is
+  shadowed by the sheet-local `--card-hover` declaration, so zebra stays dark
+  in the Light theme, and `.di-tab.on::after` in the accent-rail-off rule is
+  dead CSS.
+- **Baselines:** regenerated only for states that actually failed. The ten
+  pre-existing failures were drift from other parts' committed renderer
+  changes (noted "in flight" by Part 5), not regressions from this merge; the
+  rest of the `--update` rewrites were reverted, settings-window* included.
+
 ## Test harness
 - `test/run-tests.js` runs the renderer offscreen with the real HTML/CSS and
   mock data (no `window.shiru`), freezes the clock, seeded random, CSS
