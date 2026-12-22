@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shiru Island Settings</title>
 <style>
-:root{--accent:#00D100;--glow-op:.35;--pill-alpha:1;--bg:#05080a;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--t1:#fff;--t2:rgba(255,255,255,.64);--t3:rgba(255,255,255,.42);--sp:cubic-bezier(.34,1.56,.64,1);--ez:cubic-bezier(.32,.72,.24,1)}
+:root{--accent:#00D100;--glow-op:.35;--pill-alpha:1;--bg:#05080a;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--t1:#fff;--t2:rgba(255,255,255,.64);--t3:rgba(255,255,255,.42);
+ /* motion tokens: same scale as the island renderer */
+ --m-fast:140ms;--m-base:240ms;--m-slow:400ms;
+ --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
+ --sp:var(--e-emph);--ez:var(--e-enter)}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 500px at 50% -10%,rgba(255,255,255,.05),transparent 60%),var(--bg);color:var(--t1);overflow:hidden}
@@ -13,19 +17,19 @@ body{margin:0;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
 header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line)}
 header h1{font-size:14px;margin:0;letter-spacing:.2px;white-space:nowrap}
 header h1 span{color:var(--accent)}
-#q{flex:1;max-width:360px;margin-left:auto;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--t1);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+#q{flex:1;max-width:360px;margin-left:auto;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--t1);font:inherit;outline:none;transition:border-color var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
 #q:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 #q::placeholder{color:var(--t3)}
 #main{display:grid;grid-template-columns:190px 1fr;min-height:0}
 nav{padding:14px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;color:var(--t2);padding:9px 12px;border-radius:9px;font:inherit;cursor:pointer;transition:background .15s,color .15s,transform .15s var(--sp)}
+nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;color:var(--t2);padding:9px 12px;border-radius:9px;font:inherit;cursor:pointer;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
 nav button:hover{background:rgba(255,255,255,.05);color:var(--t1)}
 nav button:active{transform:scale(.98)}
 nav button[aria-current=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--t1)}
 nav .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
 nav .foot{margin-top:auto;padding:10px 12px;color:var(--t3);font-size:11px}
 #content{overflow:auto;padding:18px 22px 30px;min-width:0}
-section[data-sec]{display:none;animation:fadein .25s var(--ez)}
+section[data-sec]{display:none;animation:fadein var(--m-base) var(--e-enter)}
 section[data-sec].on{display:block}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);margin:0 0 12px}
@@ -38,13 +42,13 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);m
 .ctl .lbl span{color:var(--t2);font-variant-numeric:tabular-nums}
 .ctl .hint{color:var(--t3);font-size:11.5px;margin-top:6px}
 .sw-row{display:flex;gap:10px;flex-wrap:wrap}
-.sw{width:28px;height:28px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;transition:transform .15s var(--sp)}
+.sw{width:28px;height:28px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;transition:transform var(--m-fast) var(--e-emph)}
 .sw:hover{transform:scale(1.1)}
 .sw[aria-pressed=true]{box-shadow:0 0 0 2px #0b0f14,0 0 0 4px var(--c)}
 .sw[aria-pressed=true]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:rgba(0,0,0,.62)}
 .rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--v,0%),rgba(255,255,255,.14) var(--v,0%));outline:none;cursor:pointer}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14)}
-.btn{background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:7px 14px;font:inherit;cursor:pointer;transition:background .15s,transform .15s var(--sp)}
+.btn{background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:7px 14px;font:inherit;cursor:pointer;transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
 .btn:hover{background:rgba(255,255,255,.14)}
 .btn:active{transform:scale(.97)}
 .btn.accent{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
@@ -71,8 +75,8 @@ textarea:focus{border-color:var(--accent)}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 .empty{padding:30px 6px;color:var(--t3);text-align:center}
-.sw2{position:relative;width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.14);appearance:none;-webkit-appearance:none;cursor:pointer;transition:background .18s;outline:none;flex:none}
-.sw2::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .18s var(--sp)}
+.sw2{position:relative;width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.14);appearance:none;-webkit-appearance:none;cursor:pointer;transition:background var(--m-fast) var(--e-enter);outline:none;flex:none}
+.sw2::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform var(--m-fast) var(--e-emph)}
 .sw2:checked{background:color-mix(in srgb,var(--accent) 62%,transparent)}
 .sw2:checked::after{transform:translateX(16px)}
 .sw2:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
@@ -85,11 +89,14 @@ a:hover{text-decoration:underline}
 .kin:focus{border-color:var(--accent)}
 nav button{position:relative}
 nav button[aria-current=true]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2.5px;border-radius:2px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
-.card{transition:border-color .2s,background .2s}
+.card{transition:border-color var(--m-base) var(--e-enter),background var(--m-base) var(--e-enter)}
 .card:hover{border-color:rgba(255,255,255,.14)}
 #content{scroll-behavior:smooth}
-textarea,.kin{transition:border-color .15s,box-shadow .15s}
+textarea,.kin{transition:border-color var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
 @media (prefers-reduced-motion: reduce){ #content{scroll-behavior:auto} *,*::before,*::after{animation:none!important;transition:none!important} }
+/* app reduced-motion setting (the toggle in General) mirrors the media query */
+body.rm *{animation:none!important;transition:none!important}
+body.rm #content{scroll-behavior:auto}
 </style>
 </head>
 <body>
@@ -432,6 +439,7 @@ function paintGeneral(){
   document.querySelector('#mp-time').textContent=gen.h12?'10:24 AM':'10:24';
   document.querySelector('#mp-date').textContent=gen.longDate?'Monday, June 15':'Mon, Jun 15';
   document.querySelector('#mini').classList.toggle('rm',gen.reducedMotion);
+  document.body.classList.toggle('rm',gen.reducedMotion);
 }
 function paint(){
   const r=document.documentElement.style;

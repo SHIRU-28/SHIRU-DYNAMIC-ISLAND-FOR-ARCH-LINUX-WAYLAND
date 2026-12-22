@@ -477,6 +477,94 @@ async function main() {
     tabFacts.ovCards === 4,
     JSON.stringify(tabFacts));
 
+  // motion system: the tokens resolve on the island root ...
+  const motionFacts = await win.webContents.executeJavaScript(`(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (k) => cs.getPropertyValue(k).trim();
+    return { fast: v('--m-fast'), base: v('--m-base'), slow: v('--m-slow'), enter: v('--e-enter'), exit: v('--e-exit'), emph: v('--e-emph') };
+  })()`);
+  check('motion tokens resolve on the island root',
+    motionFacts.fast === '140ms' && motionFacts.base === '240ms' && motionFacts.slow === '400ms' &&
+    /^cubic-bezier\(/.test(motionFacts.enter) && /^cubic-bezier\(/.test(motionFacts.exit) && /^cubic-bezier\(/.test(motionFacts.emph),
+    JSON.stringify(motionFacts));
+
+  // ... the rail indicator exists on exactly the active tab and follows it ...
+  const indFacts = await win.webContents.executeJavaScript(`(() => {
+    const prevLast = TSET.lastSection;
+    togglePanel('table', null, 'notif');
+    const probe = () => {
+      const on = [...document.querySelectorAll('.trailit')].filter(t => t.classList.contains('on'));
+      const cs = on[0] ? getComputedStyle(on[0], '::before') : null;
+      return { active: on.map(t => t.dataset.id), width: cs ? cs.width : '', bg: cs ? cs.backgroundColor : '' };
+    };
+    const first = probe();
+    document.querySelector('.trailit[data-id="bt"]').click();
+    const second = probe();
+    closePanel();
+    TSET.lastSection = prevLast;
+    return { first, second };
+  })()`);
+  check('rail indicator exists on exactly the active tab and follows it',
+    indFacts.first.active.length === 1 && indFacts.first.active[0] === 'notif' && parseFloat(indFacts.first.width) > 0 &&
+    indFacts.second.active.length === 1 && indFacts.second.active[0] === 'bt' && parseFloat(indFacts.second.width) > 0,
+    JSON.stringify(indFacts));
+
+  // ... and both reduced-motion paths switch the motion OFF (not just shorten it).
+  // The harness freeze is lifted for the probes so the computed values are real.
+  const rmFacts = await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table', null, 'notif');
+    document.querySelector('.trailit[data-id="overview"]').click();
+    const freeze = document.getElementById('test-freeze');
+    const prev = freeze.sheet.disabled;
+    freeze.sheet.disabled = true; /* let the real animation/transition values show */
+    const st = (sel, pseudo) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const cs = getComputedStyle(el, pseudo || undefined);
+      return { anim: cs.animationName, tr: cs.transitionDuration };
+    };
+    const probe = () => ({ glow: st('.glow'), rail: st('.trailit.on', '::before'), pill: st('#pill', '::after'), card: st('#tact .tcard.ov') });
+    const normal = probe();
+    applyGeneral({ reducedMotion: true });
+    const rm = { body: document.body.classList.contains('rm'), ...probe() };
+    applyGeneral({ reducedMotion: false });
+    freeze.sheet.disabled = prev;
+    closePanel();
+    return { normal, rm };
+  })()`);
+  const allOff = (p) => p && [p.glow, p.rail, p.pill, p.card].every((x) => x && x.anim === 'none' && parseFloat(x.tr) === 0);
+  check('reduced motion (app setting) disables every animation and transition',
+    rmFacts.normal.glow.anim === 'br' && rmFacts.normal.rail.anim === 'railInd' && rmFacts.normal.pill.anim === 'pillBreath' &&
+    rmFacts.rm.body && allOff(rmFacts.rm),
+    JSON.stringify(rmFacts));
+  await sleep(300);
+
+  // the OS media path: emulate prefers-reduced-motion over CDP, then reset it
+  let pmFacts;
+  try {
+    win.webContents.debugger.attach('1.3');
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    pmFacts = await win.webContents.executeJavaScript(`(() => {
+      const freeze = document.getElementById('test-freeze');
+      const prev = freeze.sheet.disabled;
+      freeze.sheet.disabled = true;
+      const glow = getComputedStyle(document.querySelector('.glow'));
+      const btn = getComputedStyle(document.querySelector('#bell'));
+      const out = { matches: matchMedia('(prefers-reduced-motion: reduce)').matches, anim: glow.animationName, tr: btn.transitionDuration };
+      freeze.sheet.disabled = prev;
+      return out;
+    })()`);
+  } catch (e) {
+    pmFacts = { error: String(e) };
+  } finally {
+    try { await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] }); } catch (_) {}
+    try { win.webContents.debugger.detach(); } catch (_) {}
+  }
+  check('prefers-reduced-motion disables every animation and transition',
+    !!pmFacts && pmFacts.matches === true && pmFacts.anim === 'none' && parseFloat(pmFacts.tr) === 0,
+    JSON.stringify(pmFacts));
+  await sleep(300);
+
   // V2 5.5: the dropdown reopens on the section you used last
   const rememberedFacts = await win.webContents.executeJavaScript(`(() => {
     TSET.lastSection = '';
