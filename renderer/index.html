@@ -138,7 +138,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .tcb{display:flex;flex-direction:column;gap:8px;min-width:0}
 .tbar2{display:flex;justify-content:flex-start;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
 .tcard .card{margin:0}
-.tcard .empty{padding:12px 6px;font-size:12px}
+.tcard .empty{padding:7px;font-size:11.5px}
 /* pill faces: minimal hides the icon row, media shows the track instead of the date */
 [data-face=minimal] #bot .ib,[data-face=minimal] #btw{display:none}
 [data-face=minimal] #clock{left:50%;transform:translateX(-50%)}
@@ -234,7 +234,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .ngroup{display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:var(--r2);background:var(--surf0);border:1px solid var(--line1)}
 .ngh{display:flex;align-items:center;gap:7px;padding:1px 4px 4px;font-size:11px;color:var(--t2);font-weight:600}
 .ncount{min-width:16px;height:16px;padding:0 5px;border-radius:8px;background:color-mix(in srgb,#38BDF8 16%,transparent);color:#38BDF8;font-size:10px;font-weight:650;display:inline-flex;align-items:center;justify-content:center}
-.empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;color:var(--t3);padding:18px 10px;font-size:12px;line-height:1.45}
+.empty{display:flex;flex-direction:row;align-items:center;gap:8px;text-align:left;color:var(--t3);padding:8px;border-radius:10px;background:var(--surf0);border:1px solid var(--line1);font-size:12px;line-height:1.4;min-width:0}
 .prog{height:4px;border-radius:2px;background:rgba(255,255,255,.12);flex:1;position:relative}.prog i{position:absolute;inset:0 auto 0 0;background:#38BDF8;width:0;border-radius:2px}
 .prog[data-a=seek]{height:6px;touch-action:none;cursor:pointer}.prog[data-a=seek]::before{content:'';position:absolute;inset:-9px 0}.prog[data-a=seek] i::after{content:'';position:absolute;right:-6px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:scale(0);transition:transform .18s var(--sp)}.prog[data-a=seek]:hover i::after,.prog.drag i::after{transform:scale(1)}.prog.drag{height:8px}
 .mc{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:10px}.mc .ib{width:32px;height:32px}
@@ -441,17 +441,14 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* lists: rows really collapse (max-height can only animate from a number) */
 .card{max-height:360px}
 .card.out{opacity:0;transform:translateX(24px) scale(.96);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-8px;transition:opacity .2s,transform .2s,max-height .2s,padding .2s,margin .2s}
-/* empty states: neutral floating bubble */
-.empty{padding:12px 6px;animation:cin .5s var(--sp) both}
-.empty::before{content:'';display:block;width:30px;height:30px;margin:0 auto;border-radius:50%;background:var(--surf1);border:1px solid var(--line1);box-shadow:var(--hi1);animation:bub 3.4s ease-in-out infinite}
-/* notif empty state: the icon bubble replaces the bare ::before while keeping the same look */
-.empty .ei{display:grid;place-items:center;width:30px;height:30px;margin:0 auto;border-radius:50%;background:var(--surf1);border:1px solid var(--line1);color:#38BDF8;box-shadow:var(--hi1);animation:bub 3.4s ease-in-out infinite}
-.empty:has(.ei)::before{display:none}
-@keyframes bub{50%{transform:translateY(-5px) scale(1.06,.95)}}
+/* empty states: one compact row - icon, message, hint, action (never a hollow box) */
+.empty{padding:8px;animation:cin .5s var(--sp) both}
+.empty .ei{display:grid;place-items:center;width:16px;height:16px;flex:none;color:#38BDF8}
+.empty .et{color:var(--t2);font-weight:550;white-space:nowrap}
+.empty .eh{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t3);font-size:11px}
+.empty .tb{margin-left:auto;flex:none}
 /* focus ring */
 :focus-visible{outline:2px solid var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
-@media (prefers-reduced-motion:reduce){.empty::before,.empty .ei{animation:none!important}}
-.rm .empty::before,.rm .empty .ei{animation:none!important}
 
 /* ===== v8: PERFORMANCE PASS (same look, far less per-frame work) ===== */
 /* 1. Idle animation budget: keep it compositor-only (the solid fill has no backdrop blur to recompute). */
@@ -516,7 +513,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .tcard.ov .th{margin-bottom:8px;padding-bottom:7px}
 .tcard.ov .th b{font-size:9.5px}
 .tcard.ov .tcb{gap:7px}
-.tcard.ov .empty{padding:10px 4px;font-size:11.5px;line-height:1.45}
+.tcard.ov .empty{padding:6px 7px;font-size:11px}
 .tcard.ov.ov-hero{border-color:var(--line2);background:linear-gradient(150deg,var(--surf2),var(--surf0) 72%)}
 .thgo{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;border:0;background:transparent;color:var(--t3);cursor:pointer;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter)}
 .thgo:hover{background:var(--surf1);color:var(--t1)}
@@ -909,7 +906,7 @@ function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=n
  const tr=S.panelTrigger;S.panelTrigger=null;if(tr)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);setTimeout(showBanner,520)}
 const stag=i=>`style="animation-delay:${Math.min(i,5)*55}ms"`;
 /* shared section primitives: one anatomy for every dropdown body */
-const sxEmpty=(icon,title,hint='',act='')=>`<div class="empty"><span class="ei">${ic(icon,16,'#38BDF8')}</span><div>${title}</div>${hint?`<div class="dim">${hint}</div>`:''}${act}</div>`;
+const sxEmpty=(icon,title,hint='',act='')=>`<div class="empty"><span class="ei">${ic(icon,16,'#38BDF8')}</span><span class="et">${title}</span>${hint?`<span class="eh">${hint}</span>`:''}${act}</div>`;
 const sxChip=(t,cls='')=>`<span class="sx-chip ${cls}">${t}</span>`;
 const sxIco=(n,c='')=>`<span class="sx-ico ${c}">${ic(n,17)}</span>`;
 const sxStat=(v,l)=>`<div class="sx-stat"><b>${v}</b><span>${l}</span></div>`;
@@ -930,11 +927,11 @@ function secBody(p){const E=m=>`<div class="empty">${m}</div>`;
   return{b:`<div class="ov">${card('Now playing',md,'media','ov-hero')}<div class="ov-pair">${card('Agenda',ag,'agenda')}${card('System',sy,'sys')}</div>${card('Storage',st,'sto')}</div>`}}
  if(p==='agenda'){const nowT=now(),ev=(S.cal||[]).filter(e=>e.start>=nowT-6e5).slice(0,6);
   const head=ev.length?`<div class="sx-actions">${sxChip(ev.length+' upcoming')}${sxChip('Next '+new Date(ev[0].start).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}),'acc')}</div>`:'';
-  return{x:S.calPath?'<button class="tb" data-a="tset">Change</button>':'',b:S.calErr?sxEmpty('cal','Calendar error',esc(S.calErr)+(S.calPath?' · '+esc(mid(S.calPath,28)):'')):!S.calPath?sxEmpty('cal','No calendar yet','Set a local .ics file in Settings → Notifications.',`<button class="tb" data-a="tset">Open settings</button>`):ev.length?head+ev.map((e,i)=>{const d=new Date(e.start),today=d.toDateString()===new Date(nowT).toDateString(),mins=Math.max(0,Math.round((e.start-nowT)/6e4)),when=mins<1?'now':mins<60?`in ${mins}m`:`in ${mins/60|0}h${mins%60?` ${mins%60}m`:''}`;return `<div class="card" ${stag(i)}><span class="sx-evtime"><b>${e.allDay?'All day':d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</b><span>${today?'Today':d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span></span><div class="sx-rowbody"><b class="el" style="white-space:normal">${esc(e.summary||'Untitled event')}</b><div class="dim">${when}${e.allDay?' · all day':''}</div></div></div>`}).join(''):sxEmpty('cal','Nothing upcoming','This calendar is clear.')}}
+  return{x:S.calPath?'<button class="tb" data-a="tset">Change</button>':'',b:S.calErr?sxEmpty('cal','Calendar error',esc(S.calErr)+(S.calPath?' · '+esc(mid(S.calPath,28)):'')):!S.calPath?sxEmpty('cal','No calendar yet','Set an .ics file in Settings',`<button class="tb" data-a="tset">Open settings</button>`):ev.length?head+ev.map((e,i)=>{const d=new Date(e.start),today=d.toDateString()===new Date(nowT).toDateString(),mins=Math.max(0,Math.round((e.start-nowT)/6e4)),when=mins<1?'now':mins<60?`in ${mins}m`:`in ${mins/60|0}h${mins%60?` ${mins%60}m`:''}`;return `<div class="card" ${stag(i)}><span class="sx-evtime"><b>${e.allDay?'All day':d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</b><span>${today?'Today':d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span></span><div class="sx-rowbody"><b class="el" style="white-space:normal">${esc(e.summary||'Untitled event')}</b><div class="dim">${when}${e.allDay?' · all day':''}</div></div></div>`}).join(''):sxEmpty('cal','Nothing upcoming','This calendar is clear.')}}
  if(p==='focus'){const t=S.timer,left=t?Math.max(0,t.end-now()):0;
   return{b:t?`<div class="sx-hero">${sxIco('timer','acc')}<div class="sx-herobody"><div class="sx-kicker">Focus session</div><b class="sx-display" id="focusleft">${mmss(Math.ceil(left/1000))}</b><div class="sx-sub">left${t.held?' · '+t.held+' notification'+(t.held>1?'s':'')+' held':''}</div><div class="prog sx-focusbar"><i id="focusbar" style="width:${(1-left/t.tot)*100}%;background:#38BDF8"></i></div></div><button class="tb" data-a="focusend">End</button></div>`
    :`<div class="sx-lead">${sxIco('timer','acc')}<div class="sx-rowbody"><b>Start a focus block</b><div class="dim">Notifications are held; critical ones still break through.</div></div></div><div class="sx-presets">${[[15,'15 min'],[25,'25 min'],[50,'50 min']].map(([m,l])=>`<button class="sx-preset" data-a="focus" data-id="${m}"><b>${m}</b><span>${l}</span></button>`).join('')}</div>`}}
- const m=S.media;if(!m)return{b:`<div class="empty"><span class="ei">${ic('play',16,'#38BDF8')}</span><div>Nothing playing</div><div class="dim">Start a player and it shows up here.</div></div>`};
+ const m=S.media;if(!m)return{b:`<div class="empty"><span class="ei">${ic('play',16,'#38BDF8')}</span><span class="et">Nothing playing</span><span class="eh">Start a player and it shows up here.</span></div>`};
  return{b:`<div class="sx-hero media-hero"><span class="alb ${m.playing?'on':''} sx-art" style="background:${hc(m.title)};--g:${hc(m.title)}">${artImg(m.art)}</span><div class="sx-herobody"><div class="sx-kicker">Now playing</div><b class="sx-title el">${esc(m.title)}</b><div class="sx-sub">${esc(m.artist)}</div>${m.dur?`<div class="sx-timeline"><span class="sx-meta" id="mpos">${mmss(m.pos/1000)}</span>${m.canSeek===false?`<div class="prog" aria-hidden="true"><i id="mbar" style="width:${m.pos/m.dur*100}%"></i></div>`:`<div class="prog" data-a="seek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="${Math.round(m.dur/1000)}" aria-valuenow="${Math.round(m.pos/1000)}" aria-valuetext="${mmss(m.pos/1000)} of ${mmss(m.dur/1000)}"><i id="mbar" style="width:${m.pos/m.dur*100}%"></i></div>`}<span class="sx-meta">${mmss(m.dur/1000)}</span></div>`:`<div class="sx-actions" style="margin-top:6px"><span class="live">LIVE</span></div>`}</div></div><div class="mc"><button class="ib" data-a="prev" aria-label="Previous">${ic('prev',18)}</button><button class="ib" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',18)}</button><button class="ib" data-a="next" aria-label="Next">${ic('next',18)}</button></div>`}}
 /* ===== DROP-DOWN TABLE: every section in one panel ===== */
 const GEAR='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>';
