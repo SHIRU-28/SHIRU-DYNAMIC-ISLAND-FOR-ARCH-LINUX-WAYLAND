@@ -183,6 +183,41 @@ async function main() {
     notifFacts.groups === 1 && notifFacts.count === '2' && notifFacts.cards === 3 && notifFacts.after === 0 && notifFacts.empty,
     JSON.stringify(notifFacts));
 
+  const notifA11y = await win.webContents.executeJavaScript(`(() => {
+    const saved = S.hist.slice(), savedU = S.unread, hadShiru = !!window.shiru, old = window.shiru;
+    const calls = [];
+    window.shiru = Object.assign({}, old || {}, { notifyAction: (nid, aid) => calls.push([nid, aid]), notifyDismiss: () => {} });
+    S.hist = [
+      { id: 9101, app: 'Mail', title: 'Actionable', body: 'Body one', u: 'normal', acts: [{id:'reply',label:'Reply'},{id:'read',label:'Mark read'}], t: now(), count: 1, hasDefaultAction: true },
+      { id: 9102, app: 'Mail', title: 'Second', body: 'Body two', u: 'normal', acts: [], t: now(), count: 1 }
+    ];
+    S.unread = 0;
+    if (S.panel !== 'notif') togglePanel('notif'); else renderPanel(false);
+    const rows = [...document.querySelectorAll('#pnc [data-a="nrow"]')];
+    const nested = rows.map(r => ({ id: r.dataset.id, tag: r.tagName.toLowerCase(), role: r.getAttribute('role'), tab: r.getAttribute('tabindex'), n: r.querySelectorAll('button,a,input,select,textarea,[role="button"],[tabindex]').length }));
+    const nestedOk = nested.length === 2 && nested.every(x => x.n === 0 && x.tab === '0' && (x.tag === 'button' || x.role === 'button'));
+    // action button still works and is outside the nrow target
+    const actBtn = document.querySelector('#pnc [data-a="bact"][data-id="reply"]');
+    const actInsideRow = !!(actBtn && actBtn.closest('[data-a="nrow"]'));
+    actBtn.click();
+    const actOk = calls.length === 1 && calls[0][0] === 9101 && calls[0][1] === 'reply';
+    // dismiss removes the row
+    const disBtn = document.querySelector('#pnc [data-a="ndis"][data-id="9102"]');
+    const disInsideRow = !!(disBtn && disBtn.closest('[data-a="nrow"]'));
+    disBtn.click();
+    return new Promise(resolve => setTimeout(() => {
+      const gone = !document.querySelector('#pnc .card[data-id="9102"]');
+      const histGone = !S.hist.some(h => h.id === 9102);
+      S.hist = saved; S.unread = savedU; if (S.panel === 'notif') renderPanel(false);
+      if (hadShiru) window.shiru = old; else delete window.shiru;
+      document.querySelectorAll('#toast').forEach(t => t.remove());
+      resolve({ rows: rows.length, nested, nestedOk, actOk, actInsideRow, disInsideRow, calls, gone, histGone });
+    }, 260));
+  })()`);
+  check('notification rows have no nested interactive controls and actions still work',
+    notifA11y.nestedOk && notifA11y.actOk && !notifA11y.actInsideRow && !notifA11y.disInsideRow && notifA11y.gone && notifA11y.histGone,
+    JSON.stringify(notifA11y));
+
   // appearance settings panel
   await win.webContents.executeJavaScript(`togglePanel('set'); true`);
   await sleep(SETTLE);
