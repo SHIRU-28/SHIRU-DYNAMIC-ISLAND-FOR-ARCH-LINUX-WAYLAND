@@ -81,6 +81,16 @@ refreshed (the table canvas previews the notification section). New DOM
 checks: grouping + dismiss all, seek ARIA/canSeek, dock aria-pressed.
 35 unit tests, harness PASS twice.
 
+## V2 Loop 2o - review #5 fixes (2026-12-22)
+Big Pickle reviewed 46fd2af..ab4f8c6: APPROVE WITH CHANGES. Fixed here:
+- keyboard seek (ArrowLeft/Right) now respects canSeek, like the pointer.
+- arrow seek stepped 5 ms (pos is ms) - now 5 seconds (5000 ms); the DOM
+  check asserts the step and that no seek happens when canSeek is false.
+- the clear-all toast now says "Notifications dismissed" to match the
+  Dismiss all label.
+Noted as deliberate: grouping only merges contiguous same-app runs.
+35 unit tests pass; harness PASS.
+
 ## Big Pickle review loop (2026-12-22)
 Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
 after every design step. First review verdict: FAIL.

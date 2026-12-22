@@ -400,16 +400,28 @@ async function main() {
     togglePanel('table', null, 'media');
     const bar = document.querySelector('#pnc .prog[data-a=seek]');
     const on = bar ? { role: bar.getAttribute('role'), vmin: bar.getAttribute('aria-valuemin'), vmax: bar.getAttribute('aria-valuemax'), vnow: bar.getAttribute('aria-valuenow'), vtext: bar.getAttribute('aria-valuetext') } : {};
+    const kbd = (() => {
+      if (!bar) return {};
+      bar.focus();
+      const p0 = S.media.pos;
+      bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      const p1 = S.media.pos;
+      S.media.canSeek = false;
+      bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      const p2 = S.media.pos;
+      return { p0, p1, p2 };
+    })();
     S.media = { title: 'T', artist: 'A', dur: 200000, pos: 50000, playing: true, canSeek: false };
     renderPanel(false);
     const offBar = !!document.querySelector('#pnc .prog[data-a=seek]');
     const plainBar = !!document.querySelector('#pnc .prog[aria-hidden="true"]');
     closePanel(); S.media = saved;
-    return { on, offBar, plainBar };
+    return { on, offBar, plainBar, kbd };
   })()`);
   check('seek slider carries ARIA values and is gated on canSeek',
     seekFacts.on.role === 'slider' && seekFacts.on.vmin === '0' && seekFacts.on.vmax === '200' && seekFacts.on.vnow === '50' &&
-    /0:50 of 3:20/.test(seekFacts.on.vtext || '') && !seekFacts.offBar && seekFacts.plainBar,
+    /0:50 of 3:20/.test(seekFacts.on.vtext || '') && !seekFacts.offBar && seekFacts.plainBar &&
+    seekFacts.kbd.p1 === seekFacts.kbd.p0 + 5000 && seekFacts.kbd.p2 === seekFacts.kbd.p1,
     JSON.stringify(seekFacts));
 
   // V2 interaction ruling: every pill icon (and the pill itself, and the

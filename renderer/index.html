@@ -765,7 +765,7 @@ function wireBanner(){const bn=$('#banc .bn');if(!bn)return;let y0=null,dy=0;
  bn.onpointercancel=resetDrag;
  bn.onpointerup=e=>{if(y0==null)return;const d=Math.abs(dy);resetDrag();
   if(d>30)dismissBanner();else if(d<5){const b=S.banner;if(b.more){dismissBanner(false);togglePanel('table',null,'notif')}else{log('default action: focus '+b.app);if(b.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(b.id,'default');dismissBanner()}}}}
-function clearAll(){if(window.shiru&&window.shiru.notifyClearAll)window.shiru.notifyClearAll();undoSnap={h:S.hist.slice(),u:S.unread};S.hist=[];S.unread=0;S.q=[];S.more=0;dismissBanner(false);refresh();toast('Notifications cleared',1)}
+function clearAll(){if(window.shiru&&window.shiru.notifyClearAll)window.shiru.notifyClearAll();undoSnap={h:S.hist.slice(),u:S.unread};S.hist=[];S.unread=0;S.q=[];S.more=0;dismissBanner(false);refresh();toast('Notifications dismissed',1)}
 /* dismiss one history entry (X button or Delete/Backspace on a focused row): collapse, then drop it from state */
 function notifList(){
   const out=[];let i=0;
@@ -945,7 +945,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePan
   }
  if((e.key==='Enter'||e.key===' ')&&(k==='dvt'||k==='nrow'||k==='tcol')){e.preventDefault();return ae.click()}
  if((e.key==='Delete'||e.key==='Backspace')&&k==='nrow'){e.preventDefault();dismissNotif(ae.dataset.id);return}
- if(k==='seek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;if(S.media){S.media.pos=Math.max(0,Math.min(S.media.dur,S.media.pos+d*5));paintSeek();if(S.media.dur&&window.shiru&&window.shiru.mediaCommand)window.shiru.mediaCommand('seek',S.media.pos/1000)}return}
+ if(k==='seek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;if(S.media&&S.media.canSeek!==false){S.media.pos=Math.max(0,Math.min(S.media.dur,S.media.pos+d*5000));paintSeek();if(S.media.dur&&window.shiru&&window.shiru.mediaCommand)window.shiru.mediaCommand('seek',S.media.pos/1000)}return}
  const f=[...$('#pnc').querySelectorAll('button,[tabindex="0"],input')];if(!f.length)return;const i=f.indexOf(document.activeElement);
  if(e.key==='Tab'){e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus({focusVisible:true})}
  /* ranges keep their native Up/Down stepping (and the input event applies the value) */
