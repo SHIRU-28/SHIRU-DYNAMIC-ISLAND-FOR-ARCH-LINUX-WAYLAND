@@ -687,6 +687,21 @@ async function main() {
     tabFacts.ovCards === 4,
     JSON.stringify(tabFacts));
 
+  // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius
+  const glowFacts = await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table', null, 'overview');
+    const pill = document.querySelector('#pill').getBoundingClientRect();
+    const g = document.querySelector('.glow').getBoundingClientRect();
+    const gs = getComputedStyle(document.querySelector('.glow'));
+    const ps = getComputedStyle(document.querySelector('#pill'));
+    const out = { top: Math.round(pill.top - g.top), left: Math.round(pill.left - g.left), right: Math.round(g.right - pill.right), bottom: Math.round(g.bottom - pill.bottom), r: parseFloat(gs.borderRadius), pr: parseFloat(ps.borderRadius) };
+    closePanel();
+    return out;
+  })()`);
+  check('glow ring is evenly inset on all four edges with a matching radius',
+    glowFacts.top === 8 && glowFacts.left === 8 && glowFacts.right === 8 && glowFacts.bottom === 8 && glowFacts.r === glowFacts.pr + 8,
+    JSON.stringify(glowFacts));
+
   // motion system: the tokens resolve on the island root ...
   const motionFacts = await win.webContents.executeJavaScript(`(() => {
     const cs = getComputedStyle(document.documentElement);

@@ -52,8 +52,12 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
    inherited none on descendants (#btw/#btb) after .hid + B4 width morph, leaving the right
    icons dead while visible (computed pointer-events:none with no matching rule). */
 #isl.hid{opacity:0;transform:translate(-50%,-12px) scale(.92);transition:opacity 320ms ease-in 170ms,transform 560ms cubic-bezier(.55,0,.25,1)}
-/* GLOW: solid #00D100 halo behind the pill, opacity-only breathe 0.35 <-> 0.55. Paused while hidden (QML: visible:false). */
-.glow{position:absolute;inset:-4px -10px;border-radius:30px;background:var(--accent);filter:blur(20px);opacity:var(--glow-op);animation:br 4s ease-in-out infinite;z-index:0}
+/* GLOW: solid #00D100 halo behind the pill, opacity-only breathe 0.35 <-> 0.55. Paused while hidden (QML: visible:false).
+   Inset is even on all four edges and radius tracks the pill/sheet so the ring reads as one consistent halo. */
+#isl{--glow-inset:8px;--glow-r:calc(var(--pill-r,22px) + var(--glow-inset))}
+#isl.two,#isl.bnr{--glow-r:calc(var(--pill-r,22px) + 4px + var(--glow-inset))}
+#isl.pn{--glow-r:calc(40px + var(--glow-inset))}
+.glow{position:absolute;inset:calc(var(--glow-inset)*-1);border-radius:var(--glow-r);background:var(--accent);filter:blur(20px);opacity:var(--glow-op);animation:br 4s ease-in-out infinite;z-index:0}
 .hid .glow{animation-play-state:paused}.glow.fl{animation:br 4s ease-in-out infinite,fl 700ms ease-out}
 @keyframes br{0%,100%{opacity:var(--glow-op)}50%{opacity:calc(var(--glow-op)*11/7)}}@keyframes fl{30%{opacity:.95;transform:scale(1.06)}}
 /* QML: solid fill + native outline; no backdrop blur. */
@@ -64,7 +68,8 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 @keyframes pillBreath{0%,100%{opacity:0}50%{opacity:.55}}
 /* press feedback: a filter nudge, never a transform (the width morph owns #pill's transform) */
 #pill:active{filter:brightness(1.14)}
-.two #pill,.pn #pill,.bnr #pill{border-radius:22px}
+.two #pill,.bnr #pill{border-radius:22px}
+.pn #pill{border-radius:40px}
 /* FRAME RING: a real 3px #00D100 border (antialiased, follows the pill radius)
    whose opacity breathes in sync with the glow - a single colour, no seam, and
    the pulse is an opacity animation (composited). Paused when hidden. */
@@ -268,7 +273,8 @@ body.hc{--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
 #isl.tbl{width:var(--table-w,860px)}
 #isl.hid{transform:translateY(-14px) scale(.96,.86)}
 #pill{min-height:44px;border-radius:var(--pill-r,22px)}
-.two #pill,.pn #pill,.bnr #pill{border-radius:calc(var(--pill-r,22px) + 4px)}
+.two #pill,.bnr #pill{border-radius:calc(var(--pill-r,22px) + 4px)}
+.pn #pill{border-radius:40px}
 .hid .scan{animation-play-state:paused}
 .hid .glow,.hid .dot,.hid .act.on,.hid .bdg,.hid .eq i,.hid .alb.on{animation-play-state:paused}
 #stw:not(.io) .scan{animation:none}
@@ -606,17 +612,26 @@ body.ick #bot .ib svg,body.ick #top .pl svg{scale:var(--icon-k,1);overflow:visib
 .di-pw{padding:10px 12px 16px}
 #isl.tbl #pill,#isl.pn #pill{background:transparent;box-shadow:none}
 #isl.pn .ring{display:none}
-#isl.tbl .glow{opacity:calc(var(--glow-op)*.35)}
+#isl.pn .glow{opacity:calc(var(--glow-op)*.35)}
 .di-sheet{--t1:#FFFFFF;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.58);--surf0:#0C0C10;--surf1:#111114;--surf2:#17171C;--surf3:rgba(255,255,255,.14);--line1:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hi1:inset 0 1px 0 rgba(255,255,255,.07);--card-bg:#111114;--card-hover:#16161B;max-width:560px;margin:0 auto;border-radius:40px;background:linear-gradient(180deg,#040405,#0B0B0F 55%,#070709);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 32px 64px -24px rgba(0,0,0,.9);color:#fff;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
 body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-sheet .dim,.di-sheet .sx-kicker,.di-sheet .sx-meta{color:var(--t3)}
 .di-sheet .sx-sub{color:var(--t2)}
 .di-head{display:flex;align-items:center;gap:8px;min-height:36px;flex:none}
 .di-title{display:flex;align-items:center;gap:9px;min-width:0;flex:1;font-size:17px;font-weight:650;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* panel open: the pill status row would clash with the capsule header, so hide it and show a compact status cluster in the header instead */
+#isl.pn #bot,#isl.pn #top{display:none!important}
+.di-hstatus{display:inline-flex;align-items:center;gap:8px;margin-left:8px;color:rgba(255,255,255,.58);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.di-hstime{color:rgba(255,255,255,.84);font-weight:600;letter-spacing:.1px}
+.di-hssep{width:1px;height:10px;background:rgba(255,255,255,.16);flex:none}
+.di-hsicons{display:inline-flex;align-items:center;gap:5px;color:rgba(255,255,255,.62)}
+.di-hsbat{color:rgba(255,255,255,.62);font-size:10.5px}
 .di-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:none}
-.di-icobtn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
+.di-icobtn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph),box-shadow var(--m-fast) var(--e-enter)}
 .di-icobtn:hover{background:rgba(255,255,255,.15)}
 .di-icobtn:active{transform:scale(.92)}
+/* capsule header controls: keep focus visible for a11y but avoid the loud global green double-ring */
+.di-icobtn:focus-visible,.di-collapsebtn:focus-visible,.di-go:focus-visible,.di-tab:focus-visible,.di-dockbtn:focus-visible,.di-editround:focus-visible,.di-editstepbtn:focus-visible,.di-sheet .ib:focus-visible,.di-sheet .tb:focus-visible,.di-sheet .pb2:focus-visible{outline:2px solid rgba(255,255,255,.82);outline-offset:2px;box-shadow:0 0 0 4px rgba(255,255,255,.10);animation:none}
 .di-collapsebtn{width:26px;height:26px;border-radius:50%;border:0;background:transparent;color:var(--t3);display:grid;place-items:center;cursor:pointer;flex:none;transition:color var(--m-fast) var(--e-enter),background var(--m-fast) var(--e-enter)}
 .di-collapsebtn:hover{background:rgba(255,255,255,.08);color:#fff}
 .di-collapsebtn svg{transform:rotate(0);transition:transform var(--m-fast) var(--e-enter)}
@@ -1112,9 +1127,16 @@ function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isAr
 function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.min(860,Math.round(+w)));document.documentElement.style.setProperty('--table-w',TSET.width+'px')}
 function setTableLook(){document.documentElement.style.setProperty('--row-h',TSET.rowHeight+'px')}
 function moveSec(from,to){const o=tableOrder(),i=o.indexOf(from),j=o.indexOf(to);if(i<0||j<0||i===j)return;o.splice(i,1);o.splice(j,0,from);TSET.order=o;S.movedSec=from;syncSections();saveTable();renderPanel(false)}
+function headStatus(){
+ const n=new Date(),hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12});
+ const bat=S.sys.hasBattery?`${S.sys.bat}%`:'';
+ const wifiOk=S.sys.wifiConnected;
+ const btOn=S.bt.on&&S.bt.dev.some(d=>d.connected);
+ return `<span class="di-hstatus" data-head-status="1" aria-label="Status ${esc(hm)}${bat?`, battery ${esc(bat)}`:''}"><span class="di-hstime">${esc(hm)}</span>${bat?`<span class="di-hssep" aria-hidden="true"></span><span class="di-hsbat">${esc(bat)}</span>`:''}<span class="di-hssep" aria-hidden="true"></span><span class="di-hsicons" aria-hidden="true">${ic(wifiOk?'wifi':'wifix',12,'rgba(255,255,255,.58)')}${ic('bt',12,btOn?'#38BDF8':'rgba(255,255,255,.34)')}</span></span>`;
+}
 function tableBody(){const ed=S.tedit;
  if(!ed){const ids=tableShown();const closeBtn=`<button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button>`;
-   if(!ids.length)return{b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Overview</span></span>${closeBtn}</div><div class="di-scroll" style="margin-top:12px"><div class="empty"><span class="ei">${ic('sliders',16,'#38BDF8')}</span><span class="et">Every section is hidden</span><span class="eh">Use Customize to bring some back.</span></div></div>`};
+   if(!ids.length)return{b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Overview</span></span>${headStatus()}${closeBtn}</div><div class="di-scroll" style="margin-top:12px"><div class="empty"><span class="ei">${ic('sliders',16,'#38BDF8')}</span><span class="et">Every section is hidden</span><span class="eh">Use Customize to bring some back.</span></div></div>`};
    S.tpage=1;
    const active=activeSection();
    const sec=secBody(active)||{},t=tableTitle(active),co=TSET.collapsed.includes(active);
@@ -1126,7 +1148,7 @@ function tableBody(){const ed=S.tedit;
     { id:'set', icon:'sliders', label:'Settings', act:'tset', on:false }];
    const dock=dockActs.map(d=>`<button class="di-dockbtn ${d.on?'on':''}" data-a="${d.act}" data-id="${d.id}" aria-label="${d.label}" title="${d.label}"${d.pressed?` aria-pressed="${d.on}"`:''}${d.id==='notif'&&d.on?' aria-current="page"':''}>${ic(d.icon,17)}</button>`).join('');
    const headActs=`<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="tedit" aria-label="Customize layout" title="Customize layout">${ic('sliders',15)}</button>`;
-   return{x:'',rail:1,b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">${t}</span></span><button class="di-collapsebtn" data-a="tcol" data-id="${active}" aria-expanded="${!co}" aria-label="${co?'Expand':'Collapse'} ${t}" title="${co?'Expand':'Collapse'}">${ic('chev',13)}</button>${headActs}${closeBtn}</div><div class="di-nav" role="tablist" aria-label="Sections">${rail}</div><div class="di-scroll"><div class="di-panel" role="tabpanel" aria-labelledby="pnlTitle" id="tact">${co?`<div class="di-collapsed"><span>${t} is collapsed.</span><button class="tb" data-a="tcol" data-id="${active}" style="margin-left:auto">Expand</button></div>`:`<div class="di-secbody" id="sec-${active}">${sec.x?`<div class="di-actions">${sec.x}</div>`:''}${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div><div class="di-dock" role="toolbar" aria-label="Quick actions">${dock}</div>`}}
+   return{x:'',rail:1,b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">${t}</span></span>${headStatus()}<button class="di-collapsebtn" data-a="tcol" data-id="${active}" aria-expanded="${!co}" aria-label="${co?'Expand':'Collapse'} ${t}" title="${co?'Expand':'Collapse'}">${ic('chev',13)}</button>${headActs}${closeBtn}</div><div class="di-nav" role="tablist" aria-label="Sections">${rail}</div><div class="di-scroll"><div class="di-panel" role="tabpanel" aria-labelledby="pnlTitle" id="tact">${co?`<div class="di-collapsed"><span>${t} is collapsed.</span><button class="tb" data-a="tcol" data-id="${active}" style="margin-left:auto">Expand</button></div>`:`<div class="di-secbody" id="sec-${active}">${sec.x?`<div class="di-actions">${sec.x}</div>`:''}${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div><div class="di-dock" role="toolbar" aria-label="Quick actions">${dock}</div>`}}
 
  const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id),co=TSET.collapsed.includes(id),hidden=TSET.hidden.includes(id);return `<section class="di-editcard tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}" aria-label="${t} section"><div class="di-edithead thwrap"><span class="di-editgrip" aria-hidden="true" title="Drag to reorder"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/></svg></span><span class="di-editchip" aria-hidden="true">${ic(SEC_ICON[id]||'bell',14)}</span><div class="th di-editname" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}, ${co?'collapsed':'expanded'}"><b class="di-editlabel">${t}</b><i class="chevt ${co?'':'ex'}" aria-hidden="true">${ic('chev',12)}</i></div><span class="di-editstate ${hidden?'off':'on'}">${hidden?'Hidden':'Visible'}</span>${s.x?`<span class="thacts di-editacts">${s.x}</span>`:''}</div>${co?'':`<div class="tcb di-editbody">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem di-editrem" data-a="trem" data-id="${id}" aria-label="Remove ${t}" title="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
  const pager=(()=>{const n=tablePages();if(!TSET.pager||n<2)return'';const pg=Math.min(Math.max(1,S.tpage),n);return `<span class="tpager di-editpager" aria-label="Pages">${Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('')}</span>`})();
@@ -1134,7 +1156,7 @@ function tableBody(){const ed=S.tedit;
  const chips=ed?`<div class="di-editpalette tchiprow ticons"><span class="ttitle di-editbar-title">Sections</span><div class="di-editpalettechips">${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon di-editicon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}</div><span class="tendbtns di-editend"><button class="tround di-editround cancel" data-a="tcancel" aria-label="Cancel layout changes" title="Cancel">${ic('x',13)}</button><button class="tround di-editround ok" data-a="tconfirm" aria-label="Keep layout" title="Save">${ic('check',13)}</button></span></div>`:'';
  const lays=ed?`<div class="di-editlayouts tlayrow"><span class="di-editbar-title">Saved layouts</span><div class="di-editlayoutlist">${Object.keys(TSET.layouts).map(n=>`<span class="tlay di-editlay"><button class="tchip di-editchipbtn lay" data-a="tapply" data-id="${esc(n)}" title="Apply ${esc(n)}">${esc(n)}</button><button class="tchip di-editchipbtn tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}" title="Delete ${esc(n)}">${ic('x',9)}</button></span>`).join('')||`<span class="di-editempty">No saved layouts yet.</span>`}</div><div class="di-editsave"><input class="tinput di-editinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip di-editchipbtn" data-a="tsave">Save</button><button class="tchip di-editchipbtn" data-a="tdefault">Reset layout</button></div></div>`:'';
  S.movedSec=null;
- return{x:'',b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span><button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button></div><div class="di-scroll di-editcanvas" style="margin-top:12px;max-height:340px">${toolbar}<div class="di-editgrid tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}</div>`}}
+ return{x:'',b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span>${headStatus()}<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button></div><div class="di-scroll di-editcanvas" style="margin-top:12px;max-height:340px">${toolbar}<div class="di-editgrid tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}</div>`}}
 function body(){const p=S.panel;if(p==='table')return tableBody();return secBody(p)||{b:''}}
 /* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
 function setBody(){
@@ -1190,7 +1212,7 @@ let psig='';
 function renderPanel(first,switching){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?($('#pnc .di-scroll')||$('#pnc .pb')):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:S.panel==='table'?(S.tedit?'Customize':tableTitle(activeSection())):PT[S.panel]||'Transfers';
  const h0=$('#pill').offsetHeight;
  const isTbl=S.panel==='table';
- $('#pnc').innerHTML=isTbl?`<div class="pw di-pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet ${S.tedit?'di-sheet-edit':''}">${b.b}</div></div>`:`<div class="pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet di-sheet-plain"><div class="ph"><span class="pht"><i class="phm" aria-hidden="true"></i><b id="pnlTitle">${t}</b></span><span class="pha">${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',15)}</button></span></div><div class="pb">${b.b}</div></div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
+ $('#pnc').innerHTML=isTbl?`<div class="pw di-pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet ${S.tedit?'di-sheet-edit':''}">${b.b}</div></div>`:`<div class="pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet di-sheet-plain"><div class="ph"><span class="pht"><i class="phm" aria-hidden="true"></i><b id="pnlTitle">${t}</b></span><span class="pha">${headStatus()}${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',15)}</button></span></div><div class="pb">${b.b}</div></div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc){const nb=$('#pnc .di-scroll')||$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));if(S.panel==='table'&&S.tedit)wireTable();
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows).
@@ -1199,7 +1221,7 @@ function renderPanel(first,switching){if(!S.panel)return;if(sk){sk.classList.rem
  if(!S.rm&&(switching||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4){const mc=getComputedStyle(document.documentElement);$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:mc.getPropertyValue('--m-morph').trim()||'340ms',easing:mc.getPropertyValue('--e-morph').trim()||'cubic-bezier(.32,.72,.24,1)'})}}
  if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
 const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st,x.pct,x.sizeMB,!!x.dl]),S.over.map(o=>[o.k,o.tx,o.pv,o.pct,o.h]),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing,S.media.art]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id),S.cal.map(e=>[e.start,e.summary,e.allDay]),S.calPath,S.calErr,S.clip.map(c=>[c.id,c.text,c.ts]),S.smon.cpu,S.smon.mem,S.smon.usedMB,S.smon.totalMB,S.smon.rx,S.smon.tx,S.clipOn,S.smonOn,S.timer?[S.timer.end,S.timer.tot,S.timer.held]:null,S.sys.etaSec,S.sys.hasBattery,S.sys.wifiConnected,S.sys.wifiSsid,S.sys.wifiSignal,S.sys.vpnConnected,S.sys.vpnName]);
-function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.timer){const fl=$('#focusleft'),fb=$('#focusbar'),left=Math.max(0,S.timer.end-now());if(fl)fl.textContent=mmss(Math.ceil(left/1000));if(fb)fb.style.width=(1-left/S.timer.tot)*100+'%'}if(S.panel==='sto'||S.panel==='table')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));document.querySelectorAll('[data-rel]').forEach(e=>e.textContent=rel(+e.dataset.rel));
+function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const hs=document.querySelector('[data-head-status]');if(hs){const h=headStatus();if(hs.outerHTML!==h)hs.outerHTML=h}const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.timer){const fl=$('#focusleft'),fb=$('#focusbar'),left=Math.max(0,S.timer.end-now());if(fl)fl.textContent=mmss(Math.ceil(left/1000));if(fb)fb.style.width=(1-left/S.timer.tot)*100+'%'}if(S.panel==='sto'||S.panel==='table')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));document.querySelectorAll('[data-rel]').forEach(e=>e.textContent=rel(+e.dataset.rel));
  S.xf.forEach(x=>{const e=$(`#pnc [data-pct="${x.id}"]`);if(e&&x.st==='run')e.textContent=x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%';const xb=$(`#pnc [data-xbar="${x.id}"]`);if(xb&&x.st==='run'&&x.pct!=null)xb.style.width=Math.min(100,x.pct)+'%'});
  if(S.media&&S.media.dur&&(S.panel==='media'||S.panel==='table'))paintSeek()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePanel();else if(S.banner)dismissBanner();return}if(!S.panel)return;
