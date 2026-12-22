@@ -28,7 +28,7 @@
    --e-exit: accelerating, for things leaving
    --e-emph: gentle overshoot, for playful/attention moments */
 :root{--t1:#FFFFFF;--t2:rgba(255,255,255,.65);--t3:rgba(255,255,255,.45);
- --m-fast:140ms;--m-base:240ms;--m-slow:400ms;
+ --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--e-morph:cubic-bezier(.32,.72,.24,1);
  --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
  --sp:var(--e-emph);--ez:var(--e-enter)}
 body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sans-serif;color:var(--t1);background:transparent}
@@ -86,7 +86,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 #more{margin-left:0;--ac:#38BDF8}#priv{margin-left:auto;cursor:pointer;gap:6px}
 #more,#priv{display:none}#more.on,#priv.on{display:flex}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 1.5s ease-in-out infinite}@keyframes pd{50%{transform:scale(1.3)}}
-@keyframes pin{from{opacity:0;transform:translateX(30px) scale(.85);filter:blur(6px)}}@keyframes pout{to{opacity:0;transform:scale(.72)}}
+@keyframes pin{from{opacity:0;transform:translateX(30px) scale(.85);filter:blur(6px)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--banD) var(--e-enter)}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}.gr:not(.on){transition-duration:var(--m-base);transition-timing-function:var(--e-exit)}
 #pnl.on{transition-duration:var(--pnD)}
@@ -189,7 +189,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .dv{flex-direction:column;align-items:stretch;gap:8px}.dv.off{opacity:.72}.dh{display:flex;gap:10px;align-items:center;cursor:pointer}.dd{display:grid;gap:10px;animation:cin var(--m-base) var(--e-enter) both}.chev{transition:transform var(--m-base) var(--e-emph);display:grid}.open .chev{transform:rotate(90deg)}
 .dh{border-radius:12px;transition:background var(--m-base) var(--e-enter),transform var(--m-base) var(--e-emph)}.dh:hover{background:rgba(255,255,255,.06)}.dh:active{transform:scale(.995)}.dv:not(.open) .dh:hover .chev{transform:translateX(2px)}
 .bt3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bt1{display:flex;flex-direction:column;gap:4px;font-size:11px}.bt1 b{font-size:15px}.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:11.5px;color:var(--t2)}.kv span:nth-child(odd){color:var(--t3)}.card.out{opacity:0;transform:translateX(20px);max-height:0;padding:0}
-@keyframes cin{from{opacity:0;transform:translateY(10px) scale(.96);filter:blur(4px)}}
+
 .row{align-items:flex-start}.row.crit{box-shadow:inset 2px 0 #EF4444}.row .ib{margin-left:auto}
 .empty{text-align:center;color:var(--t3);padding:24px 0}
 .prog{height:4px;border-radius:2px;background:rgba(255,255,255,.12);flex:1;position:relative;cursor:pointer}.prog i{position:absolute;inset:0 auto 0 0;background:#38BDF8;width:0;border-radius:2px}
@@ -236,7 +236,7 @@ body.hc{--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
 .pl .art{width:24px;height:24px}
 /* album art fills the hashed-color square; on load error the <img> removes itself */
 .pl .art img,.alb img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
-@keyframes pout{to{opacity:0;transform:scale(.72)}}
+
 .card{background:#1F2937;border:1px solid rgba(255,255,255,.08);box-shadow:none;border-radius:16px}.card:hover{background:var(--card-hover,#273244)}
 .pb{max-height:260px}
 /* hover hint line: same gradient as the glow; expands while the 120ms dwell runs */
@@ -289,7 +289,7 @@ body:has(#isl:not(.hid)) #strip i em b{animation:none}
 .dd .prog i{animation:grow .9s cubic-bezier(.2,.8,.2,1) both}@keyframes grow{from{width:0}}
 /* ===== MOTION POLISH (v4) ===== */
 .pw.sw{animation:pwin var(--m-base) var(--e-enter) both}/* content glide when switching panel-to-panel */
-@keyframes pwin{from{opacity:0;transform:translateX(18px) scale(.98);filter:blur(4px)}}
+
 /* dropdown open: the frame/rail reveals in place (opacity + scale + a nudge, never layout) */
 #pnl.on .pw:not(.noanim):not(.sw){animation:dropdownIn var(--m-base) var(--e-enter) both}
 @keyframes dropdownIn{from{opacity:0;transform:translateY(-6px) scale(.985)}}
@@ -367,7 +367,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 #pnc{position:relative}
 .pw.gh{position:absolute;left:0;right:0;top:0;pointer-events:none;animation:pwout 260ms var(--ez) forwards}
 @keyframes pwout{to{opacity:0;transform:translateX(calc(var(--dir,1)*-22px)) scale(.98);filter:blur(4px)}}
-@keyframes pwin{from{opacity:0;transform:translateX(calc(var(--dir,1)*22px)) scale(.98);filter:blur(4px)}}
+
 /* icons: spring on hover/press, play/pause pops, close turns */
 .ib svg{transition:transform var(--m-base) var(--e-emph)}.ib:hover svg{transform:scale(1.14)}.ib:active svg{transform:scale(.86)}
 /* hover feedback for the top-row icons: springy pop + soft glow */
@@ -875,8 +875,10 @@ function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('dr
  $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b id="pnlTitle">${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc){const nb=$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));if(S.panel==='table'&&S.tedit)wireTable();
- /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows) */
- if(!S.rm&&(sw||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4)$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:340,easing:'cubic-bezier(.32,.72,.24,1)'})}
+ /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows).
+    Deliberate exception to the compositor-only rule: the pill's own height is animated, one bounded
+    morph per panel render, fully reduced-motion gated. Tokens: --m-morph / --e-morph. */
+ if(!S.rm&&(sw||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4){const mc=getComputedStyle(document.documentElement);$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:mc.getPropertyValue('--m-morph').trim()||'340ms',easing:mc.getPropertyValue('--e-morph').trim()||'cubic-bezier(.32,.72,.24,1)'})}}
  if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
 const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st]),S.over.map(o=>o.k+(o.tx||'')),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing,S.media.art]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id)]);
 function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.timer){const fl=$('#focusleft'),fb=$('#focusbar'),left=Math.max(0,S.timer.end-now());if(fl)fl.textContent=mmss(Math.ceil(left/1000));if(fb)fb.style.width=(1-left/S.timer.tot)*100+'%'}if(S.panel==='sto'||S.panel==='table')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));document.querySelectorAll('[data-rel]').forEach(e=>e.textContent=rel(+e.dataset.rel));
@@ -1125,7 +1127,7 @@ const wm = (() => {
     /* Compensate the anisotropic corner radius. #pill is squeezed by scaleX(k), so a single
        radius value turns the corners into tall ellipses and snaps back to circular when the
        scale is removed at the end (the panel-close corner wobble). Animate the elliptical
-       radius explicitly as R/k horizontally and R vertically: the visual radius stays R(t)
+       radius explicitly as R/k horizontally and R vertically: the visual radius stays R(t) (paint-only exception to the compositor rule, bounded and reduced-motion gated)
        (22px <-> 26px) at every frame and matches the unscaled CSS radius at the endpoint. */
     const rk = [];
     for (let i = 0; i <= 4; i++) {

@@ -95,7 +95,7 @@ nav button[aria-current=true]::before{content:'';position:absolute;left:0;top:8p
 textarea,.kin{transition:border-color var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
 @media (prefers-reduced-motion: reduce){ #content{scroll-behavior:auto} *,*::before,*::after{animation:none!important;transition:none!important} }
 /* app reduced-motion setting (the toggle in General) mirrors the media query */
-body.rm *{animation:none!important;transition:none!important}
+body.rm *,body.rm *::before,body.rm *::after{animation:none!important;transition:none!important}
 body.rm #content{scroll-behavior:auto}
 </style>
 </head>

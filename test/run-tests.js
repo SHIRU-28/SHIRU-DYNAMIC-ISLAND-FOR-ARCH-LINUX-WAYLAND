@@ -533,7 +533,7 @@ async function main() {
     return { normal, rm };
   })()`);
   const allOff = (p) => p && [p.glow, p.rail, p.pill, p.card].every((x) => x && x.anim === 'none' && parseFloat(x.tr) === 0);
-  check('reduced motion (app setting) disables every animation and transition',
+  check('reduced motion (app setting) disables the sampled animations and transitions',
     rmFacts.normal.glow.anim === 'br' && rmFacts.normal.rail.anim === 'railInd' && rmFacts.normal.pill.anim === 'pillBreath' &&
     rmFacts.rm.body && allOff(rmFacts.rm),
     JSON.stringify(rmFacts));
@@ -560,7 +560,7 @@ async function main() {
     try { await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] }); } catch (_) {}
     try { win.webContents.debugger.detach(); } catch (_) {}
   }
-  check('prefers-reduced-motion disables every animation and transition',
+  check('prefers-reduced-motion disables the sampled animations and transitions',
     !!pmFacts && pmFacts.matches === true && pmFacts.anim === 'none' && parseFloat(pmFacts.tr) === 0,
     JSON.stringify(pmFacts));
   await sleep(300);

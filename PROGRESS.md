@@ -36,6 +36,17 @@ reviewer, so it inspected statically). Resolved in this commit:
   overrides (press motions), not base-rule folds.
 Decision: keep the divider scoped to the table dropdown.
 
+## V2 Loop 2k - review #3 fixes (2026-12-22)
+Big Pickle reviewed 14416e5: FAIL (static inspection only - shell denied).
+Resolved in this commit:
+- settings window in-app rm now also kills pseudo-element motion.
+- pill height morph tokenised (--m-morph / --e-morph) and documented as a
+  deliberate bounded, RM-gated exception to the compositor-only rule;
+  the width-morph borderRadius animation is documented the same way.
+- dead duplicate keyframes removed (pout x2, cin, pwin x2 - later
+  definitions were already the ones winning).
+- reduced-motion test names no longer overclaim ("sampled").
+
 ## Big Pickle review loop (2026-12-22)
 Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
 after every design step. First review verdict: FAIL.
