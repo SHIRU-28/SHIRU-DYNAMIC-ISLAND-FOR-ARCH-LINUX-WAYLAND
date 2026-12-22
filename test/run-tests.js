@@ -573,12 +573,16 @@ async function main() {
     document.querySelector('.di-tab.on').focus();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     const arrowAfter = document.querySelector('.di-tab.on').dataset.id;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+    const homeAfter = document.querySelector('.di-tab.on').dataset.id;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    const endAfter = document.querySelector('.di-tab.on').dataset.id;
     const dockCurrent = (document.querySelector('.di-dockbtn[aria-current="page"]') || {}).dataset;
     const dockAfter = dockCurrent ? dockCurrent.id : null;
     closePanel();
-    return { before, after, shown, arrowAfter, dockAfter };
+    return { before, after, shown, arrowAfter, homeAfter, endAfter, dockAfter };
   })()`);
-  check('segmented nav switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
+  check('segmented nav switches the visible section in place (click, arrows, Home/End)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv' && railFacts.homeAfter === 'overview' && railFacts.endAfter === 'set', JSON.stringify(railFacts));
 
   // rail semantic contract: tablist/tab roles, exactly one selected tab matching the tabpanel
   const tabFacts = await win.webContents.executeJavaScript(`(() => {
@@ -598,7 +602,7 @@ async function main() {
         selId: sel[0] ? sel[0].dataset.id : null,
         cardId: card ? card.id : null,
         controls: tabs.every(t => t.getAttribute('aria-controls') === 'tact' && document.getElementById('tact') === panel),
-        labelled: !!(panel && sel[0] && panel.getAttribute('aria-label') === sel[0].getAttribute('aria-label')),
+        labelled: !!(panel && sel[0] && !panel.hasAttribute('aria-label') && panel.getAttribute('aria-labelledby') === 'pnlTitle' && document.getElementById('pnlTitle') && document.getElementById('pnlTitle').textContent === sel[0].getAttribute('aria-label')),
         capsule: !!document.querySelector('#pnc .di-sheet'),
         roving: tabs.length > 1 && tabs.every(t => t.tabIndex === (t.getAttribute('aria-selected') === 'true' ? 0 : -1)),
         noNested: ![...document.querySelectorAll('#pnc .di-nav button, #pnc .di-head button')].some(b => b.querySelector('button,a,input,select,textarea,[tabindex]')),
@@ -610,7 +614,7 @@ async function main() {
     const second = snap();
     document.querySelector('.di-tab[data-id="overview"]').click();
     const ovCards = document.querySelectorAll('#tact .di-ovtile').length;
-    TSET.lastSection = prevLast;
+    TSET.lastSection = prevLast; saveTable();
     closePanel();
     return { first, second, ovCards };
   })()`);
@@ -645,7 +649,7 @@ async function main() {
     document.querySelector('.di-tab[data-id="bt"]').click();
     const second = probe();
     closePanel();
-    TSET.lastSection = prevLast;
+    TSET.lastSection = prevLast; saveTable();
     return { first, second };
   })()`);
   check('active tab is the white pill on exactly the selected tab and follows it',
@@ -721,7 +725,7 @@ async function main() {
     togglePanel('table');
     const reopened = document.querySelector('.di-tab.on').dataset.id;
     closePanel();
-    TSET.lastSection = '';
+    TSET.lastSection = ''; saveTable();
     S.tsection = null;
     return { opened, persisted, reopened };
   })()`);
