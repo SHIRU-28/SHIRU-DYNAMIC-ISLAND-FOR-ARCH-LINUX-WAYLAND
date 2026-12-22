@@ -34,6 +34,31 @@ Ambiguous choices in this project and why they went the way they did.
   section (the exported JSON contains the word) - it is intentional: any
   control whose visible text matches stays visible.
 
+## Dropdown design system (V2 loop 2p redesign)
+- **Hierarchy, one focus per view:** compact header (identity + context actions)
+  > rail (navigation spine) > content (one primary block, then secondary
+  tiles/rows) > dock (quick actions). No view shows two competing heroes.
+- **Spacing scale:** 4/8/12/16/24 px (base 8). Blocks use 12 px inner padding,
+  8 px between siblings, 16 px shell padding; header 30 px, rail row 28 px,
+  dock 30 px.
+- **Type scale:** 9.5 px rail/dock labels, 10 px caps eyebrow (700, .14 em),
+  11 px metadata, 12 px secondary, 13 px body, 15 px block title, 19 px hero
+  title, 26 px display number (focus). Times/percentages use tabular numerals.
+- **Colour roles:** `--t1` primary, `--t2` secondary, `--t3` muted; the accent
+  marks active/primary only (rail indicator, primary button, progress);
+  `#38BDF8` is media/info, `#EF4444` critical. Surfaces are three translucency
+  tiers (shell .024, block .045, raised .07) with 1 px .07/.12 borders.
+- **Depth:** each elevation is a gradient + one inset top highlight + one soft
+  shadow; "glass" is a translucent lit surface, never backdrop blur (XWayland).
+- **Rail:** icon + label rows, active = accent bar + tinted row + white label.
+- **Dock:** pill quick actions with icon chip + label; toggles expose
+  `aria-pressed` and tint when on.
+- **Overview:** full-width media hero, agenda + system side by side, storage
+  strip; empty states are compact rows, never hollow boxes.
+- **Sections:** every body follows the same anatomy - primary block (hero),
+  secondary grid, then list rows - and the same card anatomy (leading chip,
+  title + meta, trailing action).
+
 ## Test harness
 - `test/run-tests.js` runs the renderer offscreen with the real HTML/CSS and
   mock data (no `window.shiru`), freezes the clock, seeded random, CSS
