@@ -128,65 +128,85 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .phm{width:6px;height:6px;border-radius:2px;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:none}
 .pha{display:flex;gap:6px;align-items:center;flex:none}
 .pb{max-height:232px;overflow:auto;display:flex;flex-direction:column;gap:8px}
-/* ===== DROP-DOWN TABLE: every section in one panel ===== */
-.tgrid{display:grid;grid-template-columns:repeat(var(--tcols,1),minmax(0,1fr));gap:var(--tgap,9px);align-items:start}
-.tcard{position:relative;border:1px solid var(--line1);border-radius:var(--r3);padding:14px 16px;background:linear-gradient(180deg,var(--surf1),var(--surf0));box-shadow:var(--hi1);transition:border-color var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),opacity var(--m-base) var(--e-enter)}
-.tcard.hl{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 22px -8px var(--accent)}
-.thwrap{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:1px 2px 9px;border-bottom:1px solid var(--line1);min-width:0}
-.th{display:flex;align-items:center;gap:6px;min-width:0;flex:1;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
-.th[data-a]{cursor:pointer;border-radius:6px}
-.th b{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--t2);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.th[data-a]:hover b{color:var(--t1)}
-.th .chevt{flex:none;color:var(--t3)}
-.thacts{display:flex;gap:6px;align-items:center;flex:none}
-.tcb{display:flex;flex-direction:column;gap:8px;min-width:0}
-.tbar2{display:flex;justify-content:flex-start;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
-.tcard .card{margin:0}
-.tcard .empty{padding:7px;font-size:11.5px}
+/* ===== DROP-DOWN TABLE: edit canvas (capsule system) ===== */
+.tgrid,.di-editgrid{display:grid;grid-template-columns:repeat(var(--tcols,1),minmax(0,1fr));gap:var(--tgap,9px);align-items:start}
+.tcard,.di-editcard{position:relative;border:1px solid var(--line1);border-radius:var(--r3);padding:14px 16px;background:linear-gradient(180deg,var(--surf1),var(--surf0));box-shadow:var(--hi1);transition:border-color var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter)}
+.tcard.hl,.di-editcard.hl{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 22px -8px var(--accent)}
+.thwrap,.di-edithead{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:1px 2px 9px;border-bottom:1px solid var(--line1);min-width:0}
+.th,.di-editname{display:flex;align-items:center;gap:6px;min-width:0;flex:1;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.th[data-a],.di-editname[data-a]{cursor:pointer;border-radius:6px}
+.th b,.di-editlabel{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.01em;text-transform:none;color:var(--t1);font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th[data-a]:hover b,.di-editname[data-a]:hover .di-editlabel{color:#fff}
+.th .chevt,.di-editname .chevt{flex:none;color:var(--t3)}
+.thacts,.di-editacts{display:flex;gap:6px;align-items:center;flex:none}
+.tcb,.di-editbody{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tbar2,.di-editbar{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px;align-items:flex-start;flex-wrap:wrap;padding:10px 12px;border-radius:var(--r2);background:var(--surf0);border:1px solid var(--line1)}
+.di-editbar-left{display:flex;flex-direction:column;gap:2px;min-width:120px}
+.di-editbar-title{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--t2);margin:0}
+.di-edithint{font-size:11px;color:var(--t3);margin:0}
+.di-edittools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;justify-content:flex-end}
+.di-edittool{display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--t3);font-weight:600;letter-spacing:.04em}
+.di-editstep{display:inline-flex;align-items:center;gap:4px;background:var(--surf1);border:1px solid var(--line1);border-radius:999px;padding:2px}
+.di-editstepbtn{min-width:24px;height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--t2);font:inherit;font-size:11px;font-weight:650;cursor:pointer;display:inline-grid;place-items:center}
+.di-editstepbtn:hover{background:var(--surf2);color:var(--t1)}
+.di-editstepbtn.on,.di-editstepbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:#fff;border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.di-editval{min-width:28px;text-align:center;font-size:11px;color:var(--t1);font-variant-numeric:tabular-nums}
+.tcard .card,.di-editcard .card{margin:0}
+.tcard .empty,.di-editcard .empty{padding:7px;font-size:11.5px}
 /* pill faces: minimal hides the icon row, media shows the track instead of the date */
 [data-face=minimal] #bot .ib,[data-face=minimal] #btw{display:none}
 [data-face=minimal] #clock{left:50%;transform:translateX(-50%)}
 [data-face=minimal] #clock span,[data-face=minimal] #clock i{display:none}
 [data-face=media] #clock span,[data-face=media] #clock i{display:none}
 [data-face=media] #clock{max-width:calc(100% - 130px)}
-.tcard.edit{border-style:dashed;cursor:grab}
-.tcard.drag{opacity:.45}
-.tcard.drop{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.tcard.moved{animation:tpop .35s var(--sp)}
+.tcard.edit,.di-editcard.edit{border-style:dashed;cursor:grab}
+.tcard.edit:hover,.di-editcard.edit:hover{border-color:var(--line2);background:linear-gradient(180deg,var(--surf2),var(--surf1))}
+.tcard.drag,.di-editcard.drag{opacity:.45;transform:scale(.985)}
+.tcard.drop,.di-editcard.drop{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 10%,var(--surf2)),var(--surf1))}
+.tcard.moved,.di-editcard.moved{animation:tpop .35s var(--sp)}
 @keyframes tpop{from{transform:scale(.98)}50%{transform:scale(1.01)}}
-.trem{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#EF4444;color:#fff;border:0;font-size:11px;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-.tchiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.tlayrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:0;padding:8px;border-radius:var(--r2);background:var(--surf0);border:1px solid var(--line1)}
-.tlay{display:inline-flex;align-items:center;gap:2px}
-.tchip.lay{border-radius:999px 0 0 999px;padding-right:7px}
-.tchip.tdel{border-radius:0 999px 999px 0;padding:3px 6px;color:#EF4444;border-left:0}
-.tinput{background:rgba(0,0,0,.3);border:1px solid var(--line2);border-radius:999px;color:#fff;font:inherit;font-size:11px;padding:4px 10px;outline:none;width:110px}
-.tinput:focus{border-color:var(--accent)}
-.tchip{display:inline-flex;gap:4px;align-items:center;background:var(--surf1);border:1px solid var(--line1);color:var(--t2);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:550;cursor:pointer;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter),border-color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
-.tchip:hover{background:var(--surf2);color:var(--t1)}
-.tchip:active{transform:scale(.92)}
-.tchip.on{color:#fff;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.di-editgrip{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:var(--t3);background:var(--surf0);border:1px solid var(--line1);flex:none}
+.di-editchip{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:var(--t1);background:color-mix(in srgb,var(--accent) 12%,var(--surf1));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line1));flex:none}
+.di-editstate{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:999px;border:1px solid var(--line1);background:var(--surf0);color:var(--t2);flex:none}
+.di-editstate.on{color:#D7FFE9;border-color:rgba(52,211,153,.28);background:rgba(52,211,153,.1)}
+.di-editstate.off{color:#FFD7D7;border-color:rgba(239,68,68,.28);background:rgba(239,68,68,.1)}
+.trem,.di-editrem{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:#EF4444;color:#fff;border:1px solid rgba(255,255,255,.2);font-size:11px;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.trem:hover,.di-editrem:hover{transform:scale(1.06);background:#F05252}
+.tchiprow,.di-editpalette{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;padding:10px 12px;border-radius:var(--r2);background:var(--surf0);border:1px solid var(--line1)}
+.di-editpalettechips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1}
+.tlayrow,.di-editlayouts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:var(--r2);background:var(--surf0);border:1px solid var(--line1)}
+.di-editlayoutlist{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1}
+.di-editsave{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
+.di-editempty{font-size:11px;color:var(--t3)}
+.tlay,.di-editlay{display:inline-flex;align-items:center;gap:2px}
+.tchip.lay,.di-editchipbtn.lay{border-radius:999px 0 0 999px;padding-right:7px}
+.tchip.tdel,.di-editchipbtn.tdel{border-radius:0 999px 999px 0;padding:4px 7px;color:#FCA5A5;border-left:0}
+.tinput,.di-editinput{background:rgba(0,0,0,.28);border:1px solid var(--line2);border-radius:999px;color:#fff;font:inherit;font-size:11px;padding:6px 10px;outline:none;min-width:140px}
+.tinput:focus,.di-editinput:focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}
+.tchip,.di-editchipbtn{display:inline-flex;gap:4px;align-items:center;background:var(--surf1);border:1px solid var(--line1);color:var(--t2);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter),border-color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
+.tchip:hover,.di-editchipbtn:hover{background:var(--surf2);color:var(--t1)}
+.tchip:active,.di-editchipbtn:active{transform:scale(.96)}
+.tchip.on,.di-editchipbtn.on{color:#fff;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .ticons{align-items:center}
-.ticon{position:relative;width:30px;height:30px;border-radius:9px;border:1px solid var(--line1);background:var(--surf0);color:var(--t3);display:grid;place-items:center;cursor:pointer;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter),border-color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
-.ticon:hover{background:var(--surf2)}
-.ticon:active{transform:scale(.92)}
-.ticon.on{color:var(--t1);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
-.ticon .tck{position:absolute;right:-4px;top:-4px;width:13px;height:13px;border-radius:50%;background:var(--accent);color:#04120a;font-size:9px;font-style:normal;display:grid;place-items:center;font-weight:700}
-.tendbtns{margin-left:auto;display:flex;gap:8px}
-.tround{width:28px;height:28px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;transition:transform var(--m-fast) var(--e-emph),background var(--m-fast) var(--e-enter)}
-.tround:hover{transform:scale(1.08)}
-.tround.cancel{background:var(--surf2);color:var(--t1)}
-.tround.ok{background:var(--accent);color:#04120a}
+.ticon,.di-editicon{position:relative;width:32px;height:32px;border-radius:10px;border:1px solid var(--line1);background:var(--surf1);color:var(--t3);display:grid;place-items:center;cursor:pointer;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter),border-color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
+.ticon:hover,.di-editicon:hover{background:var(--surf2);color:var(--t1)}
+.ticon:active,.di-editicon:active{transform:scale(.94)}
+.ticon.on,.di-editicon.on{color:var(--t1);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.ticon .tck,.di-editicon .tck{position:absolute;right:-4px;top:-4px;width:14px;height:14px;border-radius:50%;background:var(--accent);color:#04120a;font-size:9px;font-style:normal;display:grid;place-items:center;font-weight:700}
+.tendbtns,.di-editend{margin-left:auto;display:flex;gap:8px}
+.tround,.di-editround{width:30px;height:30px;border-radius:50%;border:1px solid var(--line1);cursor:pointer;display:grid;place-items:center;transition:transform var(--m-fast) var(--e-emph),background var(--m-fast) var(--e-enter)}
+.tround:hover,.di-editround:hover{transform:scale(1.06)}
+.tround.cancel,.di-editround.cancel{background:var(--surf2);color:var(--t1)}
+.tround.ok,.di-editround.ok{background:var(--accent);color:#04120a;border-color:transparent}
 /* dock: quick actions, pinned under the scrolling content instead of covering it */
-.tcard:hover{border-color:var(--line2)}
+.tcard:hover,.di-editcard:hover{border-color:var(--line2)}
 /* rail: the navigation spine - icon + label, accent bar on the active row */
 .ttitle{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--t2);margin-right:auto;margin-left:4px;opacity:.8}
-.tpager{display:inline-flex;gap:5px;align-items:center;margin-left:auto}
-.tpdot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.22);cursor:pointer;transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
-.tpdot:hover{transform:scale(1.25)}
-.tpdot.on{background:var(--accent)}
+.tpager,.di-editpager{display:inline-flex;gap:5px;align-items:center;margin-left:auto}
+.tpdot{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.22);cursor:pointer;transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
+.tpdot:hover{transform:scale(1.25);background:rgba(255,255,255,.4)}
+.tpdot.on{background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .chevt{display:inline-flex;align-items:center;color:var(--t3);transition:transform .2s var(--ez)}.chevt.ex{transform:rotate(90deg)}
-.tdot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:7px;vertical-align:middle;opacity:.85;box-shadow:0 0 8px var(--accent)}
 .card{animation:cin var(--m-slow) var(--e-emph) both;display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:var(--r1);background:var(--card-bg,var(--surf1));border:1px solid var(--line1);box-shadow:var(--hi1);transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter),max-height var(--m-base) var(--e-enter),background var(--m-base) var(--e-enter)}
 .noanim .card{animation:none}.card:hover{background:var(--card-hover,var(--surf2))}
 .tb{display:inline-flex;gap:5px;align-items:center;height:26px;padding:0 9px;border-radius:8px;background:var(--surf1);border:1px solid transparent;color:var(--t2);font:inherit;font-size:11.5px;font-weight:550;cursor:pointer;white-space:nowrap}
@@ -480,11 +500,6 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* ---- overview: media hero, agenda + system pair, storage strip ---- */
 .ov{display:flex;flex-direction:column;gap:10px;min-width:0}
 .ov-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;min-width:0;align-items:start}
-.tcard.ov{min-height:0;border-radius:var(--r2);padding:12px 13px;background:linear-gradient(180deg,var(--surf1),var(--surf0));box-shadow:var(--hi1)}
-.tcard.ov .thwrap{margin-bottom:8px;padding-bottom:7px}
-.tcard.ov .thwrap b{font-size:9.5px}
-.tcard.ov .tcb{gap:7px}
-.tcard.ov .empty{padding:6px 7px;font-size:11px}
 .sx-flatrow{display:flex;align-items:center;gap:10px;padding:7px 2px;min-width:0}
 .sx-flatrow+.sx-flatrow{border-top:1px solid var(--line1)}
 .sx-flatrow .sx-rowbody b{font-size:var(--fs-3)}
@@ -563,10 +578,10 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
    Tokens come from :root; only transform/opacity/filter are animated.
    .rm and prefers-reduced-motion switch all of it off (see the gating rules). */
 /* overview / section cards: short staggered entry, capped at 3 steps (<= 375ms total) */
-.tgrid>.tcard:not(.moved),.tcard.ov{animation:tcardIn var(--m-base) var(--e-enter) both}
-.tgrid>.tcard:nth-child(2),.ov .tcard.ov:nth-of-type(2){animation-delay:45ms}
-.tgrid>.tcard:nth-child(3),.ov .tcard.ov:nth-of-type(3){animation-delay:90ms}
-.tgrid>.tcard:nth-child(4){animation-delay:135ms}
+.tgrid>.tcard:not(.moved),.di-editgrid>.di-editcard:not(.moved){animation:tcardIn var(--m-base) var(--e-enter) both}
+.tgrid>.tcard:nth-child(2),.di-editgrid>.di-editcard:nth-child(2){animation-delay:45ms}
+.tgrid>.tcard:nth-child(3),.di-editgrid>.di-editcard:nth-child(3){animation-delay:90ms}
+.tgrid>.tcard:nth-child(4),.di-editgrid>.di-editcard:nth-child(4){animation-delay:135ms}
 @keyframes tcardIn{from{opacity:0;transform:translateY(8px) scale(.99)}}
 /* dock items: hover lift + press, sharing the button press language */
 /* attention: a critical banner heats the pill sheen and quickens its breathe */
@@ -1106,11 +1121,13 @@ function tableBody(){const ed=S.tedit;
    const headActs=`<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="tedit" aria-label="Customize layout" title="Customize layout">${ic('sliders',15)}</button>`;
    return{x:'',rail:1,b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">${t}</span></span><button class="di-collapsebtn" data-a="tcol" data-id="${active}" aria-expanded="${!co}" aria-label="${co?'Expand':'Collapse'} ${t}" title="${co?'Expand':'Collapse'}">${ic('chev',13)}</button>${headActs}${closeBtn}</div><div class="di-nav" role="tablist" aria-label="Sections">${rail}</div><div class="di-scroll"><div class="di-panel" role="tabpanel" aria-labelledby="pnlTitle" id="tact">${co?`<div class="di-collapsed"><span>${t} is collapsed.</span><button class="tb" data-a="tcol" data-id="${active}" style="margin-left:auto">Expand</button></div>`:`<div class="di-secbody" id="sec-${active}">${sec.x?`<div class="di-actions">${sec.x}</div>`:''}${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div><div class="di-dock" role="toolbar" aria-label="Quick actions">${dock}</div>`}}
 
- const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id);return `<section class="tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}"><div class="thwrap"><div class="th" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!TSET.collapsed.includes(id)}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><i class="chevt ${TSET.collapsed.includes(id)?'':'ex'}">${ic('chev',12)}</i></div>${s.x?`<span class="thacts">${s.x}</span>`:''}</div>${TSET.collapsed.includes(id)?'':`<div class="tcb">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem" data-a="trem" data-id="${id}" aria-label="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
- const chips=ed?`<div class="tchiprow ticons"><span class="ttitle">Sections</span>${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}<span class="tendbtns"><button class="tround cancel" data-a="tcancel" aria-label="Cancel layout changes">${ic('x',13)}</button><button class="tround ok" data-a="tconfirm" aria-label="Keep layout">${ic('check',13)}</button></span></div>`:'';
- const lays=ed?`<div class="tlayrow">${Object.keys(TSET.layouts).map(n=>`<span class="tlay"><button class="tchip lay" data-a="tapply" data-id="${esc(n)}">${esc(n)}</button><button class="tchip tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}">${ic('x',9)}</button></span>`).join('')}<input class="tinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip" data-a="tsave">Save layout</button><button class="tchip" data-a="tdefault">Reset layout</button></div>`:'';
+ const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id),co=TSET.collapsed.includes(id),hidden=TSET.hidden.includes(id);return `<section class="di-editcard tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}" aria-label="${t} section"><div class="di-edithead thwrap"><span class="di-editgrip" aria-hidden="true" title="Drag to reorder"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/></svg></span><span class="di-editchip" aria-hidden="true">${ic(SEC_ICON[id]||'bell',14)}</span><div class="th di-editname" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}, ${co?'collapsed':'expanded'}"><b class="di-editlabel">${t}</b><i class="chevt ${co?'':'ex'}" aria-hidden="true">${ic('chev',12)}</i></div><span class="di-editstate ${hidden?'off':'on'}">${hidden?'Hidden':'Visible'}</span>${s.x?`<span class="thacts di-editacts">${s.x}</span>`:''}</div>${co?'':`<div class="tcb di-editbody">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem di-editrem" data-a="trem" data-id="${id}" aria-label="Remove ${t}" title="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
+ const pager=(()=>{const n=tablePages();if(!TSET.pager||n<2)return'';const pg=Math.min(Math.max(1,S.tpage),n);return `<span class="tpager di-editpager" aria-label="Pages">${Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('')}</span>`})();
+ const toolbar=`<div class="di-editbar tbar2"><div class="di-editbar-left"><span class="ttitle di-editbar-title">Layout</span><span class="tedit-hint di-edithint">Drag to reorder · × removes</span></div><div class="di-edittools" aria-label="Layout controls"><label class="di-edittool"><span>Cols</span><div class="di-editstep"><button class="di-editstepbtn" data-a="tcols" data-id="1" aria-pressed="${TSET.columns===1}" aria-label="1 column">1</button><button class="di-editstepbtn" data-a="tcols" data-id="2" aria-pressed="${TSET.columns===2}" aria-label="2 columns">2</button></div></label><label class="di-edittool"><span>Gap</span><div class="di-editstep"><button class="di-editstepbtn" data-a="tgap" data-id="${Math.max(4,TSET.gap-2)}" aria-label="Decrease gap">−</button><span class="di-editval">${TSET.gap}</span><button class="di-editstepbtn" data-a="tgap" data-id="${Math.min(24,TSET.gap+2)}" aria-label="Increase gap">+</button></div></label><label class="di-edittool"><span>Width</span><div class="di-editstep"><button class="di-editstepbtn" data-a="twidth" data-id="${Math.max(400,TSET.width-40)}" aria-label="Decrease width">−</button><span class="di-editval">${TSET.width}</span><button class="di-editstepbtn" data-a="twidth" data-id="${Math.min(860,TSET.width+40)}" aria-label="Increase width">+</button></div></label><label class="di-edittool"><span>Row</span><div class="di-editstep"><button class="di-editstepbtn" data-a="trowh" data-id="${Math.max(28,TSET.rowHeight-4)}" aria-label="Decrease row height">−</button><span class="di-editval">${TSET.rowHeight}</span><button class="di-editstepbtn" data-a="trowh" data-id="${Math.min(56,TSET.rowHeight+4)}" aria-label="Increase row height">+</button></div></label><label class="di-edittool"><span>Pager</span><button class="di-editstepbtn ${TSET.pager?'on':''}" data-a="tpagertoggle" data-id="1" aria-pressed="${TSET.pager}" aria-label="Toggle pager">${TSET.pager?'On':'Off'}</button></label>${pager}</div></div>`;
+ const chips=ed?`<div class="di-editpalette tchiprow ticons"><span class="ttitle di-editbar-title">Sections</span><div class="di-editpalettechips">${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon di-editicon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}</div><span class="tendbtns di-editend"><button class="tround di-editround cancel" data-a="tcancel" aria-label="Cancel layout changes" title="Cancel">${ic('x',13)}</button><button class="tround di-editround ok" data-a="tconfirm" aria-label="Keep layout" title="Save">${ic('check',13)}</button></span></div>`:'';
+ const lays=ed?`<div class="di-editlayouts tlayrow"><span class="di-editbar-title">Saved layouts</span><div class="di-editlayoutlist">${Object.keys(TSET.layouts).map(n=>`<span class="tlay di-editlay"><button class="tchip di-editchipbtn lay" data-a="tapply" data-id="${esc(n)}" title="Apply ${esc(n)}">${esc(n)}</button><button class="tchip di-editchipbtn tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}" title="Delete ${esc(n)}">${ic('x',9)}</button></span>`).join('')||`<span class="di-editempty">No saved layouts yet.</span>`}</div><div class="di-editsave"><input class="tinput di-editinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip di-editchipbtn" data-a="tsave">Save</button><button class="tchip di-editchipbtn" data-a="tdefault">Reset layout</button></div></div>`:'';
  S.movedSec=null;
- return{x:'',b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span><button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button></div><div class="di-scroll" style="margin-top:12px;max-height:300px"><div class="tbar2"><span class="ttitle">Layout</span><span class="tedit-hint">Drag to reorder · × removes</span>${(()=>{const n=tablePages();if(!TSET.pager||n<2)return'';const pg=Math.min(Math.max(1,S.tpage),n);return `<span class="tpager">${Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('')}</span>`})()}</div><div class="tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}</div>`}}
+ return{x:'',b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span><button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button></div><div class="di-scroll di-editcanvas" style="margin-top:12px;max-height:340px">${toolbar}<div class="di-editgrid tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}</div>`}}
 function body(){const p=S.panel;if(p==='table')return tableBody();return secBody(p)||{b:''}}
 /* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
 function setBody(){
@@ -1200,7 +1217,7 @@ isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dat
  tapply:()=>{const l=TSET.layouts[id];if(!l)return;TSET.order=Array.isArray(l.order)?l.order.slice():[];TSET.hidden=Array.isArray(l.hidden)?l.hidden.slice():[];TSET.sections=[];TSET.columns=Number.isFinite(+l.columns)?+l.columns:1;TSET.gap=Number.isFinite(+l.gap)?+l.gap:9;S.hl=null;saveTable();renderPanel(false);toast('Layout "'+id+'" applied')},
  tdel:()=>{delete TSET.layouts[id];saveTable();renderPanel(false)},
  tsave:()=>{const i=document.getElementById('tname'),base=(i&&i.value.trim())||('Layout '+(Object.keys(TSET.layouts).length+1)),name=base.slice(0,24);TSET.layouts={...TSET.layouts,[name]:{order:tableOrder(),hidden:TSET.hidden.slice(),columns:TSET.columns,gap:TSET.gap}};saveTable();renderPanel(false);toast('Layout "'+name+'" saved')},
- tdefault:()=>{TSET.order=[];TSET.hidden=[];TSET.sections=[];TSET.columns=1;TSET.gap=9;S.hl=null;saveTable();renderPanel(false)},ttoggle:()=>{TSET.hidden=TSET.hidden.includes(id)?TSET.hidden.filter(x=>x!==id):[...TSET.hidden,id];syncSections();saveTable();renderPanel(false)},close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
+ tdefault:()=>{TSET.order=[];TSET.hidden=[];TSET.sections=[];TSET.columns=1;TSET.gap=9;S.hl=null;saveTable();renderPanel(false)},tcols:()=>{TSET.columns=Math.max(1,Math.min(2,Math.round(+id)||1));saveTable();renderPanel(false)},tgap:()=>{const v=+id;if(Number.isFinite(v))TSET.gap=Math.max(4,Math.min(24,Math.round(v)));saveTable();renderPanel(false)},twidth:()=>{const v=+id;if(Number.isFinite(v)){setTableWidth(v);saveTable();renderPanel(false)}},trowh:()=>{const v=+id;if(Number.isFinite(v)){TSET.rowHeight=Math.max(28,Math.min(56,Math.round(v)));setTableLook();saveTable();renderPanel(false)}},tpagertoggle:()=>{TSET.pager=!TSET.pager;if(!TSET.pager)S.tpage=1;saveTable();renderPanel(false)},ttoggle:()=>{TSET.hidden=TSET.hidden.includes(id)?TSET.hidden.filter(x=>x!==id):[...TSET.hidden,id];syncSections();saveTable();renderPanel(false)},close:closePanel,clear:clearAll,mp:togglePlay,prev:()=>nextTrack(-1),next:()=>nextTrack(1),snooze,
   mmenu:()=>{S.muteMenu=!S.muteMenu;refresh()},mute:()=>setMute(+id),unmute,bx:()=>dismissBanner(),bact:()=>{const row=b.closest('.card[data-id]');const notifId=row?+row.dataset.id:(S.banner?S.banner.id:0);log('action: '+id+' on '+notifId);if(window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(notifId,id);if(S.banner&&S.banner.id===notifId)dismissBanner()},dis:()=>rmTr(id),sto:()=>togglePanel('table',b,'sto'),sys:()=>togglePanel('table',b,'sys'),dvt:()=>{S.btOpen=S.btOpen===id?0:id;refresh()},
   acc:()=>setAccent(id),thm:()=>pickTheme(id),clipcopy:()=>{if(window.shiru&&window.shiru.clipboardCommand)window.shiru.clipboardCommand({cmd:'copy',id:+id});else{const c=S.clip.find(x=>x.id==id);if(c){try{navigator.clipboard.writeText(c.text)}catch(_){}toast('Copied')}}},cliprm:()=>{if(window.shiru&&window.shiru.clipboardCommand)window.shiru.clipboardCommand({cmd:'remove',id:+id});else{S.clip=S.clip.filter(x=>x.id!=id);refresh()}},clipclear:()=>{if(window.shiru&&window.shiru.clipboardCommand)window.shiru.clipboardCommand({cmd:'clear'});else{S.clip=[];refresh()}},colreset:()=>{APPEARANCE.pillColor='';APPEARANCE.apply();APPEARANCE.save();renderPanel(false)},setreset:()=>{APPEARANCE.reset();renderPanel(false)},focus:()=>startFocus(+id*60),focusdock:()=>handleShortcut({action:'focus'}),mutetoggle:()=>handleShortcut({action:'mute'}),focusend:()=>{S.timer=null;refresh();toast('Focus session ended')},
   nrow:()=>{const n=S.hist.find(h=>h.id==id);log('default action: focus '+(n&&n.app));if(n&&n.hasDefaultAction&&window.shiru&&window.shiru.notifyAction)window.shiru.notifyAction(n.id,'default')},
