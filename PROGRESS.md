@@ -20,6 +20,22 @@ box-shadow, honored prefers-reduced-motion in the settings window, and added
 behavioural tablist/tab/aria-selected/tabpanel/overview-card assertions.
 31 unit tests pass, visual harness 59/59 PASS twice.
 
+## V2 Loop 2j - review #2 fixes (2026-12-22)
+Big Pickle reviewed 2f4bc88: APPROVE WITH CHANGES (shell was denied for the
+reviewer, so it inspected statically). Resolved in this commit:
+- settings window reduced-motion now disables animations as well as
+  transitions (section fade-in, preview breathe, toggles, scroll).
+- both settings gears carry the same aria-label AND title.
+- the rail a11y test restores TSET.lastSection (no order side effect).
+- documented: scoping the header divider to #isl.tbl intentionally
+  regenerated the six non-table panel baselines (panel-notifications,
+  panel-appearance, panel-system, panel-system-sysmon, panel-transfers,
+  panel-bt); the divider is a dropdown-command-table element. All other
+  baselines stayed byte-identical.
+- wording: the residual V2 block holds genuinely-new AND specificity
+  overrides (press motions), not base-rule folds.
+Decision: keep the divider scoped to the table dropdown.
+
 ## Big Pickle review loop (2026-12-22)
 Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
 after every design step. First review verdict: FAIL.

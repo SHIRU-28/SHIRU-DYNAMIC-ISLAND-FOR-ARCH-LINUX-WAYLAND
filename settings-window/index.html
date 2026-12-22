@@ -89,7 +89,7 @@ nav button[aria-current=true]::before{content:'';position:absolute;left:0;top:8p
 .card:hover{border-color:rgba(255,255,255,.14)}
 #content{scroll-behavior:smooth}
 textarea,.kin{transition:border-color .15s,box-shadow .15s}
-@media (prefers-reduced-motion: reduce){ #content{scroll-behavior:auto} .card,nav button,.btn,.sw,#q,textarea,.kin{transition:none} }
+@media (prefers-reduced-motion: reduce){ #content{scroll-behavior:auto} *,*::before,*::after{animation:none!important;transition:none!important} }
 </style>
 </head>
 <body>

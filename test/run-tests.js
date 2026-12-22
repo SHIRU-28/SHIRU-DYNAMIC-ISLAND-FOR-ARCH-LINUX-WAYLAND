@@ -460,11 +460,13 @@ async function main() {
         labelled: !!(panel && sel[0] && panel.getAttribute('aria-label') === sel[0].getAttribute('aria-label')),
       };
     };
+    const prevLast = TSET.lastSection;
     const first = snap();
     document.querySelector('.trailit[data-id="bt"]').click();
     const second = snap();
     document.querySelector('.trailit[data-id="overview"]').click();
     const ovCards = document.querySelectorAll('#tact .tcard.ov').length;
+    TSET.lastSection = prevLast;
     closePanel();
     return { first, second, ovCards };
   })()`);
