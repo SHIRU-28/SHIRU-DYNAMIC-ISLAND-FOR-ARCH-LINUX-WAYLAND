@@ -604,7 +604,7 @@ $('#doimp').addEventListener('click',async()=>{
 });
 $('#doreset').addEventListener('click',async()=>{
   if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();applyAll(s)}
-  else{applyAll({appearance:{...DEFAULTS},general:{...GDEFAULTS},table:{columns:1,gap:9,rowHeight:40,pager:true,sections:[]}})}
+  else{applyAll({appearance:{...DEFAULTS},general:{...GDEFAULTS},table:{columns:1,gap:9,width:860,rowHeight:40,pager:true,perPage:0,keepOpen:false,sections:[]}})}
   $('#impmsg').className='msg ok';$('#impmsg').textContent='Reset to defaults.';
 });
 

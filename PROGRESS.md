@@ -58,6 +58,18 @@ CSS vars (--pill-edge-k, --icon-k, --font-k, --row-h) and the rail follows
 the section list. Baselines regenerated: settings-window-appearance, -table,
 -search (intended UI additions). 35 unit tests pass; harness 68/68 PASS twice.
 
+## V2 Loop 2m - review #4 fixes (2026-12-22)
+Big Pickle reviewed 15fc20a: FAIL (static only). Resolved in this commit:
+- MAJOR: table.perPage was persisted and editable but never applied or
+  saved by the renderer. applyTable now clamps/applies it (1 means all),
+  saveTable persists it again, and a wiring-level DOM check feeds a
+  settings-shaped payload through applyTable and asserts real paging.
+- rememberSection now resolves to a visible section before persisting
+  (never stores a hidden id as lastSection).
+- the no-bridge reset fallback now resets every table default
+  (width, perPage, keepOpen included).
+35 unit tests pass; harness 69/69 PASS.
+
 ## Big Pickle review loop (2026-12-22)
 Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
 after every design step. First review verdict: FAIL.

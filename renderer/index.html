@@ -819,16 +819,16 @@ const tableShown=()=>railEntries().filter(s=>!s.hidden).map(s=>s.id);
 /* paging: perPage 0 = everything on one page */
 const tablePages=()=>!TSET.perPage?1:Math.max(1,Math.ceil(tableShown().length/TSET.perPage));
 const tablePaged=()=>{const l=tableShown();if(!TSET.perPage)return l;const n=tablePages(),pg=Math.min(Math.max(1,S.tpage),n);return l.slice((pg-1)*TSET.perPage,pg*TSET.perPage)};
-function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,sections:TSET.sections,columns:TSET.columns,gap:TSET.gap,width:TSET.width,rowHeight:TSET.rowHeight,pager:TSET.pager,layouts:TSET.layouts,collapsed:TSET.collapsed,lastSection:TSET.lastSection,keepOpen:TSET.keepOpen}}).catch(()=>{})}
+function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,sections:TSET.sections,columns:TSET.columns,gap:TSET.gap,width:TSET.width,rowHeight:TSET.rowHeight,pager:TSET.pager,perPage:TSET.perPage,layouts:TSET.layouts,collapsed:TSET.collapsed,lastSection:TSET.lastSection,keepOpen:TSET.keepOpen}}).catch(()=>{})}
 /* after an edit-mode change, fold order/hidden into the complete rail list */
 function syncSections(){TSET.sections=tableOrder().map(id=>({id,hidden:TSET.hidden.includes(id)}))}
-function rememberSection(id){TSET.lastSection=id||'';saveTable()}
+function rememberSection(id){const ids=tableShown();const next=ids.includes(id)?id:(ids[0]||'');S.tsection=next;TSET.lastSection=next;saveTable()}
 function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
  if(Array.isArray(t.sections)&&t.sections.length){const list=[];for(const x of t.sections){const id=typeof x==='string'?x:x&&typeof x.id==='string'?x.id:'';if(!id||!TABLE_SECS.includes(id)||list.some(s=>s.id===id))continue;list.push({id,hidden:!!(x&&x.hidden)})}for(const id of TABLE_SECS)if(!list.some(s=>s.id===id))list.push({id,hidden:false});
   TSET.sections=list;TSET.order=list.map(s=>s.id);TSET.hidden=list.filter(s=>s.hidden).map(s=>s.id);
  }else{TSET.sections=[];TSET.order=arr(t.order);TSET.hidden=arr(t.hidden)}
  if(Number.isFinite(+t.columns))TSET.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));if(Number.isFinite(+t.gap))TSET.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));
- if(Number.isFinite(+t.rowHeight))TSET.rowHeight=Math.max(28,Math.min(56,Math.round(+t.rowHeight)));if(typeof t.pager==='boolean')TSET.pager=t.pager;
+ if(Number.isFinite(+t.rowHeight))TSET.rowHeight=Math.max(28,Math.min(56,Math.round(+t.rowHeight)));if(typeof t.pager==='boolean')TSET.pager=t.pager;if(Number.isFinite(+t.perPage)){const pp=Math.max(0,Math.min(6,Math.round(+t.perPage)));TSET.perPage=pp===1?0:pp}
  TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);TSET.lastSection=typeof t.lastSection==='string'?t.lastSection:'';TSET.keepOpen=t.keepOpen===true;setTableWidth(t.width);setTableLook();if(S.panel==='table')renderPanel(false)}
 function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.min(860,Math.round(+w)));document.documentElement.style.setProperty('--table-w',TSET.width+'px')}
 function setTableLook(){document.documentElement.style.setProperty('--row-h',TSET.rowHeight+'px')}

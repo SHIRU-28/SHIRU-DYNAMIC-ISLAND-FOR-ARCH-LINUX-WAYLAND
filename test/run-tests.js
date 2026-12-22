@@ -293,6 +293,20 @@ async function main() {
     tableKnobFacts.railFirst === 'overview' && !tableKnobFacts.railHasBt && tableKnobFacts.railLen === 11 && tableKnobFacts.restored === 0,
     JSON.stringify(tableKnobFacts));
 
+  // perPage wiring: a settings-shaped payload through applyTable really pages the table
+  const perPageFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = { perPage: TSET.perPage ?? 0, order: TSET.order.slice(), hidden: TSET.hidden.slice(), last: TSET.lastSection, tpage: S.tpage, tsection: S.tsection };
+    S.tpage = 1;
+    applyTable({ perPage: 3, order: saved.order, hidden: saved.hidden, lastSection: saved.last });
+    const pages = tablePages(), shown = tableShown().length, paged = tablePaged().length;
+    applyTable({ perPage: saved.perPage, order: saved.order, hidden: saved.hidden, lastSection: saved.last });
+    S.tpage = saved.tpage; S.tsection = saved.tsection;
+    return { pages, shown, paged, restored: TSET.perPage, savedPer: saved.perPage };
+  })()`);
+  check('perPage from settings is wired into table paging',
+    perPageFacts.pages === Math.ceil(perPageFacts.shown / 3) && perPageFacts.paged === Math.min(3, perPageFacts.shown) && perPageFacts.restored === perPageFacts.savedPer,
+    JSON.stringify(perPageFacts));
+
   // island theme applied to the pill
   await win.webContents.executeJavaScript(`pickTheme('blue'); true`);
   await sleep(400);
