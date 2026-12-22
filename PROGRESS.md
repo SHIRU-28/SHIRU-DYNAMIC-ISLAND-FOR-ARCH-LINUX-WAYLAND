@@ -1,3 +1,14 @@
+## Final integration - Part 7 final test gate (2026-12-23)
+Fully integrated tree: unit suite `node --test test/*.test.js` = 112/112
+pass; visual/behavioural harness = 255/255 checks PASS on a clean tree
+(and twice before this gate). No remaining failures to classify. The
+customization audit (test/audit-customization.js) reports every spec area
+at or above its floor: 500 option leaves + 6 internal state keys, 500
+registry entries, 500 resolving. V2 contract assertions (one dropdown from
+pill/icons, in-place tabs, gear opens settings, close paths, click-through
+restored) are present and green. Final screenshots copied to
+docs/screenshots/agent-loop-final/. Branch clean, not pushed, main untouched.
+
 ## Final integration - Part 5 bridge consumption (2026-12-23)
 Settings window now consumes Part 6's bridge: live data-source status panel
 (getStatus/onStatusState), validateSettings preflight on Apply/import plus a
