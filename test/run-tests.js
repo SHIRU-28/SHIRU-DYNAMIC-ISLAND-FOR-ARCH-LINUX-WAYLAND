@@ -793,6 +793,35 @@ async function main() {
   })()`);
   check('agenda shows upcoming events and hides past ones', agendaFacts.rows === 2 && agendaFacts.hasLaunch && agendaFacts.pastHidden && agendaFacts.nextShown, JSON.stringify(agendaFacts));
 
+  // IPC-style live updates: an open Agenda/Clipboard/System view must re-render
+  // from the 1s patch tick alone (sig() has to fingerprint those state fields).
+  const liveFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = { cal: S.cal, calPath: S.calPath, calErr: S.calErr, clip: S.clip, clipOn: S.clipOn, smon: S.smon, smonOn: S.smonOn };
+    S.calPath = '/home/u/calendar.ics'; S.calErr = ''; S.cal = [{ start: now() + 3600e3, summary: 'Live event', allDay: false }];
+    togglePanel('table', null, 'agenda');
+    const agendaBefore = document.querySelectorAll('#sec-agenda .card').length;
+    S.cal = [...S.cal, { start: now() + 7200e3, summary: 'Live event 2', allDay: false }];
+    patchPanel();
+    const agendaAfter = document.querySelectorAll('#sec-agenda .card').length;
+    S.clipOn = true; S.clip = [{ id: 1, text: 'first', ts: now() }];
+    document.querySelector('.trailit[data-id="clip"]').click();
+    const clipBefore = document.querySelectorAll('#sec-clip .card[data-id]').length;
+    S.clip = [{ id: 2, text: 'second', ts: now() }, ...S.clip];
+    patchPanel();
+    const clipAfter = document.querySelectorAll('#sec-clip .card[data-id]').length;
+    S.smonOn = true; S.smon = { cpu: 10, mem: 20, usedMB: 1000, totalMB: 8000, rx: 0, tx: 0 };
+    document.querySelector('.trailit[data-id="sys"]').click();
+    const sysBefore = document.querySelector('#pnc').textContent.includes('CPU 10%');
+    S.smon = { ...S.smon, cpu: 55 };
+    patchPanel();
+    const sysAfter = document.querySelector('#pnc').textContent.includes('CPU 55%');
+    closePanel();
+    Object.assign(S, saved); refresh();
+    return { agendaBefore, agendaAfter, clipBefore, clipAfter, sysBefore, sysAfter };
+  })()`);
+  check('open views re-render on IPC-style updates (agenda, clipboard, sysmon)',
+    liveFacts.agendaBefore === 1 && liveFacts.agendaAfter === 2 && liveFacts.clipBefore === 1 && liveFacts.clipAfter === 2 && liveFacts.sysBefore && liveFacts.sysAfter, JSON.stringify(liveFacts));
+
   // clipboard history section with mock entries
   await win.webContents.executeJavaScript(`S.clipOn = true; S.clip = [
     { id: 2, text: 'https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND', ts: now() - 60000 },
