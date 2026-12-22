@@ -991,7 +991,7 @@ async function main() {
 
   // perf smoke: renderPanel per section + patch tick (generous budgets, headless can be slow)
   const perfFacts = await win.webContents.executeJavaScript(`(() => {
-    const snap = { panel: S.panel, tsection: S.tsection, last: TSET.lastSection, tedit: S.tedit, tpage: S.tpage, perPage: TSET.perPage };
+    const snap = { panel: S.panel, tsection: S.tsection, last: TSET.lastSection, tedit: S.tedit, tpage: S.tpage, perPage: TSET.perPage, muteMenu: S.muteMenu, btOpen: S.btOpen, hl: S.hl, panelTrigger: S.panelTrigger };
     if (S.panel !== 'table') togglePanel('table');
     const sections = ['overview','notif','media','agenda','sto','sys','bt','xf','clip','focus','priv','set'];
     const N = 80;
@@ -1013,18 +1013,24 @@ async function main() {
     const t3 = performance.now();
     for (let i=0;i<sN;i++) sig();
     times['sig()'] = +((performance.now() - t3) / sN).toFixed(4);
-    // restore
-    S.tsection = snap.tsection; TSET.lastSection = snap.last; S.tedit = snap.tedit; S.tpage = snap.tpage; TSET.perPage = snap.perPage;
+    // restore (closePanel() resets tpage/muteMenu/btOpen/hl/panelTrigger; restore AFTER close/reopen)
     if (S.panel) closePanel();
     if (snap.panel && snap.panel !== 'table') togglePanel(snap.panel);
     else if (snap.panel === 'table') { togglePanel('table'); S.tsection = snap.tsection; TSET.lastSection = snap.last; renderPanel(false); }
-    return { times };
+    S.tsection = snap.tsection; TSET.lastSection = snap.last; S.tedit = snap.tedit; S.tpage = snap.tpage; TSET.perPage = snap.perPage;
+    S.muteMenu = snap.muteMenu; S.btOpen = snap.btOpen; S.hl = snap.hl; S.panelTrigger = snap.panelTrigger;
+    if (S.panel === 'table') renderPanel(false);
+    const restored = { panel: S.panel, tsection: S.tsection, last: TSET.lastSection, tedit: S.tedit, tpage: S.tpage, perPage: TSET.perPage, muteMenu: S.muteMenu, btOpen: S.btOpen, hl: S.hl };
+    const snapCmp = { panel: snap.panel, tsection: snap.tsection, last: snap.last, tedit: snap.tedit, tpage: snap.tpage, perPage: snap.perPage, muteMenu: snap.muteMenu, btOpen: snap.btOpen, hl: snap.hl };
+    const ok = JSON.stringify(restored) === JSON.stringify(snapCmp) && S.panelTrigger === snap.panelTrigger;
+    return { times, ok, restored, snap: snapCmp };
   })()`);
   const renderMax = Math.max(...Object.entries(perfFacts.times).filter(([k])=>k.startsWith('renderPanel:')).map(([,v])=>v));
   const patchMs = perfFacts.times['patchPanel:stable'];
   const sigMs = perfFacts.times['sig()'];
   check('renderPanel budget (all sections < 50ms)', renderMax < 50, 'max=' + renderMax + 'ms ' + JSON.stringify(perfFacts.times));
   check('patchPanel stable budget (< 5ms)', patchMs < 5, 'patchPanel=' + patchMs + 'ms sig()=' + sigMs + 'ms');
+  check('perf smoke restores state (no closePanel side effects leak)', perfFacts.ok, JSON.stringify({ restored: perfFacts.restored, snap: perfFacts.snap }));
 
   // settings window page (no bridge in the harness: in-memory defaults)
   console.log('Loading settings-window/index.html offscreen ...');

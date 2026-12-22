@@ -913,7 +913,7 @@ function sync(){if(PSET==='auto'){const f=faceFor(PSET);if(f!==PFACE){PFACE=f;do
  const ex={};[...top_.children].forEach(c=>{if(c.dataset.k&&!c.classList.contains('out'))ex[c.dataset.k]=c});
  const src=[['mic','#38BDF8'],['cam','#38BDF8'],['scr','#38BDF8']].filter(s=>S.pv[s[0]]);
  /* structural signature: only re-measure/FLIP when the pill set, markup or text widths actually change */
- const sg=list.map(i=>i.k+'|'+i.h+'|'+(i.tx||'').length+'|'+(i.pv||'').length+'|'+(i.cls||'')+'|'+(i.over?1:0)).join()+'#'+src.map(s=>s[0]).join()+(top_.querySelector('.pl.out')?'!':'');
+ const sg=list.map(i=>i.k+'|'+i.h+'|'+(i.tx||'')+'|'+(i.pv||'')+'|'+(i.cls||'')+'|'+(i.over?1:0)).join()+'#'+src.map(s=>s[0]).join()+(top_.querySelector('.pl.out')?'!':'');
  const put=(e,i)=>{e.classList.toggle('dim',!!i.cls);e.style.setProperty('--ac',i.ac);
   if(e._h!==i.h){e.innerHTML=i.h;e._h=i.h;e._tx=e._pv=e._p=null}
   if(i.tx!=null&&e._tx!==i.tx){e._tx=i.tx;const t=e.querySelector('.tx');if(t)t.textContent=i.tx}
@@ -975,8 +975,8 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
 const list0=()=>Object.keys(S.map).length;
 function refresh(){sync();chrome();scheduleHide();patchPanel()}
 /* QML: minute-boundary single-shot timer instead of 1s interval */
-setInterval(()=>{if(S.dnd&&S.muteUntil&&now()>=S.muteUntil)unmute();focusTick();liveTick();chrome();
- if(!(window.shiru&&window.shiru.mediaCommand)&&S.media&&!S.media.playing&&now()-S.media.ps>C.PAUSE_HIDE)stopMedia();if(S.media)sync();patchPanel()},1000);
+setInterval(()=>{if(S.dnd&&S.muteUntil&&now()>=S.muteUntil)unmute();focusTick();liveTick();sync();chrome();
+ if(!(window.shiru&&window.shiru.mediaCommand)&&S.media&&!S.media.playing&&now()-S.media.ps>C.PAUSE_HIDE)stopMedia();patchPanel()},1000);
 /* ===== NOTIFICATIONS ===== */
 let nid=0;const APPS=['Slack','Mail','Calendar','Messages','GitHub','Firefox'],TT=['Build passed','New message from Maya','Meeting in 10 minutes','Invoice ready for review','Weekly summary: 14 pull requests merged and 3 awaiting your review'],BB=['All 128 checks completed successfully on <b>main</b>.','Are we still on for the demo this afternoon? I can move it later if that helps with your schedule.','Room 4B. Bring the updated deck and the latest Q4 numbers.','Your statement for December is available to download.'];
 function N(o={}){const n={id:o.id||++nid,app:o.app||pick(APPS),title:strip(o.title||pick(TT)),body:strip(o.body||pick(BB)),u:o.u||'normal',acts:Array.isArray(o.actions)?o.actions:(o.actions?[{id:'reply',label:'Reply'},{id:'read',label:'Mark read'}]:[]),hasDefaultAction:!!o.hasDefaultAction,t:now(),count:1};
