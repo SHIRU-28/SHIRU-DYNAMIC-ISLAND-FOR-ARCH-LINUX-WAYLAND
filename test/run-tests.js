@@ -242,7 +242,7 @@ async function main() {
   checkState('table-focus', await capture(win));
 
   // edit mode: hide one section, show the chips, then reorder by drag and drop
-  await win.webContents.executeJavaScript(`TSET.hidden = ['media']; togglePanel('table', null, 'sys'); document.querySelector('[data-a="tedit"]').click(); document.querySelector('#pnc .pb').scrollTop = 1e6; true`);
+  await win.webContents.executeJavaScript(`TSET.hidden = ['media']; togglePanel('table', null, 'sys'); document.querySelector('[data-a="tedit"]').click(); document.querySelector('#pnc .di-scroll').scrollTop = 1e6; true`);
   await sleep(SETTLE);
   checkState('table-edit', await capture(win));
   const editFacts = await win.webContents.executeJavaScript(`(() => {
@@ -282,7 +282,7 @@ async function main() {
     return { saved, reapplied, chips, afterDelete: Object.keys(TSET.layouts).length };
   })()`);
   check('saved layouts: save, apply and delete', layFacts.saved === 'media' && layFacts.reapplied === 'media' && layFacts.chips === 1 && layFacts.afterDelete === 0, JSON.stringify(layFacts));
-  await win.webContents.executeJavaScript(`S.tedit = true; TSET = { order: [], hidden: [], sections: [], columns: 2, gap: 16, width: 440, rowHeight: 40, pager: true, perPage: 0, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .pb').scrollTop = 0; true`);
+  await win.webContents.executeJavaScript(`S.tedit = true; TSET = { order: [], hidden: [], sections: [], columns: 2, gap: 16, width: 440, rowHeight: 40, pager: true, perPage: 0, layouts: {}, collapsed: [] }; document.querySelectorAll('#toast').forEach(t => t.remove()); renderPanel(false); document.querySelector('#pnc .di-scroll').scrollTop = 0; true`);
   await sleep(SETTLE);
   checkState('table-columns', await capture(win));
   const colFacts = await win.webContents.executeJavaScript(`(() => {
@@ -327,7 +327,7 @@ async function main() {
     const dotsOff = document.querySelectorAll('.tpdot').length;
     S.tedit = false;
     applyTable({ sections: [{ id: 'bt', hidden: true }, { id: 'overview' }], lastSection: saved.last });
-    const rail = [...document.querySelectorAll('.trailit')].map((t) => t.dataset.id);
+    const rail = [...document.querySelectorAll('.di-tab')].map((t) => t.dataset.id);
     applyTable({ sections: [] });
     Object.assign(TSET, saved); setTableLook(); S.tpage = saved.tpage; S.tsection = saved.tsection; renderPanel(false);
     return { rowH, dotsOn, dotsOff, railFirst: rail[0], railHasBt: rail.includes('bt'), railLen: rail.length, restored: TSET.sections.length };
@@ -548,36 +548,37 @@ async function main() {
   })()`);
   check('relative times update while the panel is open', relFacts.before === 'now' && relFacts.after === '1h ago', JSON.stringify(relFacts));
 
-  // folding a section from its card header
+  // folding a section from the di head's collapse toggle
   const foldFacts = await win.webContents.executeJavaScript(`(() => {
     togglePanel('table', null, 'notif');
-    const q = () => document.querySelector('#sec-notif .th');
+    const q = () => document.querySelector('#pnc [data-a="tcol"][data-id="notif"]');
+    const nested = q().querySelector('button,a,input,[tabindex]') !== null;
     q().click();
-    const folded = { body: !document.querySelector('#sec-notif .tcb'), stored: TSET.collapsed.includes('notif'), aria: q().getAttribute('aria-expanded') };
+    const folded = { body: !document.querySelector('#tact .di-secbody'), shown: !!document.querySelector('#tact .di-collapsed'), stored: TSET.collapsed.includes('notif'), aria: q().getAttribute('aria-expanded'), nested };
     q().click();
-    const unfolded = { body: !!document.querySelector('#sec-notif .tcb'), stored: TSET.collapsed.includes('notif') };
+    const unfolded = { body: !!document.querySelector('#tact .di-secbody'), stored: TSET.collapsed.includes('notif') };
     closePanel();
     return { folded, unfolded };
   })()`);
-  check('card header folds and unfolds a section', foldFacts.folded.body && foldFacts.folded.stored && foldFacts.folded.aria === 'false' && foldFacts.unfolded.body && !foldFacts.unfolded.stored, JSON.stringify(foldFacts));
+  check('head toggle folds and unfolds a section (no nested interactives)', foldFacts.folded.body && foldFacts.folded.shown && foldFacts.folded.stored && foldFacts.folded.aria === 'false' && !foldFacts.folded.nested && foldFacts.unfolded.body && !foldFacts.unfolded.stored, JSON.stringify(foldFacts));
 
   // V2: the dropdown's internal rail switches one section at a time, in place
   const railFacts = await win.webContents.executeJavaScript(`(() => {
     togglePanel('table', null, 'notif');
-    const before = document.querySelector('.trailit.on').dataset.id;
-    document.querySelector('.trailit[data-id="bt"]').click();
-    const after = document.querySelector('.trailit.on').dataset.id;
-    const shown = document.querySelector('#pnc .tcard.on').id;
-    /* arrow keys move + activate within the rail */
-    document.querySelector('.trailit.on').focus();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-    const arrowAfter = document.querySelector('.trailit.on').dataset.id;
-    const dockCurrent = (document.querySelector('.tdockit[aria-current="page"]') || {}).dataset;
+    const before = document.querySelector('.di-tab.on').dataset.id;
+    document.querySelector('.di-tab[data-id="bt"]').click();
+    const after = document.querySelector('.di-tab.on').dataset.id;
+    const shown = document.querySelector('#tact .di-secbody').id;
+    /* arrow keys move + activate within the segmented nav */
+    document.querySelector('.di-tab.on').focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    const arrowAfter = document.querySelector('.di-tab.on').dataset.id;
+    const dockCurrent = (document.querySelector('.di-dockbtn[aria-current="page"]') || {}).dataset;
     const dockAfter = dockCurrent ? dockCurrent.id : null;
     closePanel();
     return { before, after, shown, arrowAfter, dockAfter };
   })()`);
-  check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
+  check('segmented nav switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
 
   // rail semantic contract: tablist/tab roles, exactly one selected tab matching the tabpanel
   const tabFacts = await win.webContents.executeJavaScript(`(() => {
@@ -587,7 +588,7 @@ async function main() {
       const tabs = rail ? [...rail.querySelectorAll('button[role="tab"]')] : [];
       const sel = tabs.filter(t => t.getAttribute('aria-selected') === 'true');
       const panel = document.querySelector('#tact[role="tabpanel"]');
-      const card = panel && panel.querySelector('.tcard.on');
+      const card = panel && panel.querySelector('.di-secbody');
       return {
         tablist: !!rail,
         shown: tableShown().length,
@@ -598,23 +599,26 @@ async function main() {
         cardId: card ? card.id : null,
         controls: tabs.every(t => t.getAttribute('aria-controls') === 'tact' && document.getElementById('tact') === panel),
         labelled: !!(panel && sel[0] && panel.getAttribute('aria-label') === sel[0].getAttribute('aria-label')),
+        capsule: !!document.querySelector('#pnc .di-sheet'),
+        roving: tabs.length > 1 && tabs.every(t => t.tabIndex === (t.getAttribute('aria-selected') === 'true' ? 0 : -1)),
+        noNested: ![...document.querySelectorAll('#pnc .di-nav button, #pnc .di-head button')].some(b => b.querySelector('button,a,input,select,textarea,[tabindex]')),
       };
     };
     const prevLast = TSET.lastSection;
     const first = snap();
-    document.querySelector('.trailit[data-id="bt"]').click();
+    document.querySelector('.di-tab[data-id="bt"]').click();
     const second = snap();
-    document.querySelector('.trailit[data-id="overview"]').click();
-    const ovCards = document.querySelectorAll('#tact .tcard.ov').length;
+    document.querySelector('.di-tab[data-id="overview"]').click();
+    const ovCards = document.querySelectorAll('#tact .di-ovtile').length;
     TSET.lastSection = prevLast;
     closePanel();
     return { first, second, ovCards };
   })()`);
-  const tabOk = (f) => f.tablist && f.tabs === f.shown && f.tabs > 1 && f.unique && f.selected === 1 && f.controls && f.labelled;
-  check('rail is a tablist: one selected tab per section drives the labelled #tact panel',
+  const tabOk = (f) => f.tablist && f.tabs === f.shown && f.tabs > 1 && f.unique && f.selected === 1 && f.controls && f.labelled && f.capsule && f.roving && f.noNested;
+  check('segmented nav is a tablist: one selected tab (roving tabindex 0) drives the labelled #tact panel inside the capsule',
     tabOk(tabFacts.first) && tabFacts.first.selId === 'notif' && tabFacts.first.cardId === 'sec-notif' &&
     tabOk(tabFacts.second) && tabFacts.second.selId === 'bt' && tabFacts.second.cardId === 'sec-bt' &&
-    tabFacts.ovCards === 4,
+    tabFacts.ovCards === 3,
     JSON.stringify(tabFacts));
 
   // motion system: the tokens resolve on the island root ...
@@ -628,32 +632,32 @@ async function main() {
     /^cubic-bezier\(/.test(motionFacts.enter) && /^cubic-bezier\(/.test(motionFacts.exit) && /^cubic-bezier\(/.test(motionFacts.emph),
     JSON.stringify(motionFacts));
 
-  // ... the rail indicator exists on exactly the active tab and follows it ...
+  // ... the active segmented tab is the white pill, on exactly one tab, and follows selection ...
   const indFacts = await win.webContents.executeJavaScript(`(() => {
     const prevLast = TSET.lastSection;
     togglePanel('table', null, 'notif');
     const probe = () => {
-      const on = [...document.querySelectorAll('.trailit')].filter(t => t.classList.contains('on'));
-      const cs = on[0] ? getComputedStyle(on[0], '::before') : null;
-      return { active: on.map(t => t.dataset.id), width: cs ? cs.width : '', bg: cs ? cs.backgroundColor : '' };
+      const on = [...document.querySelectorAll('.di-tab')].filter(t => t.getAttribute('aria-selected') === 'true');
+      const cs = on[0] ? getComputedStyle(on[0]) : null;
+      return { active: on.map(t => t.dataset.id), bg: cs ? cs.backgroundColor : '', fg: cs ? cs.color : '', tabIndex: on[0] ? on[0].tabIndex : null };
     };
     const first = probe();
-    document.querySelector('.trailit[data-id="bt"]').click();
+    document.querySelector('.di-tab[data-id="bt"]').click();
     const second = probe();
     closePanel();
     TSET.lastSection = prevLast;
     return { first, second };
   })()`);
-  check('rail indicator exists on exactly the active tab and follows it',
-    indFacts.first.active.length === 1 && indFacts.first.active[0] === 'notif' && parseFloat(indFacts.first.width) > 0 &&
-    indFacts.second.active.length === 1 && indFacts.second.active[0] === 'bt' && parseFloat(indFacts.second.width) > 0,
+  check('active tab is the white pill on exactly the selected tab and follows it',
+    indFacts.first.active.length === 1 && indFacts.first.active[0] === 'notif' && indFacts.first.bg === 'rgb(255, 255, 255)' && indFacts.first.fg === 'rgb(0, 0, 0)' && indFacts.first.tabIndex === 0 &&
+    indFacts.second.active.length === 1 && indFacts.second.active[0] === 'bt' && indFacts.second.bg === 'rgb(255, 255, 255)' && indFacts.second.tabIndex === 0,
     JSON.stringify(indFacts));
 
   // ... and both reduced-motion paths switch the motion OFF (not just shorten it).
   // The harness freeze is lifted for the probes so the computed values are real.
   const rmFacts = await win.webContents.executeJavaScript(`(() => {
     togglePanel('table', null, 'notif');
-    document.querySelector('.trailit[data-id="overview"]').click();
+    document.querySelector('.di-tab[data-id="overview"]').click();
     const freeze = document.getElementById('test-freeze');
     const prev = freeze.sheet.disabled;
     freeze.sheet.disabled = true; /* let the real animation/transition values show */
@@ -663,7 +667,7 @@ async function main() {
       const cs = getComputedStyle(el, pseudo || undefined);
       return { anim: cs.animationName, tr: cs.transitionDuration };
     };
-    const probe = () => ({ glow: st('.glow'), rail: st('.trailit.on', '::before'), pill: st('#pill', '::after'), card: st('#tact .tcard.ov') });
+    const probe = () => ({ glow: st('.glow'), tab: st('.di-tab.on'), pill: st('#pill', '::after'), card: st('#tact .di-ovtile') });
     const normal = probe();
     applyGeneral({ reducedMotion: true });
     const rm = { body: document.body.classList.contains('rm'), ...probe() };
@@ -672,9 +676,9 @@ async function main() {
     closePanel();
     return { normal, rm };
   })()`);
-  const allOff = (p) => p && [p.glow, p.rail, p.pill, p.card].every((x) => x && x.anim === 'none' && parseFloat(x.tr) === 0);
+  const allOff = (p) => p && [p.glow, p.tab, p.pill, p.card].every((x) => x && x.anim === 'none' && parseFloat(x.tr) === 0);
   check('reduced motion (app setting) disables the sampled animations and transitions',
-    rmFacts.normal.glow.anim === 'br' && rmFacts.normal.rail.anim === 'railInd' && rmFacts.normal.pill.anim === 'pillBreath' &&
+    rmFacts.normal.glow.anim === 'br' && rmFacts.normal.card.anim === 'diIn' && rmFacts.normal.pill.anim === 'pillBreath' &&
     rmFacts.rm.body && allOff(rmFacts.rm),
     JSON.stringify(rmFacts));
   await sleep(300);
@@ -709,13 +713,13 @@ async function main() {
   const rememberedFacts = await win.webContents.executeJavaScript(`(() => {
     TSET.lastSection = '';
     togglePanel('table', null, 'bt');
-    const opened = document.querySelector('.trailit.on').dataset.id;
+    const opened = document.querySelector('.di-tab.on').dataset.id;
     const persisted = TSET.lastSection;
     closePanel();
     S.tsection = null; // a fresh start: only the stored section is left
     applyTable({ lastSection: 'bt' }); // what the next launch loads from settings
     togglePanel('table');
-    const reopened = document.querySelector('.trailit.on').dataset.id;
+    const reopened = document.querySelector('.di-tab.on').dataset.id;
     closePanel();
     TSET.lastSection = '';
     S.tsection = null;
@@ -751,14 +755,14 @@ async function main() {
   const dockFacts = await win.webContents.executeJavaScript(`(() => {
     togglePanel('table', null, 'notif');
     const savedTimer = S.timer; S.timer = null; S.dnd = false; refresh();
-    document.querySelector('.tdockit[data-id="focus"]').click();
+    document.querySelector('.di-dockbtn[data-id="focus"]').click();
     const focusOn = !!S.timer;
-    document.querySelector('.tdockit[data-id="mute"]').click();
+    document.querySelector('.di-dockbtn[data-id="mute"]').click();
     const muted = S.dnd;
-    const mutePressed = document.querySelector('.tdockit[data-id="mute"]').getAttribute('aria-pressed');
-    document.querySelector('.tdockit[data-id="mute"]').click();
+    const mutePressed = document.querySelector('.di-dockbtn[data-id="mute"]').getAttribute('aria-pressed');
+    document.querySelector('.di-dockbtn[data-id="mute"]').click();
     const unmuted = !S.dnd;
-    const muteUnpressed = document.querySelector('.tdockit[data-id="mute"]').getAttribute('aria-pressed');
+    const muteUnpressed = document.querySelector('.di-dockbtn[data-id="mute"]').getAttribute('aria-pressed');
     S.timer = savedTimer; refresh(); closePanel();
     document.querySelectorAll('#toast').forEach((t) => t.remove());
     return { focusOn, muted, unmuted, mutePressed, muteUnpressed };
@@ -804,13 +808,13 @@ async function main() {
     patchPanel();
     const agendaAfter = document.querySelectorAll('#sec-agenda .card').length;
     S.clipOn = true; S.clip = [{ id: 1, text: 'first', ts: now() }];
-    document.querySelector('.trailit[data-id="clip"]').click();
+    document.querySelector('.di-tab[data-id="clip"]').click();
     const clipBefore = document.querySelectorAll('#sec-clip .card[data-id]').length;
     S.clip = [{ id: 2, text: 'second', ts: now() }, ...S.clip];
     patchPanel();
     const clipAfter = document.querySelectorAll('#sec-clip .card[data-id]').length;
     S.smonOn = true; S.smon = { cpu: 10, mem: 20, usedMB: 1000, totalMB: 8000, rx: 0, tx: 0 };
-    document.querySelector('.trailit[data-id="sys"]').click();
+    document.querySelector('.di-tab[data-id="sys"]').click();
     const sysBefore = document.querySelector('#pnc').textContent.includes('CPU 10%');
     S.smon = { ...S.smon, cpu: 55 };
     patchPanel();
