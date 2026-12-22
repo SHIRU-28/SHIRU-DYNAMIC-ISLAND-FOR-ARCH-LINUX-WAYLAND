@@ -68,7 +68,7 @@ test('sections and setting ids are unique and non-empty', () => {
   }
 });
 
-test('the registry has exactly the 12 expected sections in order', () => {
+test('the registry has exactly the 13 expected sections in order', () => {
   const required = [
     ['appearance', 'Appearance & Themes'],
     ['pill', 'Pill'],
@@ -82,6 +82,7 @@ test('the registry has exactly the 12 expected sections in order', () => {
     ['motion', 'Animations & Performance'],
     ['a11y', 'Accessibility'],
     ['advanced', 'Advanced, Backup & About'],
+    ['sections', 'Sections'],
   ];
   assert.deepStrictEqual(SECTIONS.map((s) => [s.id, s.label]), required);
 });

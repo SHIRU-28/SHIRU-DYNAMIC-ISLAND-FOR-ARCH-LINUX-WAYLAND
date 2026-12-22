@@ -2199,6 +2199,61 @@ async function main() {
   check('new baseline states restore the previous pill state',
     JSON.stringify(shotRestored) === JSON.stringify({ media: savedShot.media, timer: savedShot.timer, clipOn: savedShot.clipOn, clip: savedShot.clip, last: savedShot.last, tsec: savedShot.tsec }),
     JSON.stringify(shotRestored));
+  // per-section display options: a settings-shaped payload changes the bodies
+  const sectFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = JSON.parse(JSON.stringify(SECT)), savedMedia = S.media, savedHist = S.hist.slice(), savedUnread = S.unread, savedTimer = S.timer;
+    S.timer = null;
+    S.media = { title: 'Track', artist: 'Artist', dur: 200000, pos: 1000, playing: true, canSeek: true };
+    S.hist = [
+      { id: 71, app: 'Mail', title: 'One', body: 'a', u: 'normal', acts: [], t: now(), count: 1 },
+      { id: 72, app: 'Mail', title: 'Two', body: 'b', u: 'normal', acts: [], t: now(), count: 1 }
+    ];
+    const count = (s, re) => (s.match(re) || []).length;
+    const base = { art: secBody('media').b.includes('sx-art'), presets: count(secBody('focus').b, /class="sx-preset"/g), rows: count(secBody('notif').b, /class="card row/g), groups: count(secBody('notif').b, /class="ngroup"/g) };
+    applySectionOpts({ common: { radius: 8, gap: 4, textScale: 120, stagger: false }, media: { showArt: false, showArtist: false }, focus: { showPresets: false }, notif: { maxItems: 1, groupRuns: false, showBody: false } });
+    const mediaHtml = secBody('media').b, notifHtml = secBody('notif').b;
+    const out = {
+      base,
+      art: mediaHtml.includes('sx-art'), artist: mediaHtml.includes('Artist'),
+      rows: count(notifHtml, /class="card row/g), groups: count(notifHtml, /class="ngroup"/g), body: notifHtml.includes('class="bd"'),
+      presets: count(secBody('focus').b, /class="sx-preset"/g),
+      radius: document.documentElement.style.getPropertyValue('--sx-r'),
+      gap: document.documentElement.style.getPropertyValue('--sx-gap'),
+      scale: document.documentElement.style.getPropertyValue('--sx-fs'),
+      noStagger: document.body.classList.contains('sx-stagger-off')
+    };
+    for (const k in SECT) Object.assign(SECT[k], saved[k]);
+    applySectionCSS(); S.media = savedMedia; S.hist = savedHist; S.unread = savedUnread; S.timer = savedTimer;
+    if (S.panel) renderPanel(false);
+    return out;
+  })()`);
+  check('section display options change the dropdown bodies and CSS knobs',
+    sectFacts.base.art && sectFacts.base.presets === 3 && sectFacts.base.rows === 2 && sectFacts.base.groups === 1 &&
+    !sectFacts.art && !sectFacts.artist && sectFacts.rows === 1 && sectFacts.groups === 0 && !sectFacts.body && sectFacts.presets === 0 &&
+    sectFacts.radius === '8px' && sectFacts.gap === '4px' && sectFacts.scale === '1.200' && sectFacts.noStagger,
+    JSON.stringify(sectFacts));
+
+  // appearance section: the per-section controls are live (scope chips + toggles)
+  const sectCtlFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = JSON.parse(JSON.stringify(SECT)), savedSec = S.setSec;
+    const savedTS = S.tsection, savedLast = TSET.lastSection, savedPanel = S.panel;
+    togglePanel('table', null, 'set');
+    const had = !!document.querySelector('#pnc [data-a="secpick"]');
+    document.querySelector('#pnc [data-a="secpick"][data-id="media"]').click();
+    const scope = S.setSec;
+    const before = document.querySelector('#pnc [data-a="sopt"][data-id="media.showArt"]').getAttribute('aria-pressed');
+    document.querySelector('#pnc [data-a="sopt"][data-id="media.showArt"]').click();
+    const after = document.querySelector('#pnc [data-a="sopt"][data-id="media.showArt"]').getAttribute('aria-pressed');
+    const stored = JSON.parse(localStorage.getItem('shiru.sections.v1') || '{}').media.showArt;
+    try { localStorage.removeItem('shiru.sections.v1') } catch (_) {}
+    for (const k in SECT) Object.assign(SECT[k], saved[k]);
+    applySectionCSS(); S.setSec = savedSec; S.tsection = savedTS; TSET.lastSection = savedLast;
+    if (savedPanel) { if (S.panel !== savedPanel) togglePanel(savedPanel); else renderPanel(false); } else closePanel();
+    return { had, scope, before, after, stored };
+  })()`);
+  check('appearance section has working per-section controls',
+    sectCtlFacts.had && sectCtlFacts.scope === 'media' && sectCtlFacts.before === 'true' && sectCtlFacts.after === 'false' && sectCtlFacts.stored === false,
+    JSON.stringify(sectCtlFacts));
 
   // bluetooth panel: one connected, one paired-but-disconnected device
   console.log('  step: xf setup');
@@ -2331,7 +2386,7 @@ async function main() {
       tprev: !!document.querySelector('#tprev'),
     };
   })()`);
-  check('settings window renders one nav and one control per registry entry', swFacts.navs === swFacts.sections && swFacts.navs === 12 && swFacts.ctls === swFacts.settings && swFacts.registryIds === swFacts.settings && swFacts.ctls > 300, JSON.stringify({ navs: swFacts.navs, sections: swFacts.sections, ctls: swFacts.ctls, settings: swFacts.settings }));
+  check('settings window renders one nav and one control per registry entry', swFacts.navs === swFacts.sections && swFacts.navs >= 12 && swFacts.ctls === swFacts.settings && swFacts.registryIds === swFacts.settings && swFacts.ctls > 300, JSON.stringify({ navs: swFacts.navs, sections: swFacts.sections, ctls: swFacts.ctls, settings: swFacts.settings }));
   check('every rendered control resolves in the registry and has an input', swFacts.unresolved.length === 0 && swFacts.emptyRows === 0, JSON.stringify({ unresolved: swFacts.unresolved, emptyRows: swFacts.emptyRows }));
   check('settings debug API is exposed and the window starts clean', swFacts.api === 'apply,draft,isDirty,resetSection,saved,sectionIds,set' && swFacts.apiSections === swFacts.sections && swFacts.clean === false && swFacts.dirtyHidden, JSON.stringify({ api: swFacts.api, apiSections: swFacts.apiSections, clean: swFacts.clean }));
   check('pill and table preview surfaces exist with a broad preview map', swFacts.mini && swFacts.tprev && swFacts.pmap >= 80, 'pmap=' + swFacts.pmap);

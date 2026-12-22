@@ -268,3 +268,25 @@ Ambiguous choices in this project and why they went the way they did.
   parts share the same worktree and may touch settings.js (table.edit) or the
   harness. Conflicts are reconciled by keeping the union of their work and
   re-running the full suite, never by reverting theirs.
+## Part 3 - per-section display options
+- **One `sections` group, not new keys on `table`.** Section display is a
+  separate concern from the dropdown shell layout (`table`): it gets its own
+  validated group and can be reset/exported independently.
+- **Schema-driven defaults and validation.** SECTION_OPTIONS is the single
+  source in settings.js; normalize walks it, so adding an option is one row
+  and validation can never drift from the default. The renderer keeps a
+  small copy because index.html is standalone (the same reason APPEARANCE
+  duplicates DEFAULTS); the registry test cross-checks registry ids against
+  DEFAULTS.
+- **Defaults are the shipped look.** Every option is opt-in and the CSS uses
+  `var(--sx-*, <old value>)`; the visual harness stays byte-identical at
+  defaults, which is the regression proof.
+- **Controls live in the Appearance section.** settings-window/index.html is
+  owned by another part and its baselines must not change from this loop, so
+  the dropdown's own Appearance body is the control surface: scope chips
+  pick a section, then each option renders as a toggle, segmented select or
+  slider and writes the full SECT object through the settings bridge
+  (localStorage fallback in a plain browser).
+- **Text scale scales tokens, not selectors.** A `.di-sheet .sx-rowbody b`
+  font-size rule out-specified tile-specific sizes and shifted baselines; the
+  fix scopes `--fs-*` overrides to `.di-sheet` instead.
