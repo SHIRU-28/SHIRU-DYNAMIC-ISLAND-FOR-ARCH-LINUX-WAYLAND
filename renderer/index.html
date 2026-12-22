@@ -291,10 +291,10 @@ body:has(#isl:not(.hid)) #strip i em b{animation:none}
 .in{font-size:11.5px;padding:5px 9px;border-radius:10px;background:color-mix(in srgb,var(--c,#38BDF8) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c,#38BDF8) 30%,transparent)}
 .dd .prog i{animation:grow .9s cubic-bezier(.2,.8,.2,1) both}@keyframes grow{from{width:0}}
 /* ===== MOTION POLISH (v4) ===== */
-.pw.sw{animation:pwin var(--m-base) var(--e-enter) both}/* content glide when switching panel-to-panel */
+.pw.psw{animation:pwin var(--m-base) var(--e-enter) both}/* content glide when switching panel-to-panel (psw: never `sw`, that is the accent swatch) */
 
 /* dropdown open: the frame/rail reveals in place (opacity + scale + a nudge, never layout) */
-#pnl.on .pw:not(.noanim):not(.sw){animation:dropdownIn var(--m-base) var(--e-enter) both}
+#pnl.on .pw:not(.noanim):not(.psw){animation:dropdownIn var(--m-base) var(--e-enter) both}
 @keyframes dropdownIn{from{opacity:0;transform:translateY(-6px) scale(.985)}}
 .pw,.bn{transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter)}
 .gr:not(.on) .pw,.gr:not(.on) .bn{opacity:0;transform:translateY(-8px) scale(.97)}/* fold-away close */
@@ -922,7 +922,7 @@ S.dr=(window.shiru&&window.shiru.onStorageState)?[]:[{id:'root',n:'System',m:'/'
 let psig='';
 function renderPanel(first,sw){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?$('#pnc .pb'):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:PT[S.panel]||'Transfers';
  const h0=$('#pill').offsetHeight;
- $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'sw':''}"><div class="ph"><b id="pnlTitle">${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
+ $('#pnc').innerHTML=`<div class="pw ${first?'':'noanim'} ${sw?'psw':''}"><div class="ph"><b id="pnlTitle">${t}</b><span>${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',16)}</button></span></div><div class="pb">${b.b}</div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc){const nb=$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));if(S.panel==='table'&&S.tedit)wireTable();
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows).
@@ -1105,7 +1105,7 @@ const ORD=['table','notif','sto','media','xf','priv','sys','set','bt'];
 const _tp=togglePanel;
 togglePanel=function(n,tr,hl){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr,hl)};
 const _rp=renderPanel;
-renderPanel=function(first,sw){const old=sw&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('sw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,sw);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)}};
+renderPanel=function(first,sw){const old=sw&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('psw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,sw);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)}};
 chrome();
 
 /* ===== 4E-1.9-PRE B4: #isl width morph runs on the compositor (transform, no width transition) ===== */
