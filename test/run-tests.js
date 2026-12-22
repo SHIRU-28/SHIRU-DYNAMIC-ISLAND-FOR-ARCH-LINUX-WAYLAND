@@ -267,6 +267,41 @@ async function main() {
     panelSizeFacts.direct.h >= panelSizeFacts.direct.content - 2 && panelSizeFacts.direct.over <= 2,
     JSON.stringify(panelSizeFacts));
 
+  // click-through contract: with the dropdown open the window forces capture
+  // with the expanded bounds; closing reports no capture and shrinks the
+  // shape back to the pill-only zone (desktop clicks outside it pass through).
+  // Waits are real: the panel teardown is delayed by T.pnD, so bounds shrink
+  // only after the content is removed.
+  const shapeFacts = await win.webContents.executeJavaScript(`(() => {
+    const real = window.shiru;
+    const bounds = [], states = [];
+    window.shiru = { reportClickBounds: (b) => bounds.push(b), reportPanelState: (o) => states.push(o) };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => wait(600);
+    return settle().then(() => {
+      togglePanel('table', null, 'notif');
+      return settle().then(() => {
+        const openB = bounds[bounds.length - 1], openState = states[states.length - 1];
+        closePanel();
+        return settle().then(() => {
+          const closedB = bounds[bounds.length - 1], closedState = states[states.length - 1];
+          if (real === undefined) delete window.shiru; else window.shiru = real;
+          const rect = (b) => (b && b.rects[0]) || {};
+          return {
+            openW: rect(openB).width, closedW: rect(closedB).width,
+            openH: rect(openB).height, closedH: rect(closedB).height,
+            openState, closedState, hidden: openB && openB.hidden,
+          };
+        });
+      });
+    });
+  })()`);
+  check('input shape follows the dropdown: capture expands while open and returns to pill-only on close',
+    shapeFacts.openState === true && shapeFacts.closedState === false &&
+    shapeFacts.openW > shapeFacts.closedW && shapeFacts.openH > shapeFacts.closedH &&
+    shapeFacts.closedW > 0 && shapeFacts.hidden === false,
+    JSON.stringify(shapeFacts));
+
   await win.webContents.executeJavaScript(`togglePanel('table', null, 'bt'); true`);
   await sleep(SETTLE);
   checkState('table-highlight', await capture(win));
@@ -350,6 +385,221 @@ async function main() {
   check('paging shows 3 sections per page and the dots switch pages',
     pageFacts.dots === 4 && pageFacts.p1.length === 3 && pageFacts.p2.length === 3 && pageFacts.p1[0] === 'overview' && pageFacts.p2[0] === 'agenda', JSON.stringify(pageFacts));
   await win.webContents.executeJavaScript(`TSET = { order: [], hidden: [], sections: [], columns: 1, gap: 9, width: 440, rowHeight: 40, pager: true, layouts: {}, collapsed: [] }; true`);
+
+  // ---- table.edit canvas options (EEDIT) ----
+  // one deep snapshot; every check below restores it and re-renders afterwards
+  const editSnap = await win.webContents.executeJavaScript(`JSON.parse(JSON.stringify({ TSET, EEDIT, tpage: S.tpage, tedit: S.tedit }))`);
+  const restoreEdit = () => win.webContents.executeJavaScript(`(() => {
+    TSET = ${JSON.stringify(editSnap.TSET)};
+    EEDIT = ${JSON.stringify(editSnap.EEDIT)};
+    S.tpage = ${editSnap.tpage}; S.tedit = ${editSnap.tedit}; S.teditSnap = null;
+    renderPanel(false);
+    document.querySelectorAll('#toast').forEach(t => t.remove());
+    return true;
+  })()`);
+
+  // new edit-canvas baselines: dense grid, pager styles/position, list layout
+  await win.webContents.executeJavaScript(`S.tedit = true; S.tpage = 1; TSET.perPage = 0; TSET.pager = true; Object.assign(EEDIT, { columns: 3, cardMin: 180, density: 'compact', layout: 'grid', preview: false, grip: false, removeBadge: false, stateChip: false, zebra: true, maxHeight: 340 }); renderPanel(false); document.querySelector('#pnc .di-editcanvas').scrollTop = 0; true`);
+  await sleep(SETTLE);
+  checkState('table-edit-dense', await capture(win));
+  await win.webContents.executeJavaScript(`Object.assign(EEDIT, { columns: 0, cardMin: 0, density: 'comfy', preview: true, grip: true, removeBadge: true, stateChip: true, zebra: false, pagerStyle: 'labels', pageSize: 2, pagerPos: 'both', pageWrap: true }); S.tpage = 1; renderPanel(false); document.querySelector('#pnc .di-editcanvas').scrollTop = 0; true`);
+  await sleep(SETTLE);
+  checkState('table-edit-pager', await capture(win));
+  await win.webContents.executeJavaScript(`Object.assign(EEDIT, { pagerStyle: 'dots', pageSize: 0, pagerPos: 'top', pageWrap: false, layout: 'list' }); TSET.columns = 2; S.tpage = 1; renderPanel(false); document.querySelector('#pnc .di-editcanvas').scrollTop = 0; true`);
+  await sleep(SETTLE);
+  checkState('table-edit-list', await capture(win));
+  await restoreEdit();
+
+  // a: applyTable({edit}) wires the grid vars, canvas classes, max-height, card count
+  const eeditApply = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = true; S.tpage = 1; TSET.perPage = 0; TSET.pager = true; renderPanel(false);
+    applyTable({ edit: { columns: 2, cardMin: 120, density: 'compact', layout: 'grid', preview: false, grip: false, removeBadge: false, stateChip: false, zebra: true, stickyBar: true, animate: false, maxHeight: 420, pagerStyle: 'numbers', pageSize: 4 } });
+    const g = document.querySelector('#pnc .di-editgrid'), cv = document.querySelector('#pnc .di-editcanvas');
+    return {
+      cols: g.style.getPropertyValue('--tcols'), min: g.style.getPropertyValue('--edit-min'),
+      cls: ['edi-compact','edi-zebra','edi-sticky','edi-noanim','edi-nopreview','edi-nogrip','edi-noremove','edi-nostate'].map(c => cv.classList.contains(c)),
+      maxH: cv.style.maxHeight, cards: document.querySelectorAll('#pnc .di-editcard[data-sec]').length, pages: tablePages(),
+      grips: document.querySelectorAll('#pnc .di-editgrip').length, states: document.querySelectorAll('#pnc .di-editstate').length,
+      rems: document.querySelectorAll('#pnc .di-editrem').length, bodies: document.querySelectorAll('#pnc .di-editbody').length,
+      eedit: JSON.parse(JSON.stringify(EEDIT)),
+    };
+  })()`);
+  check('applyTable wires table.edit (grid vars, canvas classes, max-height, card count, paging)',
+    eeditApply.cols === '2' && eeditApply.min === '120px' && eeditApply.cls.every(Boolean) && eeditApply.maxH === '420px' &&
+    eeditApply.cards === 4 && eeditApply.pages === 3 && eeditApply.grips === 0 && eeditApply.states === 0 && eeditApply.rems === 0 && eeditApply.bodies === 0 &&
+    eeditApply.eedit.columns === 2 && eeditApply.eedit.pageSize === 4 && eeditApply.eedit.animate === false, JSON.stringify(eeditApply));
+  await restoreEdit();
+
+  // b: preview/grip/remove/state really add and remove those elements
+  const eeditToggles = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = true; renderPanel(false);
+    const count = () => ({ grip: document.querySelectorAll('#pnc .di-editgrip').length, state: document.querySelectorAll('#pnc .di-editstate').length, rem: document.querySelectorAll('#pnc .di-editrem').length, body: document.querySelectorAll('#pnc .di-editbody').length });
+    const before = count();
+    document.querySelector('[data-a="teditpreview"]').click();
+    const afterPreview = count();
+    document.querySelector('[data-a="teditpreview"]').click();
+    const backPreview = count();
+    applyTable({ edit: { grip: false } }); const noGrip = count(); applyTable({ edit: { grip: true } });
+    applyTable({ edit: { removeBadge: false } }); const noRem = count(); applyTable({ edit: { removeBadge: true } });
+    applyTable({ edit: { stateChip: false } }); const noState = count(); applyTable({ edit: { stateChip: true } });
+    return { before, afterPreview, backPreview, noGrip, noRem, noState };
+  })()`);
+  check('preview/grip/remove/state options really add and remove those elements',
+    eeditToggles.before.grip === 12 && eeditToggles.before.state === 12 && eeditToggles.before.rem === 12 && eeditToggles.before.body === 12 &&
+    eeditToggles.afterPreview.body === 0 && eeditToggles.backPreview.body === 12 &&
+    eeditToggles.noGrip.grip === 0 && eeditToggles.noRem.rem === 0 && eeditToggles.noState.state === 0, JSON.stringify(eeditToggles));
+  await restoreEdit();
+
+  // c: dragHandleOnly - body dragstart is ignored, grip dragstart reorders
+  const dragOnly = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = true; EEDIT.dragHandleOnly = true; TSET.order = []; TSET.hidden = []; TSET.sections = []; S.tpage = 1; renderPanel(false);
+    const order = () => tableOrder().join(',');
+    const start = order();
+    const fire = (target, card) => {
+      const dt = new DataTransfer();
+      target.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      card.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      card.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    };
+    fire(document.querySelector('#sec-sys'), document.querySelector('#sec-notif'));
+    const afterBody = order();
+    fire(document.querySelector('#sec-sys .di-editgrip'), document.querySelector('#sec-notif'));
+    const afterGrip = order();
+    return { start, afterBody, afterGrip };
+  })()`);
+  check('dragHandleOnly: a body dragstart does not reorder, a grip dragstart does',
+    dragOnly.afterBody === dragOnly.start && dragOnly.afterGrip !== dragOnly.start, JSON.stringify(dragOnly));
+  await restoreEdit();
+
+  // d: pageSize override pages the canvas; prev/next clamp and wrap
+  const pagerStep = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = true; EEDIT.pageSize = 2; EEDIT.pageWrap = false; EEDIT.pagerStyle = 'dots'; EEDIT.pagerPos = 'top'; TSET.perPage = 0; TSET.pager = true; S.tpage = 1; renderPanel(false);
+    const first = document.querySelectorAll('#pnc .di-editcard[data-sec]').length, pages = tablePages();
+    for (let i = 0; i < 8; i++) document.querySelector('[data-a="tpagenext"]').click();
+    const clamped = S.tpage;
+    document.querySelector('[data-a="tpageprev"]').click();
+    const back = S.tpage;
+    EEDIT.pageWrap = true; renderPanel(false); S.tpage = tablePages(); renderPanel(false);
+    document.querySelector('[data-a="tpagenext"]').click();
+    const wrapped = S.tpage;
+    return { first, pages, clamped, back, wrapped };
+  })()`);
+  check('pageSize override pages the edit canvas and prev/next clamp or wrap',
+    pagerStep.first === 2 && pagerStep.pages === 6 && pagerStep.clamped === 6 && pagerStep.back === 5 && pagerStep.wrapped === 1, JSON.stringify(pagerStep));
+  await restoreEdit();
+
+  // e: pager styles render the expected text; pagerPos both renders two pagers
+  const pagerStyles = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = true; EEDIT.pageSize = 2; TSET.perPage = 0; TSET.pager = true; S.tpage = 1; EEDIT.pagerPos = 'top'; EEDIT.pagerStyle = 'numbers'; renderPanel(false);
+    const nums = [...document.querySelectorAll('#pnc .tpnum')].map(b => b.textContent).join(',');
+    EEDIT.pagerStyle = 'labels'; renderPanel(false);
+    const labels = (document.querySelector('#pnc .tplabel') || {}).textContent;
+    EEDIT.pagerPos = 'both'; renderPanel(false);
+    const both = document.querySelectorAll('#pnc .di-editpager').length;
+    return { nums, labels, both };
+  })()`);
+  check('pager styles render numbers and labels and pagerPos both renders two pagers',
+    pagerStyles.nums === '1,2,3,4,5,6' && pagerStyles.labels === 'Page 1 of 6' && pagerStyles.both === 2, JSON.stringify(pagerStyles));
+  await restoreEdit();
+
+  // f: rememberPage false resets on edit enter; true keeps it across close/open
+  const remember = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = false; TSET.perPage = 2; S.tpage = 1; renderPanel(false);
+    EEDIT.rememberPage = false; S.tpage = 3;
+    document.querySelector('[data-a="tedit"]').click();
+    const resetOnEnter = S.tpage;
+    document.querySelector('[data-a="tedit"]').click();
+    EEDIT.rememberPage = true; S.tpage = 3;
+    document.querySelector('[data-a="tedit"]').click();
+    const keptOnEnter = S.tpage;
+    closePanel(); togglePanel('table');
+    document.querySelector('[data-a="tedit"]').click();
+    const keptAcross = S.tpage;
+    return { resetOnEnter, keptOnEnter, keptAcross };
+  })()`);
+  check('rememberPage false resets on edit enter, true keeps the page across close/open',
+    remember.resetOnEnter === 1 && remember.keptOnEnter === 3 && remember.keptAcross === 3, JSON.stringify(remember));
+  await restoreEdit();
+
+  // g: wheel paging at the scroll edge flips the page
+  await win.webContents.executeJavaScript(`S.tedit = true; EEDIT.pageSize = 2; EEDIT.pageWrap = false; EEDIT.wheelPage = true; TSET.perPage = 0; TSET.pager = true; S.tpage = 1; EEDIT.maxHeight = 200; renderPanel(false); true`);
+  await sleep(300);
+  const wheelNext = await win.webContents.executeJavaScript(`(() => { const cv = document.querySelector('#pnc .di-editcanvas'); cv.scrollTop = cv.scrollHeight; cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); return S.tpage; })()`);
+  await sleep(300);
+  const wheelPrev = await win.webContents.executeJavaScript(`(() => { const cv = document.querySelector('#pnc .di-editcanvas'); cv.scrollTop = 0; cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true })); return S.tpage; })()`);
+  check('wheel paging at the scroll edge flips the page', wheelNext === 2 && wheelPrev === 1, JSON.stringify({ wheelNext, wheelPrev }));
+  await restoreEdit();
+
+  // h: layoutSort orders presets; layoutMeta counts; defaultLayout drives Reset; autoApply once
+  const layoutsFacts = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = true; TSET.layouts = { Zeta: { order: ['bt','sys'], hidden: ['sys'], columns: 1, gap: 9 }, Alpha: { order: ['overview','notif'], hidden: [], columns: 2, gap: 8 }, Mid: { order: ['agenda','sto','clip'], hidden: ['clip'], columns: 1, gap: 10 } }; TSET.order = []; TSET.hidden = []; TSET.sections = []; renderPanel(false);
+    const chips = () => [...document.querySelectorAll('#pnc [data-a="tapply"]')].map(b => b.dataset.id).join(',');
+    EEDIT.layoutSort = 'saved'; renderPanel(false); const saved = chips();
+    EEDIT.layoutSort = 'name'; renderPanel(false); const byName = chips();
+    EEDIT.layoutSort = 'recent'; renderPanel(false); const recent = chips();
+    EEDIT.layoutSort = 'saved'; EEDIT.layoutMeta = true; renderPanel(false);
+    const meta = (document.querySelector('#pnc [data-a="tapply"][data-id="Mid"] .di-editlaymeta') || {}).textContent;
+    EEDIT.layoutMeta = false; EEDIT.defaultLayout = 'Zeta';
+    document.querySelector('[data-a="tdefault"]').click();
+    const resetHidden = TSET.hidden.join(','), resetOrder = TSET.order.slice(0, 2).join(',');
+    EEDIT.defaultLayout = '';
+    document.querySelector('[data-a="tdefault"]').click();
+    const fullDefault = TSET.hidden.length === 0 && TSET.order.length === 0;
+    TSET.layouts = {}; renderPanel(false);
+    return { saved, byName, recent, meta, resetHidden, resetOrder, fullDefault };
+  })()`);
+  const editAutoFacts = await win.webContents.executeJavaScript(`(() => {
+    TSET.layouts = { Auto: { order: ['focus','bt'], hidden: ['bt'], columns: 1, gap: 9 } };
+    EEDIT.autoApply = true; EEDIT.defaultLayout = 'Auto'; S._autoApplied = false;
+    S.tedit = false; TSET.hidden = []; TSET.order = []; TSET.sections = [];
+    closePanel(); togglePanel('table');
+    const applied = TSET.hidden.join(',') + '|' + TSET.order.slice(0, 2).join(','), firstFlag = S._autoApplied;
+    TSET.hidden = []; TSET.order = []; TSET.sections = [];
+    closePanel(); togglePanel('table');
+    const notReapplied = TSET.hidden.length === 0;
+    TSET.layouts = {}; EEDIT.autoApply = false; EEDIT.defaultLayout = ''; renderPanel(false);
+    return { applied, firstFlag, notReapplied };
+  })()`);
+  check('layoutSort orders presets, layoutMeta counts sections and defaultLayout drives Reset',
+    layoutsFacts.saved === 'Zeta,Alpha,Mid' && layoutsFacts.byName === 'Alpha,Mid,Zeta' && layoutsFacts.recent === 'Mid,Alpha,Zeta' &&
+    layoutsFacts.meta === '2' && layoutsFacts.resetHidden === 'sys' && layoutsFacts.resetOrder === 'bt,sys' && layoutsFacts.fullDefault,
+    JSON.stringify(layoutsFacts));
+  check('autoApply applies the default layout once per session',
+    editAutoFacts.applied === 'bt|focus,bt' && editAutoFacts.firstFlag === true && editAutoFacts.notReapplied, JSON.stringify(editAutoFacts));
+  await restoreEdit();
+
+  // i: confirm revert restores the snapshot, keep preserves it
+  const confirmFacts = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = false; EEDIT.confirm = 'revert'; TSET.hidden = []; TSET.order = []; TSET.sections = []; S.tpage = 1; renderPanel(false);
+    document.querySelector('[data-a="tedit"]').click();
+    TSET.hidden = [...TSET.hidden, 'bt'];
+    const during = TSET.hidden.includes('bt');
+    document.querySelector('[data-a="tedit"]').click();
+    const afterRevert = TSET.hidden.includes('bt'), editing = S.tedit;
+    EEDIT.confirm = 'keep';
+    document.querySelector('[data-a="tedit"]').click();
+    TSET.hidden = [...TSET.hidden, 'bt'];
+    document.querySelector('[data-a="tedit"]').click();
+    const afterKeep = TSET.hidden.includes('bt');
+    document.querySelectorAll('#toast').forEach(t => t.remove());
+    return { during, afterRevert, editing, afterKeep };
+  })()`);
+  check('confirm revert restores the edit snapshot while keep preserves it',
+    confirmFacts.during && !confirmFacts.afterRevert && !confirmFacts.editing && confirmFacts.afterKeep, JSON.stringify(confirmFacts));
+  await restoreEdit();
+
+  // j: saveTable payload carries table.edit
+  const payloadFacts = await win.webContents.executeJavaScript(`(() => {
+    const real = window.shiru; let cap = null;
+    window.shiru = Object.assign({}, real || {}, { setSettings: (p) => { cap = p; return Promise.resolve(); } });
+    EEDIT.columns = 2; EEDIT.pageSize = 3;
+    saveTable();
+    window.shiru = real; if (real === undefined) delete window.shiru;
+    return { hasEdit: !!(cap && cap.table && cap.table.edit), columns: cap && cap.table.edit && cap.table.edit.columns, pageSize: cap && cap.table.edit && cap.table.edit.pageSize, order: cap && Array.isArray(cap.table.order), pagerStyle: cap && cap.table.edit && cap.table.edit.pagerStyle };
+  })()`);
+  check('saveTable payload contains table.edit with the canvas options',
+    payloadFacts.hasEdit && payloadFacts.columns === 2 && payloadFacts.pageSize === 3 && payloadFacts.order && payloadFacts.pagerStyle === 'dots', JSON.stringify(payloadFacts));
+  await restoreEdit();
 
   // table look: row height, pager visibility and the rail's section list
   const tableKnobFacts = await win.webContents.executeJavaScript(`(() => {
@@ -447,6 +697,18 @@ async function main() {
     pillKnobFacts.edge === '0.50' && pillKnobFacts.icon === '1.20' && pillKnobFacts.font === '1.30' &&
     pillKnobFacts.clock === '18.2px' && parseFloat(pillKnobFacts.iconScale) === 1.2 && pillKnobFacts.ick,
     JSON.stringify(pillKnobFacts));
+
+  // general options the pill consumes: 12-hour clock and long date
+  const fmtFacts = await win.webContents.executeJavaScript(`(() => {
+    applyGeneral({ h12: true, longDate: true });
+    const twelve = document.querySelector('#clock b').textContent, longD = document.querySelector('#clock span').textContent;
+    applyGeneral({ h12: false, longDate: false });
+    const twentyFour = document.querySelector('#clock b').textContent, shortD = document.querySelector('#clock span').textContent;
+    return { twelve, twentyFour, longD, shortD };
+  })()`);
+  check('12-hour clock and long date options change the pill text',
+    /\b(AM|PM)\b/.test(fmtFacts.twelve) && !/(AM|PM)/.test(fmtFacts.twentyFour) && fmtFacts.longD.length > fmtFacts.shortD.length,
+    JSON.stringify(fmtFacts));
   // light theme: surface tokens and their real contrast ratios
   await win.webContents.executeJavaScript(`APPEARANCE.theme='light'; APPEARANCE.accent='#0E7490'; APPEARANCE.apply(); togglePanel('table', null, 'notif'); true`);
   await sleep(SETTLE);
@@ -687,6 +949,25 @@ async function main() {
     tabFacts.ovCards === 4,
     JSON.stringify(tabFacts));
 
+  // every section renders real content: no undefined, NaN or [object Object]
+  // leaking into the body, and every tab panel exists
+  const secSmoke = await win.webContents.executeJavaScript(`(() => {
+    const out = {}, prevLast = TSET.lastSection, prevSec = S.tsection;
+    togglePanel('table', null, 'overview');
+    for (const id of tableShown()) {
+      document.querySelector('.di-tab[data-id="' + id + '"]').click();
+      const body = document.querySelector('#tact .di-secbody');
+      const txt = body ? body.textContent : '';
+      out[id] = { rendered: !!body, id: body ? body.id : '', want: 'sec-' + id, bad: /undefined|\\[object Object\\]|NaN/.test(txt), len: txt.trim().length };
+    }
+    closePanel();
+    TSET.lastSection = prevLast; S.tsection = prevSec; saveTable();
+    return out;
+  })()`);
+  const badSecs = Object.entries(secSmoke).filter(([, v]) => !v.rendered || v.bad || v.len === 0 || v.id !== v.want);
+  check('every dropdown section renders real content (no undefined/NaN/[object Object])',
+    Object.keys(secSmoke).length >= 10 && badSecs.length === 0, JSON.stringify(badSecs.length ? badSecs : { sections: Object.keys(secSmoke).length }));
+
   // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius,
   // and the halo stays fully inside the window with enough headroom for the blur paint
   // (blur extends ~blur px beyond the layout box) in collapsed, two, banner and open states.
@@ -876,6 +1157,35 @@ async function main() {
     keepFacts.kept.panel === 'table' && keepFacts.kept.opened === 1 && keepFacts.closed.panel === null && keepFacts.closed.opened === 2,
     JSON.stringify(keepFacts));
 
+  // every close path closes the dropdown: header close button, Escape,
+  // outside pointerdown, and the pill itself
+  const closeFacts = await win.webContents.executeJavaScript(`(() => {
+    const open = () => { if (S.panel !== 'table') togglePanel('table', null, 'notif'); };
+    const out = {};
+    open(); document.querySelector('#pnc [data-a="close"]').click(); out.closeBtn = S.panel;
+    open(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); out.esc = S.panel;
+    open(); document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); out.outside = S.panel;
+    open(); document.querySelector('#pill').click(); out.pill = S.panel;
+    document.querySelectorAll('#toast').forEach((t) => t.remove());
+    return out;
+  })()`);
+  check('every close path closes the dropdown (close button, Escape, outside click, pill re-click)',
+    closeFacts.closeBtn === null && closeFacts.esc === null && closeFacts.outside === null && closeFacts.pill === null,
+    JSON.stringify(closeFacts));
+
+  // the gear is a real labelled button in the dropdown header (it opens the
+  // separate settings window - the call itself is asserted above)
+  const gearFacts = await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table', null, 'notif');
+    const g = document.querySelector('#pnc [data-a="tset"]');
+    const out = { tag: g && g.tagName, label: g && g.getAttribute('aria-label'), title: g && g.getAttribute('title'), inHead: !!(g && g.closest('.di-head')) };
+    closePanel();
+    return out;
+  })()`);
+  check('the dropdown gear is a labelled button in the header',
+    gearFacts.tag === 'BUTTON' && gearFacts.label === 'Open settings' && gearFacts.title === 'Open settings' && gearFacts.inHead,
+    JSON.stringify(gearFacts));
+
   // dock quick actions (focus / mute) share the shortcut handlers
   const dockFacts = await win.webContents.executeJavaScript(`(() => {
     togglePanel('table', null, 'notif');
@@ -974,6 +1284,23 @@ async function main() {
   })()`);
   check('clipboard section lists entries and Clear all empties them', clipFacts.rows === 2 && clipFacts.after === 0, JSON.stringify(clipFacts));
 
+  // new captured states: media with a track, focus idle, the settings section,
+  // and the clipboard empty state (history off). The running focus timer and
+  // media are saved and restored so later baselines keep their exact pill.
+  const savedMediaTimer = await win.webContents.executeJavaScript(`(() => { const s = { media: S.media, timer: S.timer }; S.media = { title: 'Midnight City', artist: 'M83', dur: 244000, pos: 61000, playing: true }; togglePanel('table', null, 'media'); return s; })()`);
+  await sleep(SETTLE);
+  checkState('table-media', await capture(win));
+  await win.webContents.executeJavaScript(`S.media = null; S.timer = null; togglePanel('table', null, 'focus'); true`);
+  await sleep(SETTLE);
+  checkState('table-focus-idle', await capture(win));
+  await win.webContents.executeJavaScript(`S.media = ${JSON.stringify(savedMediaTimer.media)}; S.timer = ${JSON.stringify(savedMediaTimer.timer)}; refresh(); togglePanel('table', null, 'set'); true`);
+  await sleep(SETTLE);
+  checkState('table-settings', await capture(win));
+  await win.webContents.executeJavaScript(`S.clipOn = false; S.clip = []; togglePanel('table', null, 'clip'); true`);
+  await sleep(SETTLE);
+  checkState('table-clipboard-off', await capture(win));
+  await win.webContents.executeJavaScript(`closePanel(); refresh(); true`);
+
   // bluetooth panel: one connected, one paired-but-disconnected device
   console.log('  step: xf setup');
   await win.webContents.executeJavaScript(`S.xf = [
@@ -1004,6 +1331,28 @@ async function main() {
     return { devices: p.querySelectorAll('.dv').length, connect: !!p.querySelector('[data-a="conn"]'), disconnect: !!p.querySelector('[data-a="disc"]'), adapter: !!p.querySelector('[data-a="adapter"]') };
   })()`);
   check('bt panel: 2 devices with Connect + Disconnect and the adapter toggle', btFacts.devices === 2 && btFacts.connect && btFacts.disconnect && btFacts.adapter, JSON.stringify(btFacts));
+
+  // the determinism preload itself still does its job: frozen clock, seeded
+  // random, no repeating timers, WAAPI stubbed. Runs after all renderer
+  // captures (consuming seeded randoms here cannot affect earlier shots) and
+  // the settings window reloads the page, which resets the seed.
+  const detFacts = await win.webContents.executeJavaScript(`(() => {
+    const t1 = Date.now(), t2 = Date.now();
+    let ticks = 0;
+    const handle = setInterval(() => ticks++, 10);
+    const r1 = Math.random(), r2 = Math.random();
+    const anim = document.createElement('div').animate([{ opacity: 0 }, { opacity: 1 }], 1000);
+    return {
+      sameTime: t1 === t2,
+      frozenNewDate: new Date().getTime() === t1,
+      intervalStub: handle === 0 && ticks === 0,
+      seeded: r1 !== r2 && r1 >= 0 && r1 < 1 && r2 >= 0 && r2 < 1,
+      waapiStub: !!(anim && anim.finished && typeof anim.finished.then === 'function'),
+    };
+  })()`);
+  check('determinism preload freezes the clock, seeds random, disables repeating timers and WAAPI',
+    detFacts.sameTime && detFacts.frozenNewDate && detFacts.intervalStub && detFacts.seeded && detFacts.waapiStub,
+    JSON.stringify(detFacts));
 
   // collect page-level errors recorded by the preload
   await collectErrors();
