@@ -342,3 +342,51 @@ test('new pill and table keys survive an export/import round-trip', () => {
   assert.strictEqual(v.table.sections[0].id, 'bt');
   assert.strictEqual(v.table.sections[0].hidden, true);
 });
+
+test('per-section display options are validated, clamped and round-trip', () => {
+  assert.strictEqual(DEFAULTS.sections.common.radius, 24);
+  assert.strictEqual(DEFAULTS.sections.media.artSize, 64);
+  assert.strictEqual(DEFAULTS.sections.notif.maxItems, 0);
+
+  const { value, warnings } = normalize({
+    sections: {
+      common: { radius: 99, gap: -5, textScale: 10, density: 'compact', chipStyle: 'neon', showChips: false, hover: 'yes' },
+      media: { showArt: false, artSize: 200 },
+      notif: { maxItems: 99 },
+      nope: { x: 1 },
+      agenda: { clock24: true, bogus: 2 },
+    },
+  });
+  assert.strictEqual(value.sections.common.radius, 32);
+  assert.strictEqual(value.sections.common.gap, 0);
+  assert.strictEqual(value.sections.common.textScale, 85);
+  assert.strictEqual(value.sections.common.density, 'compact');
+  assert.strictEqual(value.sections.common.chipStyle, 'soft');
+  assert.strictEqual(value.sections.common.showChips, false);
+  assert.strictEqual(value.sections.common.hover, true);
+  assert.strictEqual(value.sections.media.showArt, false);
+  assert.strictEqual(value.sections.media.artSize, 88);
+  assert.strictEqual(value.sections.notif.maxItems, 20);
+  assert.strictEqual(value.sections.agenda.clock24, true);
+  for (const re of [/sections\.common\.radius/, /sections\.common\.gap/, /sections\.common\.textScale/, /sections\.common\.chipStyle/, /sections\.common\.hover/, /sections\.media\.artSize/, /sections\.notif\.maxItems/, /sections\.agenda\.bogus/, /sections\.nope/]) {
+    assert.ok(warnings.some((w) => re.test(w)), 'missing warning ' + re);
+  }
+
+  // every option survives a store round-trip and untouched options keep defaults
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ sections: { common: { chipStyle: 'outline', motion: 'off' }, clip: { clampLines: 4, mono: false } } });
+  const v = s.import(s.export());
+  assert.strictEqual(v.sections.common.chipStyle, 'outline');
+  assert.strictEqual(v.sections.common.motion, 'off');
+  assert.strictEqual(v.sections.clip.clampLines, 4);
+  assert.strictEqual(v.sections.clip.mono, false);
+  assert.strictEqual(v.sections.common.radius, 24);
+
+  // a partial section update keeps its sibling options (two-level merge)
+  s.set({ sections: { common: { radius: 30 } } });
+  s.set({ sections: { common: { chipStyle: 'solid' } } });
+  assert.strictEqual(s.get().sections.common.radius, 30);
+  assert.strictEqual(s.get().sections.common.chipStyle, 'solid');
+});

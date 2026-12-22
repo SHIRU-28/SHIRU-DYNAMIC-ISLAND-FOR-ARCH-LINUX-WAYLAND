@@ -3,6 +3,44 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## Part 3 - dropdown sections: per-section display options (2026-12-23)
+Every dropdown body (Overview, Media, Notifications, Agenda, Bluetooth,
+System, Storage, Transfers, Privacy, Focus, Clipboard, Appearance) is now
+driven by a persisted `sections` settings group: 69 opt-in options whose
+defaults reproduce the shipped look exactly.
+
+- settings.js: one declarative SECTION_OPTIONS table (b boolean, n number
+  with min/max, s select) builds DEFAULTS.sections and drives normalize():
+  values are clamped, enums checked, unknown sections/keys dropped with a
+  warning, every bad value falls back to its default. Numeric options use
+  0 = no limit, so no list is truncated by default. `set()` merges the
+  sections group one level deeper, so a partial update cannot reset the
+  sibling options of the same section.
+- settings-registry.js: a new `sections` registry section declares all 69
+  options (id/label/description/type/default/min/max/keywords), so the
+  settings window can render them once its owner wires the section; the
+  registry test keeps them honest against DEFAULTS.
+- renderer/index.html: SECT_SCHEMA/SECT state, applySectionOpts() from the
+  settings store (skipping the echo re-render while a range is dragged),
+  applySectionCSS() (root CSS vars + body classes), and per-branch gating in
+  secBody/stoBody/devRow/notifList. The Appearance section gained a Sections
+  group with scope chips and live controls for every option (toggles,
+  segmented selects, sliders); hidden groups keep a one-click "Show" chip.
+  Defaults keep every existing baseline byte-identical.
+- Covered: density, radius, spacing, text scale, chips, timestamps, empty
+  hints, stagger, hover, dividers, chip style, motion; per-section hero /
+  row / list limits for all twelve sections.
+- Tests: settings normalization, clamping, warnings and round-trip (incl.
+  sibling preservation); harness DOM checks for the bodies and the
+  Appearance controls. 40 unit tests, 83/83 visual checks.
+- Cross-part note for the settings-window owner: the new `sections` registry
+  entries are not rendered yet by settings-window/index.html (it renders
+  only the appearance and pill registry sections). Pill / appearance buckets
+  stay with Parts 1/2/5 - adding controls there from this loop would create
+  dead controls and change baselines this worktree does not own.
+- Worked in .autonomous/worktree-p3 (branch autonomous/part3-sections)
+  because the shared worktree had a concurrent writer.
+
 ## macOS capsule redesign + dropdown quality pass (2026-12-22)
 From-scratch dropdown redesign inspired by the macOS Dynamic Island:
 design spec (62fbc53 in DESIGN_DECISIONS.md), black capsule shell with

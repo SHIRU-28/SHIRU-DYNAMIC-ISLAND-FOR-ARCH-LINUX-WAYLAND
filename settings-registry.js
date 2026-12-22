@@ -15,6 +15,101 @@ const TYPES = ['toggle', 'slider', 'color', 'select', 'text', 'keybind'];
 //   unit     suffix of the slider value label ('px', '%', 's', ...)
 //   hook     { attr, key? } dataset hook the settings window wires live edits to
 //   hint     extra helper line under the control
+/* Part 3: per-section display options of the dropdown bodies. Compact helpers
+   keep the declarative list readable; each entry is an ordinary setting. */
+const secOpt = (sec, key, label, desc, type, def, extra = {}) => ({
+  id: `sections.${sec}.${key}`, label, description: desc, type, default: def,
+  section: 'sections', keywords: `${sec} section display ${key} ${label}`, ...extra,
+});
+const secBool = (sec, key, label, desc, def) => secOpt(sec, key, label, desc, 'toggle', def);
+const secNum = (sec, key, label, desc, def, min, max, unit = '') =>
+  secOpt(sec, key, label, desc, 'slider', def, { min, max, step: 1, unit });
+const secPick = (sec, key, label, desc, def, options) =>
+  secOpt(sec, key, label, desc, 'select', def, { options: options.map(([value, l]) => ({ value, label: l })) });
+const SEC_OPTS = [
+  secPick('common', 'density', 'Section density', 'Comfortable or compact spacing in every section body', 'comfortable', [['comfortable', 'Comfortable'], ['compact', 'Compact']]),
+  secNum('common', 'radius', 'Section corner radius', 'Corner radius of cards, blocks and empty states', 24, 0, 32, 'px'),
+  secNum('common', 'gap', 'Section spacing', 'Space between rows and blocks inside a section', 8, 0, 20, 'px'),
+  secNum('common', 'textScale', 'Section text scale', 'Size of titles and row text in the sections', 100, 85, 130, '%'),
+  secBool('common', 'showChips', 'Status chips', 'Show the small status chips in section rows', true),
+  secBool('common', 'showTimes', 'Timestamps', 'Show relative times on rows that have one', true),
+  secBool('common', 'emptyHints', 'Empty-state hints', 'Explain what an empty section will show', true),
+  secBool('common', 'stagger', 'Row entrance stagger', 'Rows fade in one after another', true),
+  secBool('common', 'hover', 'Row hover highlight', 'Brighten a row under the pointer', true),
+  secBool('common', 'dividers', 'Row dividers', 'Separate stacked rows with a hairline', false),
+  secPick('common', 'chipStyle', 'Chip style', 'Surface style of the status chips', 'soft', [['soft', 'Soft'], ['outline', 'Outline'], ['solid', 'Solid']]),
+  secPick('common', 'motion', 'Section motion', 'How much the section bodies animate', 'full', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']]),
+
+  secBool('overview', 'showMedia', 'Media card', 'Now playing in the Overview hero', true),
+  secBool('overview', 'showAgenda', 'Agenda card', 'Upcoming events tile in Overview', true),
+  secBool('overview', 'showSystem', 'System card', 'Battery and Wi-Fi tile in Overview', true),
+  secBool('overview', 'showStorage', 'Storage card', 'Disk usage tile in Overview', true),
+  secBool('overview', 'showFocus', 'Focus card', 'Focus timer tile in Overview', true),
+
+  secBool('media', 'showArt', 'Album art', 'Artwork in the media hero', true),
+  secNum('media', 'artSize', 'Artwork size', 'Size of the artwork in the media hero', 64, 48, 88, 'px'),
+  secBool('media', 'showArtist', 'Artist line', 'Artist under the track title', true),
+  secBool('media', 'showTimeline', 'Progress timeline', 'Elapsed, progress and duration', true),
+  secBool('media', 'showTransport', 'Transport controls', 'Previous, play/pause and next', true),
+  secBool('media', 'showKicker', 'Now playing label', 'Small "Now playing" eyebrow', true),
+
+  secBool('notif', 'groupRuns', 'Group by app', 'Consecutive notifications from one app share a group', true),
+  secBool('notif', 'showBody', 'Notification body', 'The message text under each title', true),
+  secBool('notif', 'showActions', 'Action buttons', 'Inline actions a notification provides', true),
+  secBool('notif', 'showUnreadDot', 'Unread dot', 'Mark the newest unread notification', true),
+  secBool('notif', 'showMeta', 'App and time line', 'App name and relative time above the title', true),
+  secNum('notif', 'maxItems', 'Rows shown', 'Maximum notifications listed (0 = all)', 0, 0, 20),
+
+  secNum('agenda', 'maxEvents', 'Events shown', 'Maximum events listed', 6, 1, 10),
+  secBool('agenda', 'hidePast', 'Hide past events', 'Only show events that are still ahead', true),
+  secBool('agenda', 'showHero', 'Next-event hero', 'Highlight the next event on its own card', true),
+  secBool('agenda', 'showDay', 'Day labels', 'Show the weekday or date next to the time', true),
+  secBool('agenda', 'clock24', '24-hour times', 'Show 18:00 instead of 6:00 PM', false),
+
+  secBool('bt', 'showHero', 'Adapter summary', 'Connected and paired counts at the top', true),
+  secBool('bt', 'connectedFirst', 'Connected devices first', 'Sort connected devices above the rest', false),
+  secBool('bt', 'showBattery', 'Battery levels', 'Battery in device rows and details', true),
+  secBool('bt', 'showSignal', 'Signal strength', 'RSSI in the expanded device details', true),
+  secBool('bt', 'showDetails', 'Device details', 'Expandable per-device detail block', true),
+
+  secBool('sys', 'showBattery', 'Battery row', 'Battery percentage, state and estimate', true),
+  secBool('sys', 'showWifi', 'Wi-Fi row', 'Network name, signal and VPN', true),
+  secBool('sys', 'showVpn', 'VPN name', 'Name of the connected VPN, when one is up', true),
+  secBool('sys', 'showSysmon', 'System monitor stats', 'CPU, RAM and network speed when the widget is on', true),
+  secBool('sys', 'showMeter', 'Battery and signal meters', 'Small bars next to the values', true),
+
+  secBool('sto', 'showAggregate', 'Combined usage', 'Free space and one bar across all volumes', true),
+  secBool('sto', 'showDevices', 'Volume rows', 'One row per mounted volume', true),
+  secBool('sto', 'showMount', 'Mount and device info', 'Mount point, device type and disk name', true),
+  secBool('sto', 'showActivity', 'Activity dot', 'Pulse while a volume is busy', true),
+
+  secBool('xf', 'showOverflow', 'Other activity rows', 'Compact rows for other pill activity', true),
+  secBool('xf', 'showProgress', 'Progress bars', 'Per-transfer progress', true),
+  secNum('xf', 'maxRows', 'Transfer rows', 'Maximum transfers listed (0 = all)', 0, 0, 12),
+  secBool('xf', 'showCancel', 'Cancel button', 'Cancel a running job from its row', true),
+
+  secBool('priv', 'showHero', 'Active-source summary', 'One line summarising active sources', true),
+  secBool('priv', 'showSource', 'Source names', 'Which app is using the source', true),
+  secBool('priv', 'showDuration', 'Active duration', 'How long the source has been active', true),
+  secBool('priv', 'showIcons', 'Source icons', 'Microphone, camera and screen glyphs', true),
+
+  secBool('focus', 'showPresets', 'Preset buttons', '15, 25 and 50 minute starters', true),
+  secBool('focus', 'showProgress', 'Session progress bar', 'Progress through the running session', true),
+  secBool('focus', 'showHeld', 'Held notifications', 'Count of notifications held by focus', true),
+  secBool('focus', 'bigDisplay', 'Large countdown', 'Big remaining-time number', true),
+
+  secNum('clip', 'maxItems', 'Entries shown', 'Maximum clipboard entries listed (0 = all)', 0, 0, 12),
+  secBool('clip', 'showChars', 'Character count', 'Length of each copied entry', true),
+  secBool('clip', 'showTime', 'Copy time', 'Relative time of each copy', true),
+  secBool('clip', 'mono', 'Monospace text', 'Render copied text in a monospace face', true),
+  secNum('clip', 'clampLines', 'Text lines', 'Lines of copied text shown before ellipsis', 2, 1, 4),
+
+  secBool('set', 'showAccent', 'Accent group', 'Accent swatches in the Appearance section', true),
+  secBool('set', 'showTheme', 'Theme group', 'Theme choices in the Appearance section', true),
+  secBool('set', 'showPill', 'Pill look group', 'Pill colour, radius, glow and opacity', true),
+  secBool('set', 'showSections', 'Sections group', 'Per-section display options', true),
+];
+
 const SECTIONS = [
   {
     id: 'general',
@@ -231,6 +326,12 @@ const SECTIONS = [
         keywords: 'calendar agenda ics file path',
       },
     ],
+  },
+  {
+    id: 'sections',
+    label: 'Sections',
+    icon: 'sliders',
+    settings: SEC_OPTS,
   },
 ];
 

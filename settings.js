@@ -13,6 +13,52 @@ const VERSION = 1;
 // list so a stored rail layout survives sections being added or removed.
 const SECTION_IDS = Object.freeze(['overview', 'notif', 'media', 'agenda', 'sto', 'sys', 'bt', 'priv', 'xf', 'focus', 'clip', 'set']);
 
+/* Per-section display options for the dropdown bodies (Part 3).
+   One declarative table is the schema for DEFAULTS, normalize() and the
+   settings registry: [kind, default, ...extra]
+     b  boolean
+     n  number  (min, max)   - clamped and rounded
+     s  select  (allowed values)
+   Every default reproduces the shipped look, so the options are opt-in. */
+const SECTION_OPTIONS = Object.freeze({
+  common: Object.freeze({
+    density: ['s', 'comfortable', ['comfortable', 'compact']],
+    radius: ['n', 24, 0, 32],
+    gap: ['n', 8, 0, 20],
+    textScale: ['n', 100, 85, 130],
+    showChips: ['b', true],
+    showTimes: ['b', true],
+    emptyHints: ['b', true],
+    stagger: ['b', true],
+    hover: ['b', true],
+    dividers: ['b', false],
+    chipStyle: ['s', 'soft', ['soft', 'outline', 'solid']],
+    motion: ['s', 'full', ['full', 'subtle', 'off']],
+  }),
+  overview: Object.freeze({ showMedia: ['b', true], showAgenda: ['b', true], showSystem: ['b', true], showStorage: ['b', true], showFocus: ['b', true] }),
+  media: Object.freeze({ showArt: ['b', true], artSize: ['n', 64, 48, 88], showArtist: ['b', true], showTimeline: ['b', true], showTransport: ['b', true], showKicker: ['b', true] }),
+  notif: Object.freeze({ groupRuns: ['b', true], showBody: ['b', true], showActions: ['b', true], showUnreadDot: ['b', true], showMeta: ['b', true], maxItems: ['n', 0, 0, 20] }),
+  agenda: Object.freeze({ maxEvents: ['n', 6, 1, 10], hidePast: ['b', true], showHero: ['b', true], showDay: ['b', true], clock24: ['b', false] }),
+  bt: Object.freeze({ showHero: ['b', true], connectedFirst: ['b', false], showBattery: ['b', true], showSignal: ['b', true], showDetails: ['b', true] }),
+  sys: Object.freeze({ showBattery: ['b', true], showWifi: ['b', true], showVpn: ['b', true], showSysmon: ['b', true], showMeter: ['b', true] }),
+  sto: Object.freeze({ showAggregate: ['b', true], showDevices: ['b', true], showMount: ['b', true], showActivity: ['b', true] }),
+  xf: Object.freeze({ showOverflow: ['b', true], showProgress: ['b', true], maxRows: ['n', 0, 0, 12], showCancel: ['b', true] }),
+  priv: Object.freeze({ showHero: ['b', true], showSource: ['b', true], showDuration: ['b', true], showIcons: ['b', true] }),
+  focus: Object.freeze({ showPresets: ['b', true], showProgress: ['b', true], showHeld: ['b', true], bigDisplay: ['b', true] }),
+  clip: Object.freeze({ maxItems: ['n', 0, 0, 12], showChars: ['b', true], showTime: ['b', true], mono: ['b', true], clampLines: ['n', 2, 1, 4] }),
+  set: Object.freeze({ showAccent: ['b', true], showTheme: ['b', true], showPill: ['b', true], showSections: ['b', true] }),
+});
+
+function sectionDefaults() {
+  const out = {};
+  for (const [sec, defs] of Object.entries(SECTION_OPTIONS)) {
+    const group = {};
+    for (const [key, d] of Object.entries(defs)) group[key] = d[1];
+    out[sec] = Object.freeze(group);
+  }
+  return out;
+}
+
 // Safe defaults. Every key here is guaranteed to exist in the stored value.
 const DEFAULTS = Object.freeze({
   version: VERSION,
@@ -72,6 +118,7 @@ const DEFAULTS = Object.freeze({
     pager: true, // show the page dots when the table is paged
     sections: Object.freeze([]), // [{ id, hidden }] rail order + visibility; [] = built-in order
   }),
+  sections: Object.freeze(sectionDefaults()), // per-section display options (Part 3)
 });
 
 const ACCENT_RE = /^#[0-9a-f]{6}$/i;
@@ -329,6 +376,38 @@ function normalize(raw) {
     else value.notifications.mutedUntil = Math.floor(n);
   }
 
+  /* Per-section display options: every value is validated against
+     SECTION_OPTIONS; unknown sections/keys are dropped with a warning and a
+     bad value falls back to its default. */
+  const ss = group('sections');
+  if (raw.sections !== undefined) {
+    for (const [sec, val] of Object.entries(ss)) {
+      if (!Object.prototype.hasOwnProperty.call(SECTION_OPTIONS, sec)) continue; // group() warned
+      if (!isObject(val)) {
+        warnings.push(`sections.${sec} is not an object; using defaults`);
+        continue;
+      }
+      for (const [key, x] of Object.entries(val)) {
+        const d = Object.prototype.hasOwnProperty.call(SECTION_OPTIONS[sec], key) ? SECTION_OPTIONS[sec][key] : null;
+        const name = `sections.${sec}.${key}`;
+        if (!d) {
+          warnings.push(`ignoring unknown setting "${name}"`);
+          continue;
+        }
+        if (d[0] === 'b') {
+          if (typeof x === 'boolean') value.sections[sec][key] = x;
+          else warnings.push(`${name} ${show(x)} is not a boolean; using default`);
+        } else if (d[0] === 'n') {
+          const n = num(x, d[2], d[3], name);
+          if (n !== undefined) value.sections[sec][key] = Math.round(n);
+        } else if (d[0] === 's') {
+          if (typeof x === 'string' && d[2].includes(x)) value.sections[sec][key] = x;
+          else warnings.push(`${name} ${show(x)} is not one of ${d[2].join(', ')}; using default`);
+        }
+      }
+    }
+  }
+
   return { value, warnings };
 }
 
@@ -407,6 +486,15 @@ class SettingsStore {
        wipe table.order */
     for (const key of Object.keys(partial)) {
       if (isObject(partial[key]) && isObject(merged[key])) merged[key] = Object.assign(clone(this.value[key]), partial[key]);
+    }
+    /* `sections` is two levels deep: a partial section (e.g. only
+       sections.common.chipStyle) must not wipe its sibling options. */
+    if (isObject(partial.sections)) {
+      const groups = {};
+      for (const [g, val] of Object.entries(partial.sections)) {
+        groups[g] = isObject(val) && isObject(this.value.sections[g]) ? Object.assign(clone(this.value.sections[g]), val) : val;
+      }
+      merged.sections = Object.assign(clone(this.value.sections), groups);
     }
     const { value, warnings } = normalize(merged);
     this.commit(value, warnings);
