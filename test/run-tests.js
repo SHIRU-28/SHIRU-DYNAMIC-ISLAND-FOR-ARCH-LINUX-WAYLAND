@@ -922,6 +922,40 @@ async function main() {
   // collect page-level errors recorded by the preload
   await collectErrors();
 
+  // perf smoke: renderPanel per section + patch tick (generous budgets, headless can be slow)
+  const perfFacts = await win.webContents.executeJavaScript(`(() => {
+    const was = S.panel, wasSec = S.tsection;
+    if (S.panel !== 'table') togglePanel('table');
+    const sections = ['overview','notif','media','agenda','sto','sys','bt','xf','clip','focus','priv','set'];
+    const N = 80;
+    const times = {};
+    for (const sec of sections) {
+      S.tsection = sec;
+      for (let i=0;i<10;i++) renderPanel(false);
+      const t0 = performance.now();
+      for (let i=0;i<N;i++) renderPanel(false);
+      times['renderPanel:' + sec] = +((performance.now() - t0) / N).toFixed(3);
+    }
+    S.tsection = 'overview'; renderPanel(false);
+    for (let i=0;i<20;i++) patchPanel();
+    const pN = 300;
+    const t2 = performance.now();
+    for (let i=0;i<pN;i++) patchPanel();
+    times['patchPanel:stable'] = +((performance.now() - t2) / pN).toFixed(4);
+    const sN = 1000;
+    const t3 = performance.now();
+    for (let i=0;i<sN;i++) sig();
+    times['sig()'] = +((performance.now() - t3) / sN).toFixed(4);
+    // restore to closed
+    if (S.panel) closePanel();
+    return { times };
+  })()`);
+  const renderMax = Math.max(...Object.entries(perfFacts.times).filter(([k])=>k.startsWith('renderPanel:')).map(([,v])=>v));
+  const patchMs = perfFacts.times['patchPanel:stable'];
+  const sigMs = perfFacts.times['sig()'];
+  check('renderPanel budget (all sections < 50ms)', renderMax < 50, 'max=' + renderMax + 'ms ' + JSON.stringify(perfFacts.times));
+  check('patchPanel stable budget (< 5ms)', patchMs < 5, 'patchPanel=' + patchMs + 'ms sig()=' + sigMs + 'ms');
+
   // settings window page (no bridge in the harness: in-memory defaults)
   console.log('Loading settings-window/index.html offscreen ...');
   await win.loadFile(path.join(ROOT, 'settings-window', 'index.html'));
