@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 #isl{--glow-inset:4px;--glow-r:calc(var(--pill-r,22px) + var(--glow-inset))}
 #isl.two,#isl.bnr{--glow-r:calc(var(--pill-r,22px) + 4px + var(--glow-inset))}
 #isl.pn{--glow-r:calc(40px + var(--glow-inset))}
-.glow{position:absolute;inset:calc(var(--glow-inset)*-1);border-radius:var(--glow-r);background:var(--accent);filter:blur(12px);opacity:var(--glow-op);animation:br 4s ease-in-out infinite;z-index:0}
+.glow{position:absolute;inset:calc(var(--glow-inset)*-1);border-radius:var(--glow-r);background:var(--accent);filter:blur(10px);opacity:var(--glow-op);animation:br 4s ease-in-out infinite;z-index:0}
 .hid .glow{animation-play-state:paused}.glow.fl{animation:br 4s ease-in-out infinite,fl 700ms ease-out}
 @keyframes br{0%,100%{opacity:var(--glow-op)}50%{opacity:calc(var(--glow-op)*11/7)}}@keyframes fl{30%{opacity:.95;transform:scale(1.06)}}
 /* QML: solid fill + native outline; no backdrop blur. */
@@ -1410,7 +1410,12 @@ const wm = (() => {
   const M = { active: false, ready: false, to: 0, target: 0, anims: [], timer: 0 };
   const $id = id => document.getElementById(id);
   const stateWidth = () => isl.classList.contains('tbl') ? (TSET.width || 860) : isl.classList.contains('pn') || isl.classList.contains('bnr') ? 440 : isl.classList.contains('two') ? 416 : isl.classList.contains('ld') ? 400 : 340;
-  const stateRadius = () => isl.classList.contains('tbl') || isl.classList.contains('pn') || isl.classList.contains('bnr') || isl.classList.contains('two') ? 26 : 22;
+  const stateRadius = () => {
+    const base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pill-r')) || 22;
+    if (isl.classList.contains('pn') || isl.classList.contains('tbl')) return 40;
+    if (isl.classList.contains('bnr') || isl.classList.contains('two')) return base + 4;
+    return base;
+  };
   function cancelAll() {
     clearTimeout(M.timer); M.timer = 0;
     for (const a of M.anims) { try { a.cancel(); } catch (e) {} }
@@ -1489,18 +1494,23 @@ const wm = (() => {
     add($id('btw'), 'translate', `${-s0}px 0`, `${-s1}px 0`);
     add($id('top'), 'translate', `${s0}px 0`, `${s1}px 0`);
     add($id('priv'), 'translate', `${-2 * s0}px 0`, `${-2 * s1}px 0`);
-    /* The glow lives behind the glass and is 10px wider than the pill on each side. Scale it
-       with the pill so it stays compositor-only, but use (width+20)/(L+20) so its visual box
-       lands exactly on the final CSS box when the scale is cleared (no width snap), and
-       compensate its corner radius elliptically so the blurred corners keep a circular shape. */
+    /* The glow lives behind the glass and is --glow-inset wider than the pill on each side
+       (outset = 2*inset). Scale it with the pill so it stays compositor-only, but use
+       (width+outset)/(L+outset) so its visual box lands exactly on the final CSS box when the
+       scale is cleared (no width snap), and compensate its corner radius elliptically from the
+       actual pill radii (pillR + inset; handles panel 40px and custom --pill-r) so the blurred
+       corners keep a circular shape. */
     const glow = document.querySelector('#isl > .glow');
     if (glow) {
-      const g0 = (from + 20) / (L + 20), g1 = (to + 20) / (L + 20);
+      const gi = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset')) || 4;
+      const outset = gi * 2;
+      const g0 = (from + outset) / (L + outset), g1 = (to + outset) / (L + outset);
+      const oldGR = oldR + gi, newGR = newR + gi;
       add(glow, 'scale', `${g0} 1`, `${g1} 1`);
       const grk = [];
       for (let i = 0; i <= 4; i++) {
-        const p = i / 4, g = g0 + (g1 - g0) * p;
-        grk.push({ offset: p, borderRadius: `${(30 / g).toFixed(3)}px / 30px` });
+        const p = i / 4, g = g0 + (g1 - g0) * p, GR = oldGR + (newGR - oldGR) * p;
+        grk.push({ offset: p, borderRadius: `${(GR / g).toFixed(3)}px / ${GR.toFixed(3)}px` });
       }
       M.anims.push(glow.animate(grk, opt));
     }

@@ -688,43 +688,62 @@ async function main() {
     JSON.stringify(tabFacts));
 
   // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius,
-  // and the halo stays fully inside the window (no clipped edge) in both collapsed and open states.
+  // and the halo stays fully inside the window with enough headroom for the blur paint
+  // (blur extends ~blur px beyond the layout box) in collapsed, two, banner and open states.
   const glowFacts = await win.webContents.executeJavaScript(`(() => {
-    const measure = () => {
+    const measure = (label) => {
       const pill = document.querySelector('#pill').getBoundingClientRect();
       const g = document.querySelector('.glow').getBoundingClientRect();
       const gs = getComputedStyle(document.querySelector('.glow'));
       const ps = getComputedStyle(document.querySelector('#pill'));
-      const inset = Math.round(pill.top - g.top);
+      const blur = parseFloat((gs.filter || '').replace(/.*blur\\(([^)]+)px\\).*/, '$1')) || 0;
+      const gi = parseFloat(getComputedStyle(document.getElementById('isl')).getPropertyValue('--glow-inset')) || 4;
       return {
+        label,
         top: +(pill.top - g.top).toFixed(2),
         left: +(pill.left - g.left).toFixed(2),
         right: +(g.right - pill.right).toFixed(2),
         bottom: +(g.bottom - pill.bottom).toFixed(2),
         r: parseFloat(gs.borderRadius),
         pr: parseFloat(ps.borderRadius),
-        inset,
+        blur,
+        gi,
+        layoutTop: +g.top.toFixed(2),
         inside: { top: g.top >= 0, left: g.left >= 0, right: g.right <= window.innerWidth, bottom: g.bottom <= window.innerHeight },
         win: { w: window.innerWidth, h: window.innerHeight },
-        glow: { x: +g.x.toFixed(2), y: +g.y.toFixed(2), w: +g.width.toFixed(2), h: +g.height.toFixed(2), right: +g.right.toFixed(2), bottom: +g.bottom.toFixed(2) },
+        glow: { x: +g.x.toFixed(2), y: +g.y.toFixed(2), w: +g.width.toFixed(2), h: +g.height.toFixed(2) },
       };
     };
-    // collapsed (resting visible pill, no panel/banner)
-    try { closePanel(); } catch (e) {}
-    try { dismissAll(); } catch (e) {}
-    chrome();
     const isl = document.getElementById('isl');
-    isl.classList.remove('hid','pn','tbl','wm','bnr','two');
-    const collapsed = measure();
+    const reset = () => { try { closePanel(); } catch (e) {} try { dismissAll(); } catch (e) {} chrome(); isl.classList.remove('hid','pn','tbl','wm','bnr','two','ld'); };
+    // collapsed (resting visible pill, no panel/banner)
+    reset();
+    const collapsed = measure('collapsed');
+    // two-row
+    reset();
+    isl.classList.add('two');
+    const two = measure('two');
+    // banner
+    reset();
+    isl.classList.add('bnr');
+    const banner = measure('banner');
     // open panel
+    reset();
     togglePanel('table', null, 'overview');
-    const open = measure();
+    const open = measure('open');
     closePanel();
-    return { collapsed, open };
+    return { collapsed, two, banner, open };
   })()`);
-  const glowOk = (f) => f.top === 4 && f.left === 4 && f.right === 4 && f.bottom === 4 && f.r === f.pr + 4 && f.inside.top && f.inside.left && f.inside.right && f.inside.bottom;
-  check('glow ring is evenly inset on all four edges with a matching radius and stays inside the window (collapsed + open)',
-    glowOk(glowFacts.collapsed) && glowOk(glowFacts.open),
+  const glowOk = (f) => {
+    const gi = f.gi || 4;
+    const even = Math.abs(f.top - gi) < 0.5 && Math.abs(f.left - gi) < 0.5 && Math.abs(f.right - gi) < 0.5 && Math.abs(f.bottom - gi) < 0.5;
+    const radiusOk = Math.abs(f.r - (f.pr + gi)) < 0.5;
+    // layout rect inside window AND enough top headroom for the blur paint (blur extends ~blur px beyond layout box)
+    const headroom = f.layoutTop >= f.blur && f.inside.top && f.inside.left && f.inside.right && f.inside.bottom;
+    return even && radiusOk && headroom;
+  };
+  check('glow ring is evenly inset on all four edges with a matching radius and stays inside the window with blur headroom (collapsed + two + banner + open)',
+    glowOk(glowFacts.collapsed) && glowOk(glowFacts.two) && glowOk(glowFacts.banner) && glowOk(glowFacts.open),
     JSON.stringify(glowFacts));
 
   // motion system: the tokens resolve on the island root ...
