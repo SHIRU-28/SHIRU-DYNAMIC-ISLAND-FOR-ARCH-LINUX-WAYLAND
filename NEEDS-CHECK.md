@@ -4,6 +4,7 @@ The automated harness (`npm test`) renders `renderer/index.html` offscreen with
 mock data. Everything below needs you to try it on the real island.
 
 ## Current
+- Dropdown shell options (Part 2): open the table, change a few (e.g. nav style, dock labels, sheet radius) from the settings window once its controls exist, and confirm they apply live and survive a restart. Also check the dropdown at 1366x768: no clipping, and click-through outside the pill still reaches the desktop with the dropdown open and closed.
 - Settings window actions (9bed861): click "Open config folder" (should open ~/.config/shiru-island in your file manager) and "Restart Island" (the island should relaunch and come back through systemd). The harness never invokes them.
 - Global shortcuts: press Ctrl+Alt+M / I / F on the real desktop (and after changing one in the settings window). If a combination is taken by KDE, the island log shows "shortcut not available".
 - Clipboard history: turn it on, copy text in a Wayland app and an X11 app, open the table's Clipboard section and copy an entry back; confirm it is empty after an island restart.

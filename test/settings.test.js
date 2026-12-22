@@ -342,3 +342,103 @@ test('new pill and table keys survive an export/import round-trip', () => {
   assert.strictEqual(v.table.sections[0].id, 'bt');
   assert.strictEqual(v.table.sections[0].hidden, true);
 });
+
+const SHELL_DEFAULTS = {
+  radius: 40, padX: 18, padT: 18, padB: 14, maxW: 560, offsetY: 0, offsetX: 0,
+  borderA: 9, shadow: 100, tint: 0, accentEdge: 0, headerH: 36, titleSize: 17, titleWeight: 650,
+  headerTitle: true, headerDot: true, headerStatus: 'full', headerGear: true, gearSide: 'right',
+  headerCustomize: true, headerCollapse: true, headerClose: true,
+  navStyle: 'segmented', navIcons: true, navLabels: true, navWrap: false, navGap: 3, navPad: 3,
+  navHeight: 28, navRadius: 14, navActive: 'white', navFont: 11.5, navKeys: true, navAutoscroll: false,
+  navMarginT: 14, navMarginB: 12,
+  dock: true, dockPos: 'bottom', dockFocus: true, dockMute: true, dockAlerts: true, dockSettings: true,
+  dockLabels: false, dockSize: 38, dockGap: 4, dockPad: 5, dockRadius: 25, dockActive: 'white',
+  dockBorder: true, dockShadow: true,
+  scrollMax: 336, sectionAnim: true, animSpeed: 100, openAnim: 'slide', closeOutside: true,
+  closeEscape: true, closeOnPill: true, rememberSection: true, scrollKeep: true, dockTooltips: true,
+};
+
+test('dropdown shell options all exist in DEFAULTS.table', () => {
+  assert.strictEqual(Object.keys(SHELL_DEFAULTS).length, 60);
+  for (const [key, def] of Object.entries(SHELL_DEFAULTS)) assert.strictEqual(DEFAULTS.table[key], def, `table.${key}`);
+  const normalized = normalize({}).value.table;
+  for (const [key, def] of Object.entries(SHELL_DEFAULTS)) assert.strictEqual(normalized[key], def, `normalize keeps table.${key}`);
+});
+
+test('dropdown shell numbers clamp and round to their step', () => {
+  const { value, warnings } = normalize({
+    table: {
+      radius: 99, padX: 0, maxW: 999, offsetX: -999, borderA: 90, headerH: 3,
+      titleWeight: 674, navFont: 14.26, dockSize: 999, scrollMax: 12, animSpeed: 999,
+      navGap: 3.6,
+    },
+  });
+  assert.strictEqual(value.table.radius, 48);
+  assert.strictEqual(value.table.padX, 8);
+  assert.strictEqual(value.table.maxW, 680);
+  assert.strictEqual(value.table.offsetX, -80);
+  assert.strictEqual(value.table.borderA, 40);
+  assert.strictEqual(value.table.headerH, 28);
+  assert.strictEqual(value.table.titleWeight, 650); // nearest 50
+  assert.strictEqual(value.table.navFont, 14.5); // nearest 0.5
+  assert.strictEqual(value.table.dockSize, 46);
+  assert.strictEqual(value.table.scrollMax, 200);
+  assert.strictEqual(value.table.animSpeed, 160);
+  assert.strictEqual(value.table.navGap, 4); // integers round
+  assert.ok(warnings.filter((w) => /table\./.test(w)).length >= 9);
+  // in range values are only rounded, never clamped
+  const fine = normalize({ table: { titleWeight: 676, navFont: 11.2 } }).value.table;
+  assert.strictEqual(fine.titleWeight, 700);
+  assert.strictEqual(fine.navFont, 11);
+  // garbage falls back to the default
+  const bad = normalize({ table: { radius: 'wide', navFont: null } }).value.table;
+  assert.strictEqual(bad.radius, 40);
+  assert.strictEqual(bad.navFont, 11.5);
+});
+
+test('dropdown shell enums and booleans fall back to their defaults', () => {
+  const { value, warnings } = normalize({
+    table: { navStyle: 'fancy', headerStatus: 3, gearSide: 'up', dockActive: 'loud', openAnim: 'zoom', headerTitle: 'yes', dock: 0, navKeys: null },
+  });
+  for (const key of ['navStyle', 'headerStatus', 'gearSide', 'dockActive', 'openAnim', 'headerTitle', 'dock', 'navKeys']) {
+    assert.strictEqual(value.table[key], SHELL_DEFAULTS[key], `table.${key} falls back`);
+  }
+  assert.strictEqual(warnings.filter((w) => /table\.(navStyle|headerStatus|gearSide|dockActive|openAnim)/.test(w)).length, 5);
+  assert.strictEqual(warnings.filter((w) => /not a boolean/.test(w)).length, 3);
+  // valid values are kept
+  const ok = normalize({
+    table: { navStyle: 'pills', headerStatus: 'battery', gearSide: 'left', dockActive: 'accent', openAnim: 'fade', headerTitle: false, dock: false, navKeys: false },
+  }).value.table;
+  assert.strictEqual(ok.navStyle, 'pills');
+  assert.strictEqual(ok.headerStatus, 'battery');
+  assert.strictEqual(ok.gearSide, 'left');
+  assert.strictEqual(ok.dockActive, 'accent');
+  assert.strictEqual(ok.openAnim, 'fade');
+  assert.strictEqual(ok.headerTitle, false);
+  assert.strictEqual(ok.dock, false);
+  assert.strictEqual(ok.navKeys, false);
+});
+
+test('dropdown shell partial set merges and round-trips through export/import', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  s.set({ table: { navStyle: 'pills', dock: false } });
+  const v = s.set({ table: { radius: 32, navFont: 12.3, titleWeight: 710 } });
+  assert.strictEqual(v.table.navStyle, 'pills');
+  assert.strictEqual(v.table.dock, false);
+  assert.strictEqual(v.table.radius, 32);
+  assert.strictEqual(v.table.navFont, 12.5);
+  assert.strictEqual(v.table.titleWeight, 700);
+  assert.strictEqual(v.table.width, DEFAULTS.table.width); // sibling table keys survive
+  assert.strictEqual(v.table.headerStatus, 'full');
+  const json = s.export();
+  s.reset();
+  assert.strictEqual(s.get().table.navStyle, DEFAULTS.table.navStyle);
+  const r = s.import(json);
+  assert.strictEqual(r.table.navStyle, 'pills');
+  assert.strictEqual(r.table.dock, false);
+  assert.strictEqual(r.table.radius, 32);
+  assert.strictEqual(r.table.navFont, 12.5);
+  assert.strictEqual(r.table.titleWeight, 700);
+});

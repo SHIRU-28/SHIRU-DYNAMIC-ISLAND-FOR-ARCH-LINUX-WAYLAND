@@ -687,6 +687,355 @@ async function main() {
     tabFacts.ovCards === 4,
     JSON.stringify(tabFacts));
 
+  // ---- Part 2: the 60 dropdown-shell knobs (shell / header / nav / dock / behaviour) ----
+  // Three table-driven DOM probes, each self-contained: every probe saves the full
+  // relevant state (TSET, panel/section, lastSection, dnd, focus, toasts) and restores
+  // it before returning, so the later visual baselines and the perf smoke are untouched.
+
+  // Block 1 - numeric knobs (27): root CSS var + the computed style it drives.
+  const shellNumFacts = await win.webContents.executeJavaScript(`(() => {
+    const R = {};
+    const ok = (k, cond, detail) => { R[k] = { pass: !!cond, detail: detail === undefined ? '' : String(detail) }; };
+    const q = (s) => document.querySelector(s);
+    const gv = (el, p) => el ? getComputedStyle(el)[p] : null;
+    const rv = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+    const freezeEl = document.getElementById('test-freeze');
+    const noFreeze = (fn) => { const d = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined; try { if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true; return fn(); } finally { if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = d; } };
+    const base = { ...TSET };
+    const snap = { panel: S.panel, tsection: S.tsection, tedit: S.tedit, tpage: S.tpage, last: TSET.lastSection, dnd: S.dnd, hasBattery: S.sys.hasBattery, panelTrigger: S.panelTrigger, focus: document.activeElement, toasts: [...document.querySelectorAll('#toast')] };
+    const P = () => q('#pnc .pw:not(.gh)');
+    const sheet = () => P() && P().querySelector('.di-sheet');
+    const head = () => P() && P().querySelector('.di-head');
+    const nav = () => P() && P().querySelector('.di-nav');
+    const dock = () => P() && P().querySelector('.di-dock');
+    const scroll = () => P() && P().querySelector('.di-scroll');
+    const openTable = () => { if (S.panel !== 'table') { S.tedit = false; togglePanel('table', null, 'overview'); } };
+    const set = (k, v) => { openTable(); TSET = { ...base, [k]: v }; setTableLook(); renderPanel(false); };
+    const restore = () => {
+      TSET = { ...base };
+      S.tsection = snap.tsection; TSET.lastSection = snap.last; S.dnd = snap.dnd; S.sys.hasBattery = snap.hasBattery;
+      S.tedit = snap.tedit; S.tpage = snap.tpage; S.panelTrigger = snap.panelTrigger;
+      setTableLook();
+      if (snap.panel === 'table') { if (S.panel !== 'table') togglePanel('table'); renderPanel(false); }
+      else if (S.panel) closePanel();
+      [...document.querySelectorAll('#toast')].filter((t) => !snap.toasts.includes(t)).forEach((t) => t.remove());
+      try { if (snap.focus && snap.focus.isConnected && snap.focus.focus) snap.focus.focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+    };
+    openTable(); setTableLook(); renderPanel(false);
+    const defShadow = gv(sheet(), 'boxShadow'), defBorder = gv(sheet(), 'borderTopColor');
+
+    set('radius', 44);
+    ok('radius', rv('--di-r') === '44px' && gv(sheet(), 'borderTopLeftRadius') === '44px', rv('--di-r') + ' / ' + gv(sheet(), 'borderTopLeftRadius'));
+    set('padX', 24);
+    ok('padX', rv('--di-padx') === '24px' && gv(sheet(), 'paddingLeft') === '24px', rv('--di-padx') + ' / ' + gv(sheet(), 'paddingLeft'));
+    set('padT', 24);
+    ok('padT', rv('--di-padt') === '24px' && gv(sheet(), 'paddingTop') === '24px', rv('--di-padt') + ' / ' + gv(sheet(), 'paddingTop'));
+    set('padB', 20);
+    ok('padB', rv('--di-padb') === '20px' && gv(sheet(), 'paddingBottom') === '20px', rv('--di-padb') + ' / ' + gv(sheet(), 'paddingBottom'));
+    set('maxW', 640);
+    ok('maxW', rv('--di-maxw') === '640px' && gv(sheet(), 'maxWidth') === '640px', rv('--di-maxw') + ' / ' + gv(sheet(), 'maxWidth'));
+    set('offsetY', 24);
+    ok('offsetY', rv('--di-offy') === '24px' && gv(sheet(), 'marginTop') === '24px', rv('--di-offy') + ' / ' + gv(sheet(), 'marginTop'));
+    set('offsetX', 60);
+    ok('offsetX', rv('--di-offx') === '60px' && sheet().classList.contains('di-offx') && gv(sheet(), 'transform') === 'matrix(1, 0, 0, 1, 60, 0)', rv('--di-offx') + ' / ' + gv(sheet(), 'transform'));
+    set('borderA', 30);
+    ok('borderA', parseFloat(rv('--di-ba')) === 0.3 && gv(sheet(), 'borderTopColor') === 'rgba(255, 255, 255, 0.3)', rv('--di-ba') + ' / ' + gv(sheet(), 'borderTopColor'));
+    set('shadow', 50);
+    { const bs = gv(sheet(), 'boxShadow'), al = parseFloat((/rgba\\(255, 255, 255, ([\\d.]+)\\)/.exec(bs) || [])[1]);
+      ok('shadow', parseFloat(rv('--di-sh')) === 0.5 && bs !== defShadow && al > 0.02 && al < 0.06, rv('--di-sh') + ' / ' + String(bs).slice(0, 70)); }
+    set('tint', 50);
+    ok('tint', Math.abs(parseFloat(rv('--di-tint-a')) - 0.04) < 1e-6 && sheet().classList.contains('di-tint') && /rgba\\(255, 255, 255, 0\\.04\\)/.test(gv(sheet(), 'backgroundImage')), rv('--di-tint-a') + ' / ' + String(gv(sheet(), 'backgroundImage')).slice(0, 80));
+    set('accentEdge', 50);
+    const ae50 = { v: rv('--di-ae-p'), cls: sheet().classList.contains('di-ae'), bc: gv(sheet(), 'borderTopColor') };
+    set('accentEdge', 100);
+    const ae100 = { v: rv('--di-ae-p'), bc: gv(sheet(), 'borderTopColor') };
+    ok('accentEdge', ae50.v === '50%' && ae50.cls && ae50.bc !== defBorder && ae100.v === '100%' && ae100.bc !== ae50.bc, JSON.stringify({ ae50, ae100, defBorder }));
+    set('headerH', 44);
+    ok('headerH', rv('--di-hh') === '44px' && gv(head(), 'minHeight') === '44px', rv('--di-hh') + ' / ' + gv(head(), 'minHeight'));
+    set('titleSize', 20);
+    ok('titleSize', rv('--di-ts') === '20px' && gv(head().querySelector('.di-title'), 'fontSize') === '20px', rv('--di-ts') + ' / ' + gv(head().querySelector('.di-title'), 'fontSize'));
+    set('titleWeight', 700);
+    ok('titleWeight', rv('--di-tw') === '700' && gv(head().querySelector('.di-title'), 'fontWeight') === '700', rv('--di-tw') + ' / ' + gv(head().querySelector('.di-title'), 'fontWeight'));
+    set('navGap', 9);
+    ok('navGap', rv('--di-ngap') === '9px' && gv(nav(), 'gap') === '9px', rv('--di-ngap') + ' / ' + gv(nav(), 'gap'));
+    set('navPad', 7);
+    ok('navPad', rv('--di-npad') === '7px' && gv(nav(), 'paddingLeft') === '7px', rv('--di-npad') + ' / ' + gv(nav(), 'paddingLeft'));
+    set('navHeight', 34);
+    ok('navHeight', rv('--di-nh') === '34px' && gv(q('.di-tab'), 'height') === '34px', rv('--di-nh') + ' / ' + gv(q('.di-tab'), 'height'));
+    set('navRadius', 18);
+    ok('navRadius', rv('--di-nr') === '18px' && gv(q('.di-tab'), 'borderRadius') === '18px', rv('--di-nr') + ' / ' + gv(q('.di-tab'), 'borderRadius'));
+    set('navFont', 14);
+    ok('navFont', rv('--di-nf') === '14px' && gv(q('.di-tab'), 'fontSize') === '14px', rv('--di-nf') + ' / ' + gv(q('.di-tab'), 'fontSize'));
+    set('navMarginT', 20);
+    ok('navMarginT', rv('--di-nmt') === '20px' && gv(nav(), 'marginTop') === '20px', rv('--di-nmt') + ' / ' + gv(nav(), 'marginTop'));
+    set('navMarginB', 4);
+    ok('navMarginB', rv('--di-nmb') === '4px' && gv(nav(), 'marginBottom') === '4px', rv('--di-nmb') + ' / ' + gv(nav(), 'marginBottom'));
+    set('dockSize', 44);
+    ok('dockSize', rv('--di-dsz') === '44px' && gv(q('.di-dockbtn'), 'width') === '44px', rv('--di-dsz') + ' / ' + gv(q('.di-dockbtn'), 'width'));
+    set('dockGap', 8);
+    ok('dockGap', rv('--di-dgap') === '8px' && gv(dock(), 'gap') === '8px', rv('--di-dgap') + ' / ' + gv(dock(), 'gap'));
+    set('dockPad', 8);
+    ok('dockPad', rv('--di-dpad') === '8px' && gv(dock(), 'paddingLeft') === '8px', rv('--di-dpad') + ' / ' + gv(dock(), 'paddingLeft'));
+    set('dockRadius', 30);
+    ok('dockRadius', rv('--di-dr') === '30px' && gv(dock(), 'borderRadius') === '30px', rv('--di-dr') + ' / ' + gv(dock(), 'borderRadius'));
+    set('scrollMax', 400);
+    ok('scrollMax', rv('--di-smax') === '400px' && gv(scroll(), 'maxHeight') === '400px', rv('--di-smax') + ' / ' + gv(scroll(), 'maxHeight'));
+    noFreeze(() => {
+      set('animSpeed', 150);
+      const td = gv(q('.di-tab'), 'transitionDuration'), ad = gv(q('.di-panel'), 'animationDuration');
+      ok('animSpeed', rv('--di-speed') === '1.5' && sheet().classList.contains('di-speed') && String(td).indexOf('0.21s') === 0 && ad === '0.36s', JSON.stringify({ sp: rv('--di-speed'), td, ad }));
+    });
+
+    restore();
+    return R;
+  })()`);
+  Object.entries(shellNumFacts).forEach(([name, r]) => check('part2 numeric knob: ' + name, r.pass, r.detail));
+
+  // Block 2 - markup / enum / boolean knobs (26): the rendered header, nav and dock.
+  const shellMarkupFacts = await win.webContents.executeJavaScript(`(() => {
+    const R = {};
+    const ok = (k, cond, detail) => { R[k] = { pass: !!cond, detail: detail === undefined ? '' : String(detail) }; };
+    const q = (s) => document.querySelector(s);
+    const qa = (s) => [...document.querySelectorAll(s)];
+    const gv = (el, p) => el ? getComputedStyle(el)[p] : null;
+    const freezeEl = document.getElementById('test-freeze');
+    const noFreeze = (fn) => { const d = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined; try { if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true; return fn(); } finally { if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = d; } };
+    const base = { ...TSET };
+    const snap = { panel: S.panel, tsection: S.tsection, tedit: S.tedit, tpage: S.tpage, last: TSET.lastSection, dnd: S.dnd, hasBattery: S.sys.hasBattery, panelTrigger: S.panelTrigger, focus: document.activeElement, toasts: [...document.querySelectorAll('#toast')] };
+    const P = () => q('#pnc .pw:not(.gh)');
+    const sheet = () => P() && P().querySelector('.di-sheet');
+    const head = () => P() && P().querySelector('.di-head');
+    const nav = () => P() && P().querySelector('.di-nav');
+    const dock = () => P() && P().querySelector('.di-dock');
+    const openTable = () => { if (S.panel !== 'table') { S.tedit = false; togglePanel('table', null, 'overview'); } };
+    const set = (k, v) => { openTable(); TSET = { ...base, [k]: v }; setTableLook(); renderPanel(false); };
+    const setMany = (o) => { openTable(); TSET = { ...base, ...o }; setTableLook(); renderPanel(false); };
+    const accentRgb = () => { const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); const m = /^#([0-9a-f]{6})$/i.exec(v); if (!m) return v; const n = parseInt(m[1], 16); return 'rgb(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ')'; };
+    const restore = () => {
+      TSET = { ...base };
+      S.tsection = snap.tsection; TSET.lastSection = snap.last; S.dnd = snap.dnd; S.sys.hasBattery = snap.hasBattery;
+      S.tedit = snap.tedit; S.tpage = snap.tpage; S.panelTrigger = snap.panelTrigger;
+      setTableLook();
+      if (snap.panel === 'table') { if (S.panel !== 'table') togglePanel('table'); renderPanel(false); }
+      else if (S.panel) closePanel();
+      [...document.querySelectorAll('#toast')].filter((t) => !snap.toasts.includes(t)).forEach((t) => t.remove());
+      try { if (snap.focus && snap.focus.isConnected && snap.focus.focus) snap.focus.focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+    };
+    openTable(); setTableLook(); renderPanel(false);
+
+    set('headerTitle', false);
+    { const ti = head().querySelector('.di-title');
+      ok('headerTitle', sheet().classList.contains('di-h-noTitle') && !!ti && ti.getBoundingClientRect().width <= 1 && !!q('#pnlTitle') && q('#pnlTitle').textContent.length > 0,
+        JSON.stringify({ width: ti ? ti.getBoundingClientRect().width : null, title: q('#pnlTitle') ? q('#pnlTitle').textContent : null })); }
+    set('headerDot', false);
+    ok('headerDot', sheet().classList.contains('di-h-noDot') && gv(head().querySelector('.di-dot'), 'display') === 'none', gv(head().querySelector('.di-dot'), 'display'));
+    const stat = () => ({ st: !!q('.di-head [data-head-status]'), time: !!q('.di-head .di-hstime'), bat: !!q('.di-head .di-hsbat'), icons: !!q('.di-head .di-hsicons') });
+    set('headerStatus', 'full'); const stFull = stat();
+    set('headerStatus', 'time'); const stTime = stat();
+    set('headerStatus', 'battery'); const stBat = stat();
+    S.sys.hasBattery = false; set('headerStatus', 'battery'); const stNoBat = !q('.di-head [data-head-status]'); S.sys.hasBattery = true;
+    set('headerStatus', 'off'); const stOff = !q('.di-head [data-head-status]');
+    ok('headerStatus', stFull.st && stFull.time && stFull.bat && stTime.st && stTime.time && !stTime.bat && !stTime.icons && stBat.st && !stBat.time && stBat.bat && stNoBat && stOff, JSON.stringify({ stFull, stTime, stBat, stNoBat, stOff }));
+    set('headerGear', false);
+    ok('headerGear', !head().querySelector('[data-a="tset"]'), 'gear buttons in head: ' + head().querySelectorAll('[data-a="tset"]').length);
+    set('gearSide', 'left');
+    { const g = head().querySelector('[data-a="tset"]'), ti = head().querySelector('.di-title');
+      ok('gearSide', !!g && !!ti && !!(g.compareDocumentPosition(ti) & Node.DOCUMENT_POSITION_FOLLOWING), JSON.stringify({ gear: !!g, title: !!ti })); }
+    set('headerCustomize', false);
+    ok('headerCustomize', !head().querySelector('[data-a="tedit"]'), 'customize buttons in head: ' + head().querySelectorAll('[data-a="tedit"]').length);
+    set('headerCollapse', false);
+    ok('headerCollapse', !head().querySelector('[data-a="tcol"]') && !head().querySelector('.di-collapsebtn'), 'collapse buttons in head: ' + head().querySelectorAll('[data-a="tcol"]').length);
+    set('headerClose', false);
+    ok('headerClose', !head().querySelector('[data-a="close"]'), 'close buttons in head: ' + head().querySelectorAll('[data-a="close"]').length);
+    const navDef = { bg: gv(nav(), 'backgroundColor'), rad: gv(nav(), 'borderRadius') };
+    const ns = {};
+    for (const st of ['underline', 'minimal', 'pills']) {
+      set('navStyle', st);
+      const n = nav(), on = q('.di-tab.on'), off = qa('.di-tab').find((t) => t !== on);
+      ns[st] = { cls: sheet().classList.contains('di-ns-' + st), bg: gv(n, 'backgroundColor'), rad: gv(n, 'borderRadius'), onBg: gv(on, 'backgroundColor'), onShadow: gv(on, 'boxShadow'), offBorder: gv(off, 'borderTopWidth') };
+    }
+    ok('navStyle', navDef.bg === 'rgba(255, 255, 255, 0.06)' && navDef.rad === '999px' &&
+      ns.underline.cls && ns.underline.bg === 'rgba(0, 0, 0, 0)' && ns.underline.rad === '0px' && String(ns.underline.onShadow).indexOf('inset') >= 0 &&
+      ns.minimal.cls && ns.minimal.bg === 'rgba(0, 0, 0, 0)' && ns.minimal.onBg === 'rgba(255, 255, 255, 0.14)' &&
+      ns.pills.cls && ns.pills.bg === 'rgba(0, 0, 0, 0)' && ns.pills.offBorder === '1px',
+      JSON.stringify({ navDef, ns }));
+    set('navIcons', false);
+    ok('navIcons', qa('.di-nav .di-tabic').length === 0, 'icon spans in tabs: ' + qa('.di-nav .di-tabic').length);
+    set('navLabels', false);
+    const noLb = qa('.di-nav .di-tablb').length === 0;
+    setMany({ navIcons: false, navLabels: false });
+    const fallbackLb = qa('.di-nav .di-tablb').length > 0;
+    ok('navLabels', noLb && fallbackLb, JSON.stringify({ noLb, fallbackLb }));
+    set('navWrap', true);
+    ok('navWrap', sheet().classList.contains('di-nwrap') && gv(nav(), 'flexWrap') === 'wrap', gv(nav(), 'flexWrap'));
+    set('navActive', 'accent');
+    ok('navActive', sheet().classList.contains('di-na-accent') && gv(q('.di-tab.on'), 'backgroundColor') === accentRgb(), gv(q('.di-tab.on'), 'backgroundColor') + ' vs ' + accentRgb());
+    set('dock', false);
+    ok('dock', !dock(), 'dock present: ' + !!dock());
+    set('dockPos', 'top');
+    ok('dockPos', !!dock() && dock().nextElementSibling === nav(), 'dock before nav: ' + (!!dock() && dock().nextElementSibling === nav()));
+    set('dockFocus', false);
+    ok('dockFocus', !q('.di-dockbtn[data-id="focus"]'), 'focus button gone');
+    set('dockMute', false);
+    ok('dockMute', !q('.di-dockbtn[data-id="mute"]'), 'mute button gone');
+    set('dockAlerts', false);
+    ok('dockAlerts', !q('.di-dockbtn[data-id="notif"]'), 'alerts button gone');
+    set('dockSettings', false);
+    ok('dockSettings', !q('.di-dockbtn[data-id="set"]'), 'settings button gone');
+    set('dockLabels', true);
+    ok('dockLabels', qa('.di-dockbtn').length > 0 && qa('.di-dockbtn').every((b) => b.classList.contains('has-lb') && !!b.querySelector('.di-docklb')) && q('.di-dockbtn').offsetWidth > 38, 'first button width ' + q('.di-dockbtn').offsetWidth);
+    S.dnd = true;
+    set('dockActive', 'accent');
+    { const mb = q('.di-dockbtn[data-id="mute"]');
+      ok('dockActive', sheet().classList.contains('di-dk-accent') && !!mb && mb.classList.contains('on') && gv(mb, 'backgroundColor') === accentRgb(), mb ? gv(mb, 'backgroundColor') + ' vs ' + accentRgb() : 'no mute button'); }
+    S.dnd = false;
+    set('dockBorder', false);
+    ok('dockBorder', sheet().classList.contains('di-dk-noborder') && gv(dock(), 'borderTopColor') === 'rgba(0, 0, 0, 0)', gv(dock(), 'borderTopColor'));
+    set('dockShadow', false);
+    ok('dockShadow', sheet().classList.contains('di-dk-noshadow') && gv(dock(), 'boxShadow') === 'none', gv(dock(), 'boxShadow'));
+    set('dockTooltips', false);
+    ok('dockTooltips', qa('.di-dockbtn').length > 0 && qa('.di-dockbtn').every((b) => !b.hasAttribute('title')), 'titled buttons: ' + qa('.di-dockbtn[title]').length);
+    noFreeze(() => {
+      set('sectionAnim', true);
+      const animOn = gv(q('.di-panel'), 'animationName');
+      set('sectionAnim', false);
+      const animOff = gv(q('.di-panel'), 'animationName');
+      ok('sectionAnim', animOn === 'diIn' && animOff === 'none' && sheet().classList.contains('di-noanim-sec'), JSON.stringify({ animOn, animOff }));
+      const oa = {};
+      for (const v of ['scale', 'fade', 'none']) { set('openAnim', v); oa[v] = { cls: sheet().classList.contains('di-open-' + v), anim: gv(q('.di-panel'), 'animationName') }; }
+      set('openAnim', 'slide');
+      oa.slide = { cls: sheet().classList.contains('di-open-slide'), anim: gv(q('.di-panel'), 'animationName') };
+      ok('openAnim', oa.scale.cls && oa.scale.anim === 'diInScale' && oa.fade.cls && oa.fade.anim === 'diInFade' && oa.none.cls && oa.none.anim === 'none' && !oa.slide.cls && oa.slide.anim === 'diIn', JSON.stringify(oa));
+    });
+
+    restore();
+    return R;
+  })()`);
+  Object.entries(shellMarkupFacts).forEach(([name, r]) => check('part2 markup knob: ' + name, r.pass, r.detail));
+
+  // Block 3 - behaviour (7): closing rules, remembered section, scroll keep, nav keys/autoscroll.
+  const shellBehFacts = await win.webContents.executeJavaScript(`(() => {
+    const R = {};
+    const ok = (k, cond, detail) => { R[k] = { pass: !!cond, detail: detail === undefined ? '' : String(detail) }; };
+    const q = (s) => document.querySelector(s);
+    const gv = (el, p) => el ? getComputedStyle(el)[p] : null;
+    const freezeEl = document.getElementById('test-freeze');
+    const noFreeze = (fn) => { const d = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined; try { if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true; return fn(); } finally { if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = d; } };
+    const base = { ...TSET };
+    const snap = { panel: S.panel, tsection: S.tsection, tedit: S.tedit, tpage: S.tpage, last: TSET.lastSection, dnd: S.dnd, hasBattery: S.sys.hasBattery, panelTrigger: S.panelTrigger, focus: document.activeElement, toasts: [...document.querySelectorAll('#toast')] };
+    const P = () => q('#pnc .pw:not(.gh)');
+    const nav = () => P() && P().querySelector('.di-nav');
+    const scroll = () => P() && P().querySelector('.di-scroll');
+    const openTable = () => { if (S.panel !== 'table') { S.tedit = false; togglePanel('table', null, 'overview'); } };
+    const set = (k, v) => { openTable(); TSET = { ...base, [k]: v }; setTableLook(); renderPanel(false); };
+    const setMany = (o) => { openTable(); TSET = { ...base, ...o }; setTableLook(); renderPanel(false); };
+    const restore = () => {
+      TSET = { ...base };
+      S.tsection = snap.tsection; TSET.lastSection = snap.last; S.dnd = snap.dnd; S.sys.hasBattery = snap.hasBattery;
+      S.tedit = snap.tedit; S.tpage = snap.tpage; S.panelTrigger = snap.panelTrigger;
+      setTableLook();
+      if (snap.panel === 'table') { if (S.panel !== 'table') togglePanel('table'); renderPanel(false); }
+      else if (S.panel) closePanel();
+      [...document.querySelectorAll('#toast')].filter((t) => !snap.toasts.includes(t)).forEach((t) => t.remove());
+      try { if (snap.focus && snap.focus.isConnected && snap.focus.focus) snap.focus.focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+    };
+    openTable(); setTableLook(); renderPanel(false);
+
+    set('closeOutside', false);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const coStayed = S.panel === 'table';
+    set('closeOutside', true);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const coClosed = S.panel === null;
+    ok('closeOutside', coStayed && coClosed, JSON.stringify({ coStayed, coClosed }));
+
+    set('closeEscape', false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const ceStayed = S.panel === 'table';
+    set('closeEscape', true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const ceClosed = S.panel === null;
+    ok('closeEscape', ceStayed && ceClosed, JSON.stringify({ ceStayed, ceClosed }));
+
+    set('closeOnPill', false);
+    q('#pill').click();
+    const cpStayed = S.panel === 'table';
+    set('closeOnPill', true);
+    q('#pill').click();
+    const cpClosed = S.panel === null;
+    ok('closeOnPill', cpStayed && cpClosed, JSON.stringify({ cpStayed, cpClosed }));
+
+    closePanel();
+    TSET = { ...base, rememberSection: false }; setTableLook(); S.tsection = null; TSET.lastSection = 'bt';
+    togglePanel('table'); const remOff = q('.di-tab.on').dataset.id; const lastOff = TSET.lastSection;
+    closePanel();
+    TSET = { ...base, rememberSection: true }; setTableLook(); S.tsection = null; TSET.lastSection = 'bt';
+    togglePanel('table'); const remOn = q('.di-tab.on').dataset.id;
+    ok('rememberSection', remOff === 'overview' && lastOff === 'bt' && remOn === 'bt', JSON.stringify({ remOff, lastOff, remOn }));
+
+    S.tsection = 'set';
+    setMany({ scrollMax: 200, scrollKeep: false });
+    let scr = scroll(); scr.scrollTop = 120; const canScroll = scr.scrollHeight > scr.clientHeight;
+    renderPanel(false); const scOff = scroll().scrollTop;
+    setMany({ scrollMax: 200, scrollKeep: true });
+    scr = scroll(); scr.scrollTop = 120; renderPanel(false); const scOn = scroll().scrollTop;
+    ok('scrollKeep', canScroll && scOff === 0 && scOn === 120, JSON.stringify({ canScroll, scOff, scOn }));
+
+    S.tsection = 'overview';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    set('navKeys', false);
+    let at = q('.di-tab.on'); at.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    const keysOff = q('.di-tab.on').dataset.id;
+    set('navKeys', true);
+    at = q('.di-tab.on'); at.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    const keysOn = q('.di-tab.on').dataset.id;
+    ok('navKeys', keysOff === 'overview' && keysOn !== 'overview', JSON.stringify({ keysOff, keysOn }));
+
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    S.tsection = 'set';
+    set('navAutoscroll', false);
+    const navA = nav(); const navOver = navA.scrollWidth > navA.clientWidth; const noAuto = navA.scrollLeft;
+    set('navAutoscroll', true);
+    const autoSc = nav().scrollLeft;
+    ok('navAutoscroll', navOver && noAuto === 0 && autoSc > 0, JSON.stringify({ navOver, noAuto, autoSc }));
+
+    noFreeze(() => {
+      set('sectionAnim', true);
+      const animNormal = gv(q('.di-panel'), 'animationName');
+      applyGeneral({ reducedMotion: true });
+      const rmClass = document.body.classList.contains('rm');
+      const animRm = gv(q('.di-panel'), 'animationName');
+      applyGeneral({ reducedMotion: false });
+      ok('reducedMotion', animNormal === 'diIn' && rmClass && animRm === 'none', JSON.stringify({ animNormal, rmClass, animRm }));
+    });
+
+    restore();
+    return R;
+  })()`);
+  Object.entries(shellBehFacts).forEach(([name, r]) => check('part2 behaviour knob: ' + name, r.pass, r.detail));
+
+  // One new visual state: a clearly customized but deterministic shell, then the
+  // defaults come back. The table-shell-custom baseline is created on first run.
+  const shellCustomSnap = await win.webContents.executeJavaScript(`(() => {
+    const snap = { TSET: JSON.parse(JSON.stringify(TSET)), panel: S.panel, tsection: S.tsection, tedit: S.tedit, last: TSET.lastSection };
+    TSET = { ...TSET, navStyle: 'pills', navActive: 'accent', dockLabels: true, dockActive: 'soft', openAnim: 'fade' };
+    setTableLook();
+    if (S.panel !== 'table') { S.tedit = false; togglePanel('table', null, 'overview'); } else { S.tsection = 'overview'; renderPanel(false); }
+    return snap;
+  })()`);
+  await sleep(SETTLE);
+  checkState('table-shell-custom', await capture(win));
+  await win.webContents.executeJavaScript(`(() => {
+    const snap = ${JSON.stringify(shellCustomSnap)};
+    TSET = snap.TSET; S.tsection = snap.tsection; TSET.lastSection = snap.last; S.tedit = snap.tedit;
+    setTableLook();
+    if (snap.panel === 'table') renderPanel(false); else if (S.panel) closePanel();
+    return true;
+  })()`);
+  await sleep(300);
+
   // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius,
   // and the halo stays fully inside the window with enough headroom for the blur paint
   // (blur extends ~blur px beyond the layout box) in collapsed, two, banner and open states.

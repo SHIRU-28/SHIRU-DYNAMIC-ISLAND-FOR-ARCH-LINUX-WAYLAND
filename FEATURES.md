@@ -59,6 +59,8 @@ screenshots vs test/baseline). `manual:` = needs a real desktop session.
 - Table layout (order, hidden sections, columns, card spacing, saved layouts) is persisted in the settings store. `node --test test/settings.test.js` / manual: restart
 - Columns (1-2), card spacing (4-24 px) and table width (400-640 px) in the settings window's Table section; applied live. `npm test` (table-columns, table-wide + DOM checks, settings-window-table) / manual
 - Media controls, notification actions and middle-click mute still work inside it. manual
+- Dropdown shell customization (60 opt-in options, persisted in the table settings group): sheet surface (radius, padding, width, offsets, border, shadow, tint, accent edge, header/title type), header composition (title, dot, status cluster, gear side/visibility, Customize, collapse, close), nav rail (style, icons, labels, wrap, metrics, active tone, font, keyboard keys, autoscroll, margins), dock (visibility, placement, quick actions, labels, size, spacing, radius, tone, border, shadow, tooltips) and behaviour (scroll height, section animation, speed, open style, outside/Escape/pill close, remember section, scroll keep). `npm test` (harness DOM checks) / manual
+- The settings window controls for those 60 options are pending the settings-window part; the registry already carries every id, range, label and search keyword. manual
 
 ## Panels (single-section views, still available)
 - Media, Notifications, Storage, System, Transfers, Privacy, Bluetooth, Appearance.

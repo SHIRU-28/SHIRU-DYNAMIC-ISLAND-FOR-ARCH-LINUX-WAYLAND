@@ -742,6 +742,56 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-ovtile .sx-flatrow .sx-ico{width:30px;height:30px}
 .di-ovtile .sx-rowbody b{font-size:12.5px}
 .di-ovtile .di-stosum .di-bignum{font-size:21px}
+/* ===== PART 2: dropdown shell / header / nav / dock knobs =====
+   One root custom property per knob, set by setTableLook(); every rule falls
+   back to the shipped value so with the defaults the capsule renders exactly
+   as before (the visual baselines prove it). Non-identity effects (tint,
+   accent border, offset, speed) are class-gated and only appear when the
+   option differs from its default. */
+.di-sheet{border-radius:var(--di-r,40px);max-width:var(--di-maxw,560px);margin-top:var(--di-offy,0px);padding:var(--di-padt,18px) var(--di-padx,18px) var(--di-padb,14px);border-color:rgba(255,255,255,var(--di-ba,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,calc(.09 * var(--di-sh,1))),0 32px 64px -24px rgba(0,0,0,calc(.9 * var(--di-sh,1)))}
+.di-sheet.di-ae{border-color:color-mix(in srgb,var(--accent) var(--di-ae-p,0%),rgba(255,255,255,var(--di-ba,.09)))}
+.di-sheet.di-offx{transform:translateX(var(--di-offx,0px))}
+.di-sheet.di-tint{background:linear-gradient(rgba(255,255,255,var(--di-tint-a,0)),rgba(255,255,255,var(--di-tint-a,0))),linear-gradient(180deg,#040405,#0B0B0F 55%,#070709)}
+.di-sheet.di-speed{--m-fast:calc(140ms * var(--di-speed,1));--m-base:calc(240ms * var(--di-speed,1));--m-slow:calc(400ms * var(--di-speed,1))}
+.di-head{min-height:var(--di-hh,36px)}
+.di-title{font-size:var(--di-ts,17px);font-weight:var(--di-tw,650)}
+.di-nav{gap:var(--di-ngap,3px);padding:var(--di-npad,3px);margin-top:var(--di-nmt,14px);margin-bottom:var(--di-nmb,12px)}
+.di-tab{height:var(--di-nh,28px);border-radius:var(--di-nr,14px);font-size:var(--di-nf,11.5px)}
+.di-scroll{max-height:var(--di-smax,336px)}
+.di-dock{gap:var(--di-dgap,4px);padding:var(--di-dpad,5px);border-radius:var(--di-dr,25px)}
+.di-dockbtn{width:var(--di-dsz,38px);height:var(--di-dsz,38px)}
+.di-dockbtn.has-lb{width:auto;min-width:var(--di-dsz,38px);height:var(--di-dsz,38px);padding:0 12px;gap:6px;display:inline-flex;align-items:center;justify-content:center;border-radius:calc(var(--di-dsz,38px)/2)}
+.di-docklb{font-size:11px;font-weight:600;line-height:1;white-space:nowrap}
+.di-docktop{margin-top:12px}
+/* header content */
+.di-h-noDot .di-dot{display:none}
+.di-h-noTitle .di-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* nav: wrap + visual languages */
+.di-nwrap .di-nav{flex-wrap:wrap;overflow-x:visible}
+.di-ns-underline .di-nav{background:transparent;border-color:transparent;border-radius:0;padding-left:0;padding-right:0}
+.di-ns-underline .di-tab{border-radius:0;padding:0 8px;background:transparent}
+.di-ns-underline .di-tab.on{background:transparent;color:#fff;box-shadow:inset 0 -2px 0 var(--accent)}
+.di-ns-minimal .di-nav{background:transparent;border-color:transparent}
+.di-ns-minimal .di-tab.on{background:rgba(255,255,255,.14);color:#fff}
+.di-ns-pills .di-nav{background:transparent;border-color:transparent}
+.di-ns-pills .di-tab{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.di-ns-pills .di-tab.on{background:#fff;color:#000}
+/* active tones, after the styles so they win at equal specificity */
+.di-na-accent .di-tab.on{background:var(--accent);color:#04120A;box-shadow:none}
+.di-na-soft .di-tab.on{background:rgba(255,255,255,.18);color:#fff;box-shadow:none}
+.di-na-outline .di-tab.on{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+/* dock surface + tone */
+.di-dk-accent .di-dockbtn.on,.di-dk-accent .di-dockbtn[aria-pressed="true"]{background:var(--accent);color:#04120A}
+.di-dk-soft .di-dockbtn.on,.di-dk-soft .di-dockbtn[aria-pressed="true"]{background:rgba(255,255,255,.16);color:#fff}
+.di-dk-noborder .di-dock{border-color:transparent}
+.di-dk-noshadow .di-dock{box-shadow:none}
+/* section entry animation */
+.di-noanim-sec .di-panel{animation:none}
+.di-open-scale .di-panel{animation-name:diInScale}
+.di-open-fade .di-panel{animation-name:diInFade}
+.di-open-none .di-panel{animation:none}
+@keyframes diInScale{from{opacity:0;transform:scale(.96)}}
+@keyframes diInFade{from{opacity:0}}
 </style></head><body>
 <div id="strip"><i><em class="fl"><b></b></em><em class="fg"><b></b></em></i><span>HOVER ZONE</span></div>
 <!-- ISLAND CORE -->
@@ -898,7 +948,7 @@ isl.addEventListener('pointerenter',e=>syncHover(e.clientX,e.clientY));
 document.documentElement.addEventListener('pointerleave',()=>{disarmDwell();if(S.hover){S.hover=false;refresh()}});
 /* click-outside: pressing anywhere off the island closes the open panel (or banner).
    Toasts are exempt so the sim stays drivable. QML: compositor tap-outside region. */
-document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#isl,#strip,#toast'))return;if(S.panel)closePanel();else if(S.banner)dismissBanner()});
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#isl,#strip,#toast'))return;if(S.panel){if(!({...SHELL_DEFAULTS,...TSET}).closeOutside)return;closePanel()}else if(S.banner)dismissBanner()});
 /* ===== TRANSIENT ITEMS ===== */
 function items(){const a=[],m=S.media;
  if(m)a.push({k:'media',cls:m.playing?'':'dim',ac:'#38BDF8',tx:m.title,pct:m.dur?m.pos/m.dur*100:null,h:`<span class="art" style="background:${hc(m.title)}">${artImg(m.art)}</span><span class="tx"></span>${m.playing?'<span class="eq"><i></i><i></i><i></i></span>':''}<button class="mini" data-a="mp" aria-label="Play or pause">${ic(m.playing?'pause':'play',12,'var(--t1)')}</button>${m.dur?'<i class="bar"></i>':''}`,click:()=>togglePanel('table',null,'media')});
@@ -1043,7 +1093,7 @@ const PT={overview:'Overview',sto:'Storage',sys:'System',notif:'Notifications',b
 function togglePanel(n,tr,hl){const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
  if(S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
  clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
- setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({preventScroll:true,focusVisible:true})},50);
+ setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]')||$('#pnc .di-tab.on')||$('#pnc button');f&&f.focus({preventScroll:true,focusVisible:true})},50);
  if(rhl)setTimeout(()=>scrollSec(rhl),60)}
 function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data-sec]')];let from=null;
  cards.forEach(c=>{c.setAttribute('draggable','true');
@@ -1053,7 +1103,7 @@ function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data
   c.addEventListener('drop',e=>{e.preventDefault();const f=from;from=null;cards.forEach(x=>x.classList.remove('drop'));if(f&&c.dataset.sec!==f)moveSec(f,c.dataset.sec)})});
 }
 function scrollSec(id){const el=document.getElementById('sec-'+id);if(el)el.scrollIntoView({block:'start',behavior:S.rm?'auto':'smooth'})}
-function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.hl=null;S.tpage=1;S.muteMenu=false;S.btOpen=0;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.panel=null;S.hl=null;S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
  const tr=S.panelTrigger;S.panelTrigger=null;if(tr)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);setTimeout(showBanner,520)}
 const stag=i=>`style="animation-delay:${Math.min(i,5)*55}ms"`;
 /* shared section primitives: one anatomy for every dropdown body */
@@ -1110,52 +1160,86 @@ const TABLE_SECS=['overview','notif','media','agenda','sto','sys','bt','priv','x
 /* user table layout (persisted in the settings store); [] = built-in order.
    `sections` is the rail's ordered [{ id, hidden }] list: [] = derive it from
    order/hidden (the built-in behaviour), otherwise it wins. */
-let TSET={order:[],hidden:[],sections:[],columns:1,gap:9,width:860,rowHeight:40,pager:true,perPage:0,layouts:{},collapsed:[],lastSection:'',keepOpen:false};
+/* Part 2 shell/header/nav/dock defaults: the renderer's own copy so it keeps
+   working when the settings payload or a test reassignment is missing keys. */
+const SHELL_DEFAULTS={radius:40,padX:18,padT:18,padB:14,maxW:560,offsetY:0,offsetX:0,borderA:9,shadow:100,tint:0,accentEdge:0,headerH:36,titleSize:17,titleWeight:650,headerTitle:true,headerDot:true,headerStatus:'full',headerGear:true,gearSide:'right',headerCustomize:true,headerCollapse:true,headerClose:true,navStyle:'segmented',navIcons:true,navLabels:true,navWrap:false,navGap:3,navPad:3,navHeight:28,navRadius:14,navActive:'white',navFont:11.5,navKeys:true,navAutoscroll:false,navMarginT:14,navMarginB:12,dock:true,dockPos:'bottom',dockFocus:true,dockMute:true,dockAlerts:true,dockSettings:true,dockLabels:false,dockSize:38,dockGap:4,dockPad:5,dockRadius:25,dockActive:'white',dockBorder:true,dockShadow:true,scrollMax:336,sectionAnim:true,animSpeed:100,openAnim:'slide',closeOutside:true,closeEscape:true,closeOnPill:true,rememberSection:true,scrollKeep:true,dockTooltips:true};
+const SHELL_NUMS={radius:[28,48],padX:[8,28],padT:[8,28],padB:[8,28],maxW:[420,680],offsetY:[0,40],offsetX:[-80,80],borderA:[0,40],shadow:[0,100],tint:[0,100],accentEdge:[0,100],headerH:[28,48],titleSize:[12,20],titleWeight:[500,800],navGap:[0,12],navPad:[0,10],navHeight:[22,40],navRadius:[4,20],navFont:[9,15],navMarginT:[0,24],navMarginB:[0,24],dockSize:[28,46],dockGap:[0,10],dockPad:[0,10],dockRadius:[8,30],scrollMax:[200,520],animSpeed:[60,160]};
+const SHELL_ENUMS={headerStatus:['full','time','battery','off'],gearSide:['right','left'],navStyle:['segmented','underline','minimal','pills'],navActive:['white','accent','soft','outline'],dockPos:['bottom','top'],dockActive:['white','accent','soft'],openAnim:['slide','scale','fade','none']};
+const SHELL_BOOLS=['headerTitle','headerDot','headerGear','headerCustomize','headerCollapse','headerClose','navIcons','navLabels','navWrap','navKeys','navAutoscroll','dock','dockFocus','dockMute','dockAlerts','dockSettings','dockLabels','dockBorder','dockShadow','sectionAnim','closeOutside','closeEscape','closeOnPill','rememberSection','scrollKeep','dockTooltips'];
+let TSET={order:[],hidden:[],sections:[],columns:1,gap:9,width:860,rowHeight:40,pager:true,perPage:0,layouts:{},collapsed:[],lastSection:'',keepOpen:false,...SHELL_DEFAULTS};
 const tableTitle=id=>id==='media'?'Media':PT[id]||id;
 const tableOrder=()=>{const o=TSET.order.filter(id=>TABLE_SECS.includes(id));for(const id of TABLE_SECS)if(!o.includes(id))o.push(id);return o};
 const railEntries=()=>TSET.sections&&TSET.sections.length?TSET.sections:tableOrder().map(id=>({id,hidden:TSET.hidden.includes(id)}));
 const tableShown=()=>railEntries().filter(s=>!s.hidden).map(s=>s.id);
-const activeSection=()=>{const ids=tableShown();return ids.includes(S.tsection)?S.tsection:ids.includes(TSET.lastSection)?TSET.lastSection:ids[0]};
+const activeSection=()=>{const ids=tableShown(),T={...SHELL_DEFAULTS,...TSET};return ids.includes(S.tsection)?S.tsection:T.rememberSection&&ids.includes(TSET.lastSection)?TSET.lastSection:ids[0]};
 const RAIL_LABEL={overview:'Overview',notif:'Alerts',media:'Media',agenda:'Agenda',sto:'Storage',sys:'System',bt:'Bluetooth',priv:'Privacy',xf:'Transfers',focus:'Focus',clip:'Clipboard',set:'Appearance'};
 /* paging: perPage 0 = everything on one page */
 const tablePages=()=>!TSET.perPage?1:Math.max(1,Math.ceil(tableShown().length/TSET.perPage));
 const tablePaged=()=>{const l=tableShown();if(!TSET.perPage){S.tpage=1;return l}const n=tablePages(),pg=Math.min(Math.max(1,S.tpage),n);S.tpage=pg;return l.slice((pg-1)*TSET.perPage,pg*TSET.perPage)};
-function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{order:TSET.order,hidden:TSET.hidden,sections:TSET.sections,columns:TSET.columns,gap:TSET.gap,width:TSET.width,rowHeight:TSET.rowHeight,pager:TSET.pager,perPage:TSET.perPage,layouts:TSET.layouts,collapsed:TSET.collapsed,lastSection:TSET.lastSection,keepOpen:TSET.keepOpen}}).catch(()=>{})}
+function saveTable(){const br=window.shiru;if(br&&br.setSettings)br.setSettings({table:{...TSET}}).catch(()=>{})}
 /* after an edit-mode change, fold order/hidden into the complete rail list */
 function syncSections(){TSET.sections=tableOrder().map(id=>({id,hidden:TSET.hidden.includes(id)}));const ids=tableShown();if(S.tsection&&!ids.includes(S.tsection))S.tsection=ids.includes(TSET.lastSection)?TSET.lastSection:(ids[0]||'');if(TSET.lastSection&&!ids.includes(TSET.lastSection))TSET.lastSection=ids[0]||'';}
-function rememberSection(id){const ids=tableShown();const next=ids.includes(id)?id:(ids[0]||'');S.tsection=next;TSET.lastSection=next;saveTable()}
+function rememberSection(id){const T={...SHELL_DEFAULTS,...TSET};const ids=tableShown();const next=ids.includes(id)?id:(ids[0]||'');S.tsection=next;if(T.rememberSection){TSET.lastSection=next;saveTable()}}
 function applyTable(t){if(!t||typeof t!=='object')return;const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
  if(Array.isArray(t.sections)&&t.sections.length){const list=[];for(const x of t.sections){const id=typeof x==='string'?x:x&&typeof x.id==='string'?x.id:'';if(!id||!TABLE_SECS.includes(id)||list.some(s=>s.id===id))continue;list.push({id,hidden:!!(x&&x.hidden)})}for(const id of TABLE_SECS)if(!list.some(s=>s.id===id))list.push({id,hidden:false});
   TSET.sections=list;TSET.order=list.map(s=>s.id);TSET.hidden=list.filter(s=>s.hidden).map(s=>s.id);
  }else{TSET.sections=[];TSET.order=arr(t.order);TSET.hidden=arr(t.hidden)}
  if(Number.isFinite(+t.columns))TSET.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));if(Number.isFinite(+t.gap))TSET.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));
  if(Number.isFinite(+t.rowHeight))TSET.rowHeight=Math.max(28,Math.min(56,Math.round(+t.rowHeight)));if(typeof t.pager==='boolean')TSET.pager=t.pager;if(Number.isFinite(+t.perPage)){const pp=Math.max(0,Math.min(6,Math.round(+t.perPage)));TSET.perPage=pp===1?0:pp}
- TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);TSET.lastSection=typeof t.lastSection==='string'?t.lastSection:'';TSET.keepOpen=t.keepOpen===true;{const ids=tableShown();if(TSET.lastSection&&!ids.includes(TSET.lastSection))TSET.lastSection=ids[0]||'';if(S.tsection&&!ids.includes(S.tsection))S.tsection=ids[0]||''}setTableWidth(t.width);setTableLook();if(S.panel==='table')renderPanel(false)}
+ TSET.layouts=t.layouts&&typeof t.layouts==='object'?t.layouts:{};TSET.collapsed=arr(t.collapsed);TSET.lastSection=typeof t.lastSection==='string'?t.lastSection:'';TSET.keepOpen=t.keepOpen===true;{const ids=tableShown();if(TSET.lastSection&&!ids.includes(TSET.lastSection))TSET.lastSection=ids[0]||'';if(S.tsection&&!ids.includes(S.tsection))S.tsection=ids[0]||''}
+ /* Part 2 knobs: only keys present in the payload, clamped/rounded exactly like settings.js */
+ for(const[k,[lo,hi]]of Object.entries(SHELL_NUMS)){const raw=t[k];if(raw===undefined)continue;const v=typeof raw==='number'?raw:typeof raw==='string'&&raw.trim()!==''?Number(raw):NaN;if(!Number.isFinite(v))continue;const n=Math.max(lo,Math.min(hi,v));TSET[k]=k==='navFont'?Math.round(n*2)/2:k==='titleWeight'?Math.round(n/50)*50:Math.round(n)}
+ for(const[k,allowed]of Object.entries(SHELL_ENUMS)){if(typeof t[k]==='string'&&allowed.includes(t[k]))TSET[k]=t[k]}
+ for(const key of SHELL_BOOLS){if(typeof t[key]==='boolean')TSET[key]=t[key]}
+ setTableWidth(t.width);setTableLook();if(S.panel==='table')renderPanel(false)}
 function setTableWidth(w){if(Number.isFinite(+w))TSET.width=Math.max(400,Math.min(860,Math.round(+w)));document.documentElement.style.setProperty('--table-w',TSET.width+'px')}
-function setTableLook(){document.documentElement.style.setProperty('--row-h',TSET.rowHeight+'px')}
+function setTableLook(){const T={...SHELL_DEFAULTS,...TSET},r=document.documentElement.style;
+ r.setProperty('--row-h',TSET.rowHeight+'px');
+ r.setProperty('--di-r',T.radius+'px');r.setProperty('--di-padx',T.padX+'px');r.setProperty('--di-padt',T.padT+'px');r.setProperty('--di-padb',T.padB+'px');
+ r.setProperty('--di-maxw',T.maxW+'px');r.setProperty('--di-offy',T.offsetY+'px');r.setProperty('--di-offx',T.offsetX+'px');
+ r.setProperty('--di-ba',T.borderA/100);r.setProperty('--di-sh',T.shadow/100);r.setProperty('--di-tint-a',T.tint/100*.08);r.setProperty('--di-ae-p',T.accentEdge+'%');
+ r.setProperty('--di-hh',T.headerH+'px');r.setProperty('--di-ts',T.titleSize+'px');r.setProperty('--di-tw',T.titleWeight);
+ r.setProperty('--di-ngap',T.navGap+'px');r.setProperty('--di-npad',T.navPad+'px');r.setProperty('--di-nh',T.navHeight+'px');r.setProperty('--di-nr',T.navRadius+'px');r.setProperty('--di-nf',T.navFont+'px');r.setProperty('--di-nmt',T.navMarginT+'px');r.setProperty('--di-nmb',T.navMarginB+'px');
+ r.setProperty('--di-dsz',T.dockSize+'px');r.setProperty('--di-dgap',T.dockGap+'px');r.setProperty('--di-dpad',T.dockPad+'px');r.setProperty('--di-dr',T.dockRadius+'px');
+ r.setProperty('--di-smax',T.scrollMax+'px');r.setProperty('--di-speed',T.animSpeed/100)}
+/* Part 2: classes consumed by the PART 2 CSS; only non-default values appear, so
+   the default capsule has no extra classes (and renders exactly as before). */
+function shellClasses(){const T={...SHELL_DEFAULTS,...TSET},c=[];
+ if(!T.headerTitle)c.push('di-h-noTitle');if(!T.headerDot)c.push('di-h-noDot');
+ if(T.navStyle!=='segmented')c.push('di-ns-'+T.navStyle);if(T.navActive!=='white')c.push('di-na-'+T.navActive);if(T.navWrap)c.push('di-nwrap');
+ if(T.dockActive!=='white')c.push('di-dk-'+T.dockActive);if(!T.dockBorder)c.push('di-dk-noborder');if(!T.dockShadow)c.push('di-dk-noshadow');
+ if(T.openAnim!=='slide')c.push('di-open-'+T.openAnim);if(!T.sectionAnim)c.push('di-noanim-sec');
+ if(T.accentEdge>0)c.push('di-ae');if(T.offsetX!==0)c.push('di-offx');if(T.tint>0)c.push('di-tint');if(T.animSpeed!==100)c.push('di-speed');
+ return c.join(' ')}
 function moveSec(from,to){const o=tableOrder(),i=o.indexOf(from),j=o.indexOf(to);if(i<0||j<0||i===j)return;o.splice(i,1);o.splice(j,0,from);TSET.order=o;S.movedSec=from;syncSections();saveTable();renderPanel(false)}
-function headStatus(){
+function headStatus(mode='full'){
  const n=new Date(),hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12});
  const bat=S.sys.hasBattery?`${S.sys.bat}%`:'';
  const wifiOk=S.sys.wifiConnected;
  const btOn=S.bt.on&&S.bt.dev.some(d=>d.connected);
+ if(mode==='off')return '';
+ if(mode==='time')return `<span class="di-hstatus" data-head-status="1" aria-label="Status ${esc(hm)}"><span class="di-hstime">${esc(hm)}</span></span>`;
+ if(mode==='battery')return bat?`<span class="di-hstatus" data-head-status="1" aria-label="Battery ${esc(bat)}"><span class="di-hsbat">${esc(bat)}</span></span>`:'';
  return `<span class="di-hstatus" data-head-status="1" aria-label="Status ${esc(hm)}${bat?`, battery ${esc(bat)}`:''}"><span class="di-hstime">${esc(hm)}</span>${bat?`<span class="di-hssep" aria-hidden="true"></span><span class="di-hsbat">${esc(bat)}</span>`:''}<span class="di-hssep" aria-hidden="true"></span><span class="di-hsicons" aria-hidden="true">${ic(wifiOk?'wifi':'wifix',12,'rgba(255,255,255,.58)')}${ic('bt',12,btOn?'#38BDF8':'rgba(255,255,255,.34)')}</span></span>`;
 }
-function tableBody(){const ed=S.tedit;
- if(!ed){const ids=tableShown();const closeBtn=`<button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button>`;
-   if(!ids.length)return{b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Overview</span></span>${headStatus()}${closeBtn}</div><div class="di-scroll" style="margin-top:12px"><div class="empty"><span class="ei">${ic('sliders',16,'#38BDF8')}</span><span class="et">Every section is hidden</span><span class="eh">Use Customize to bring some back.</span></div></div>`};
+function tableBody(){const ed=S.tedit;const T={...SHELL_DEFAULTS,...TSET};
+ const gearBtn=T.headerGear?`<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button>`:'';
+ const custBtn=T.headerCustomize?`<button class="di-icobtn" data-a="tedit" aria-label="Customize layout" title="Customize layout">${ic('sliders',15)}</button>`:'';
+ const closeBtn=T.headerClose?`<button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button>`:'';
+ if(!ed){const ids=tableShown();
+   if(!ids.length)return{b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Overview</span></span>${headStatus(T.headerStatus)}${closeBtn}</div><div class="di-scroll" style="margin-top:12px"><div class="empty"><span class="ei">${ic('sliders',16,'#38BDF8')}</span><span class="et">Every section is hidden</span><span class="eh">Use Customize to bring some back.</span></div></div>`};
    S.tpage=1;
    const active=activeSection();
    const sec=secBody(active)||{},t=tableTitle(active),co=TSET.collapsed.includes(active);
-   const rail=ids.map(id=>`<button class="di-tab ${id===active?'on':''}" data-a="tsection" data-id="${id}" role="tab" tabindex="${id===active?0:-1}" aria-label="${tableTitle(id)}" aria-selected="${id===active}" aria-controls="tact" title="${tableTitle(id)}"><span class="di-tabic">${ic(SEC_ICON[id]||'bell',14)}</span><span class="di-tablb">${RAIL_LABEL[id]||tableTitle(id)}</span></button>`).join('');
+   const rail=ids.map(id=>{const ico=T.navIcons?`<span class="di-tabic">${ic(SEC_ICON[id]||'bell',14)}</span>`:'';const lb=T.navLabels||!T.navIcons?`<span class="di-tablb">${RAIL_LABEL[id]||tableTitle(id)}</span>`:'';return `<button class="di-tab ${id===active?'on':''}" data-a="tsection" data-id="${id}" role="tab" tabindex="${id===active?0:-1}" aria-label="${tableTitle(id)}" aria-selected="${id===active}" aria-controls="tact" title="${tableTitle(id)}">${ico}${lb}</button>`}).join('');
    const dockActs=[
-    { id:'focus', icon:'timer', label:S.timer?'End focus':'Focus', act:'focusdock', on:!!S.timer, pressed:true },
-    { id:'mute', icon:'moon', label:S.dnd?'Unmute':'Mute', act:'mutetoggle', on:S.dnd, pressed:true },
-    { id:'notif', icon:'bell', label:'Alerts', act:'tsection', on:active==='notif' },
-    { id:'set', icon:'sliders', label:'Settings', act:'tset', on:false }];
-   const dock=dockActs.map(d=>`<button class="di-dockbtn ${d.on?'on':''}" data-a="${d.act}" data-id="${d.id}" aria-label="${d.label}" title="${d.label}"${d.pressed?` aria-pressed="${d.on}"`:''}${d.id==='notif'&&d.on?' aria-current="page"':''}>${ic(d.icon,17)}</button>`).join('');
-   const headActs=`<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="tedit" aria-label="Customize layout" title="Customize layout">${ic('sliders',15)}</button>`;
-   return{x:'',rail:1,b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">${t}</span></span>${headStatus()}<button class="di-collapsebtn" data-a="tcol" data-id="${active}" aria-expanded="${!co}" aria-label="${co?'Expand':'Collapse'} ${t}" title="${co?'Expand':'Collapse'}">${ic('chev',13)}</button>${headActs}${closeBtn}</div><div class="di-nav" role="tablist" aria-label="Sections">${rail}</div><div class="di-scroll"><div class="di-panel" role="tabpanel" aria-labelledby="pnlTitle" id="tact">${co?`<div class="di-collapsed"><span>${t} is collapsed.</span><button class="tb" data-a="tcol" data-id="${active}" style="margin-left:auto">Expand</button></div>`:`<div class="di-secbody" id="sec-${active}">${sec.x?`<div class="di-actions">${sec.x}</div>`:''}${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div><div class="di-dock" role="toolbar" aria-label="Quick actions">${dock}</div>`}}
+    { id:'focus', icon:'timer', label:S.timer?'End focus':'Focus', act:'focusdock', on:!!S.timer, pressed:true, key:'dockFocus' },
+    { id:'mute', icon:'moon', label:S.dnd?'Unmute':'Mute', act:'mutetoggle', on:S.dnd, pressed:true, key:'dockMute' },
+    { id:'notif', icon:'bell', label:'Alerts', act:'tsection', on:active==='notif', key:'dockAlerts' },
+    { id:'set', icon:'sliders', label:'Settings', act:'tset', on:false, key:'dockSettings' }].filter(d=>T[d.key]);
+   const dock=dockActs.map(d=>`<button class="di-dockbtn ${d.on?'on':''}${T.dockLabels?' has-lb':''}" data-a="${d.act}" data-id="${d.id}" aria-label="${d.label}"${T.dockTooltips?` title="${d.label}"`:''}${d.pressed?` aria-pressed="${d.on}"`:''}${d.id==='notif'&&d.on?' aria-current="page"':''}>${ic(d.icon,17)}${T.dockLabels?`<span class="di-docklb">${d.label}</span>`:''}</button>`).join('');
+   const dockEl=T.dock&&dockActs.length?`<div class="di-dock${T.dockPos==='top'?' di-docktop':''}" role="toolbar" aria-label="Quick actions">${dock}</div>`:'';
+   return{x:'',rail:1,b:`<div class="di-head">${T.gearSide==='left'?gearBtn:''}<span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">${t}</span></span>${headStatus(T.headerStatus)}${T.headerCollapse?`<button class="di-collapsebtn" data-a="tcol" data-id="${active}" aria-expanded="${!co}" aria-label="${co?'Expand':'Collapse'} ${t}" title="${co?'Expand':'Collapse'}">${ic('chev',13)}</button>`:''}${T.gearSide==='left'?'':gearBtn}${custBtn}${closeBtn}</div>${T.dockPos==='top'?dockEl:''}<div class="di-nav" role="tablist" aria-label="Sections">${rail}</div><div class="di-scroll"><div class="di-panel" role="tabpanel" aria-labelledby="pnlTitle" id="tact">${co?`<div class="di-collapsed"><span>${t} is collapsed.</span><button class="tb" data-a="tcol" data-id="${active}" style="margin-left:auto">Expand</button></div>`:`<div class="di-secbody" id="sec-${active}">${sec.x?`<div class="di-actions">${sec.x}</div>`:''}${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div>${T.dockPos==='bottom'?dockEl:''}`}}
 
  const cards=tablePaged().map(id=>{const s=secBody(id)||{},t=tableTitle(id),co=TSET.collapsed.includes(id),hidden=TSET.hidden.includes(id);return `<section class="di-editcard tcard ${S.hl===id?'hl':''} ${ed?'edit':''} ${S.movedSec===id?'moved':''}" id="sec-${id}" data-sec="${id}" aria-label="${t} section"><div class="di-edithead thwrap"><span class="di-editgrip" aria-hidden="true" title="Drag to reorder"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/></svg></span><span class="di-editchip" aria-hidden="true">${ic(SEC_ICON[id]||'bell',14)}</span><div class="th di-editname" data-a="tcol" data-id="${id}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}, ${co?'collapsed':'expanded'}"><b class="di-editlabel">${t}</b><i class="chevt ${co?'':'ex'}" aria-hidden="true">${ic('chev',12)}</i></div><span class="di-editstate ${hidden?'off':'on'}">${hidden?'Hidden':'Visible'}</span>${s.x?`<span class="thacts di-editacts">${s.x}</span>`:''}</div>${co?'':`<div class="tcb di-editbody">${s.b||`<div class="empty">${id==='media'?'Nothing playing.':'Nothing here.'}</div>`}</div>`}${ed?`<button class="trem di-editrem" data-a="trem" data-id="${id}" aria-label="Remove ${t}" title="Remove ${t}">${ic('x',10)}</button>`:''}</section>`}).join('');
  const pager=(()=>{const n=tablePages();if(!TSET.pager||n<2)return'';const pg=Math.min(Math.max(1,S.tpage),n);return `<span class="tpager di-editpager" aria-label="Pages">${Array.from({length:n},(_,i)=>`<button class="tpdot ${pg===i+1?'on':''}" data-a="tpage" data-id="${i+1}" aria-label="Page ${i+1}" aria-pressed="${pg===i+1}"></button>`).join('')}</span>`})();
@@ -1163,7 +1247,7 @@ function tableBody(){const ed=S.tedit;
  const chips=ed?`<div class="di-editpalette tchiprow ticons"><span class="ttitle di-editbar-title">Sections</span><div class="di-editpalettechips">${tableOrder().map(id=>{const on=!TSET.hidden.includes(id),t=tableTitle(id);return `<button class="ticon di-editicon ${on?'on':''}" data-a="ttoggle" data-id="${id}" aria-pressed="${on}" aria-label="${t}" title="${t}">${ic(SEC_ICON[id]||'bell',15)}${on?'<i class="tck">✓</i>':''}</button>`}).join('')}</div><span class="tendbtns di-editend"><button class="tround di-editround cancel" data-a="tcancel" aria-label="Cancel layout changes" title="Cancel">${ic('x',13)}</button><button class="tround di-editround ok" data-a="tconfirm" aria-label="Keep layout" title="Save">${ic('check',13)}</button></span></div>`:'';
  const lays=ed?`<div class="di-editlayouts tlayrow"><span class="di-editbar-title">Saved layouts</span><div class="di-editlayoutlist">${Object.keys(TSET.layouts).map(n=>`<span class="tlay di-editlay"><button class="tchip di-editchipbtn lay" data-a="tapply" data-id="${esc(n)}" title="Apply ${esc(n)}">${esc(n)}</button><button class="tchip di-editchipbtn tdel" data-a="tdel" data-id="${esc(n)}" aria-label="Delete layout ${esc(n)}" title="Delete ${esc(n)}">${ic('x',9)}</button></span>`).join('')||`<span class="di-editempty">No saved layouts yet.</span>`}</div><div class="di-editsave"><input class="tinput di-editinput" id="tname" maxlength="24" placeholder="Layout name…" aria-label="Layout name"><button class="tchip di-editchipbtn" data-a="tsave">Save</button><button class="tchip di-editchipbtn" data-a="tdefault">Reset layout</button></div></div>`:'';
  S.movedSec=null;
- return{x:'',b:`<div class="di-head"><span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span>${headStatus()}<button class="di-icobtn" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="di-icobtn" data-a="close" aria-label="Close">${ic('x',15)}</button></div><div class="di-scroll di-editcanvas" style="margin-top:12px;max-height:340px">${toolbar}<div class="di-editgrid tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}</div>`}}
+ return{x:'',b:`<div class="di-head">${T.gearSide==='left'?gearBtn:''}<span class="di-title"><i class="di-dot" aria-hidden="true"></i><span id="pnlTitle">Customize</span></span>${headStatus(T.headerStatus)}${T.gearSide==='left'?'':gearBtn}${closeBtn}</div><div class="di-scroll di-editcanvas" style="margin-top:12px;max-height:340px">${toolbar}<div class="di-editgrid tgrid" style="--tcols:${TSET.columns};--tgap:${TSET.gap}px">${cards}</div>${chips}${lays}</div>`}}
 function body(){const p=S.panel;if(p==='table')return tableBody();return secBody(p)||{b:''}}
 /* APPEARANCE panel: accent swatches, glow intensity, pill opacity; every control applies + persists live */
 function setBody(){
@@ -1216,25 +1300,28 @@ const eta=v=>{const h=Math.max(.2,lowb(v)/100*(ETA[v.t]||10));return h<1?(h*60|0
 function insChip(v){const m=lowb(v),hr=v.rssi<0,[t,c]=m<=20?['Charge soon: '+(v.t==='earbuds'?(v.l<v.r?'left bud ':'right bud ')+'at ':'')+m+'%','#EF4444']:hr&&v.rssi<=-72?['Weak signal: move closer to avoid dropouts','#38BDF8']:v.t==='earbuds'&&v.l>=0&&v.r>=0&&Math.abs(v.l-v.r)>=15?['One bud is draining faster than the other','#38BDF8']:hr?['All good: stable connection','#38BDF8']:['Connected · battery '+m+'%','#38BDF8'];return `<div class="in" style="--c:${c}">${t}</div>`}
 S.dr=(window.shiru&&window.shiru.onStorageState)?[]:[{id:'root',n:'System',m:'/',t:'NVMe',tot:512,used:318,on:1},{id:'home',n:'Home',m:'/home',t:'NVMe',tot:1000,used:742,on:1},{id:'games',n:'Games',m:'/mnt/games',t:'SATA SSD',tot:2000,used:1290,on:1},{id:'usb',n:'USB Drive',m:'/run/media/usb',t:'USB 3.0',tot:128,used:96,on:0}];
 let psig='';
-function renderPanel(first,switching){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?($('#pnc .di-scroll')||$('#pnc .pb')):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:S.panel==='table'?(S.tedit?'Customize':tableTitle(activeSection())):PT[S.panel]||'Transfers';
+function renderPanel(first,switching){if(!S.panel)return;const T={...SHELL_DEFAULTS,...TSET};if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?($('#pnc .di-scroll')||$('#pnc .pb')):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:S.panel==='table'?(S.tedit?'Customize':tableTitle(activeSection())):PT[S.panel]||'Transfers';
  const h0=$('#pill').offsetHeight;
  const isTbl=S.panel==='table';
- $('#pnc').innerHTML=isTbl?`<div class="pw di-pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet ${S.tedit?'di-sheet-edit':''}">${b.b}</div></div>`:`<div class="pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet di-sheet-plain"><div class="ph"><span class="pht"><i class="phm" aria-hidden="true"></i><b id="pnlTitle">${t}</b></span><span class="pha">${headStatus()}${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',15)}</button></span></div><div class="pb">${b.b}</div></div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
- if(!first&&sc){const nb=$('#pnc .di-scroll')||$('#pnc .pb');if(nb)nb.scrollTop=sc}
+ $('#pnc').innerHTML=isTbl?`<div class="pw di-pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet ${S.tedit?'di-sheet-edit':''} ${shellClasses()}">${b.b}</div></div>`:`<div class="pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet di-sheet-plain"><div class="ph"><span class="pht"><i class="phm" aria-hidden="true"></i><b id="pnlTitle">${t}</b></span><span class="pha">${headStatus()}${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',15)}</button></span></div><div class="pb">${b.b}</div></div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
+ if(!first&&sc&&T.scrollKeep){const nb=$('#pnc .di-scroll')||$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));if(S.panel==='table'&&S.tedit)wireTable();
  /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows).
     Deliberate exception to the compositor-only rule: the pill's own height is animated, one bounded
     morph per panel render, fully reduced-motion gated. Tokens: --m-morph / --e-morph. */
  if(!S.rm&&(switching||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4){const mc=getComputedStyle(document.documentElement);$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:mc.getPropertyValue('--m-morph').trim()||'340ms',easing:mc.getPropertyValue('--e-morph').trim()||'cubic-bezier(.32,.72,.24,1)'})}}
- if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}}
+ if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}
+ /* navAutoscroll last: the focus restore above may scroll the rail, so keep
+    the active tab in view as the final word (inside .di-nav only) */
+ if(isTbl&&T.navAutoscroll){const nav=$('#pnc .di-nav'),at=nav&&nav.querySelector('.di-tab.on');if(nav&&at){const nr=nav.getBoundingClientRect(),ar=at.getBoundingClientRect();if(ar.left<nr.left||ar.right>nr.right){const max=nav.scrollWidth-nav.clientWidth,d=ar.left<nr.left?ar.left-nr.left:ar.right-nr.right;nav.scrollLeft=Math.max(0,Math.min(max,nav.scrollLeft+d))}}}}
 const sig=()=>JSON.stringify([S.panel,S.hist.map(n=>[n.id,n.app,n.title,n.body,n.u,n.acts&&n.acts.join(','),n.count,n.t]),S.bt.on,S.bt.dev.map(d=>[d.id,d.n,d.t,d.l,d.r,d.c,d.b,d.rssi,d.codec,d.fw,d.since,d.mac]),S.xf.map(x=>[x.id,x.name,x.kind,x.st,x.pct,x.sizeMB,!!x.dl]),S.over.map(o=>[o.k,o.tx,o.pv,o.pct,o.h]),S.media?[S.media.title,S.media.artist,S.media.dur,S.media.playing,S.media.art]:null,S.pv.mic,S.pv.cam,S.pv.scr,S.dnd,S.muteMenu,S.btOpen,S.sys.bat,S.sys.chg,S.dr.filter(x=>x.on).map(x=>x.id),S.cal.map(e=>[e.start,e.summary,e.allDay]),S.calPath,S.calErr,S.clip.map(c=>[c.id,c.text,c.ts]),S.smon.cpu,S.smon.mem,S.smon.usedMB,S.smon.totalMB,S.smon.rx,S.smon.tx,S.clipOn,S.smonOn,S.timer?[S.timer.end,S.timer.tot,S.timer.held]:null,S.sys.etaSec,S.sys.hasBattery,S.sys.wifiConnected,S.sys.wifiSsid,S.sys.wifiSignal,S.sys.vpnConnected,S.sys.vpnName]);
-function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const hs=document.querySelector('[data-head-status]');if(hs){const h=headStatus();if(hs.outerHTML!==h)hs.outerHTML=h}const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.timer){const fl=$('#focusleft'),fb=$('#focusbar'),left=Math.max(0,S.timer.end-now());if(fl)fl.textContent=mmss(Math.ceil(left/1000));if(fb)fb.style.width=(1-left/S.timer.tot)*100+'%'}if(S.panel==='sto'||S.panel==='table')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));document.querySelectorAll('[data-rel]').forEach(e=>e.textContent=rel(+e.dataset.rel));
+function patchPanel(){if(!S.panel)return;if(sig()!==psig)return renderPanel(false);const hs=document.querySelector('[data-head-status]');if(hs){const h=headStatus(S.panel==='table'?TSET.headerStatus:'full');if(hs.outerHTML!==h)hs.outerHTML=h}const ml=$('#mleft');if(ml)ml.textContent=mleft();if(S.timer){const fl=$('#focusleft'),fb=$('#focusbar'),left=Math.max(0,S.timer.end-now());if(fl)fl.textContent=mmss(Math.ceil(left/1000));if(fb)fb.style.width=(1-left/S.timer.tot)*100+'%'}if(S.panel==='sto'||S.panel==='table')patchStorage();document.querySelectorAll('[data-since]').forEach(e=>e.textContent=ago(+e.dataset.since));document.querySelectorAll('[data-rel]').forEach(e=>e.textContent=rel(+e.dataset.rel));
  S.xf.forEach(x=>{const e=$(`#pnc [data-pct="${x.id}"]`);if(e&&x.st==='run')e.textContent=x.pct==null?((x.sizeMB!=null?x.sizeMB:'')+' MB'):(x.pct|0)+'%';const xb=$(`#pnc [data-xbar="${x.id}"]`);if(xb&&x.st==='run'&&x.pct!=null)xb.style.width=Math.min(100,x.pct)+'%'});
  if(S.media&&S.media.dur&&(S.panel==='media'||S.panel==='table'))paintSeek()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.panel)closePanel();else if(S.banner)dismissBanner();return}if(!S.panel)return;
+document.addEventListener('keydown',e=>{const T={...SHELL_DEFAULTS,...TSET};if(e.key==='Escape'){if(S.panel){if(!T.closeEscape)return;closePanel()}else if(S.banner)dismissBanner();return}if(!S.panel)return;
  const ae=document.activeElement,k=ae&&ae.dataset&&ae.dataset.a;
   /* tab pattern: arrows move between the dropdown's rail tabs and activate them */
-  if(ae&&ae.classList&&ae.classList.contains('di-tab')&&(e.key==='ArrowDown'||e.key==='ArrowRight'||e.key==='ArrowUp'||e.key==='ArrowLeft'||e.key==='Home'||e.key==='End')){
+  if(T.navKeys&&ae&&ae.classList&&ae.classList.contains('di-tab')&&(e.key==='ArrowDown'||e.key==='ArrowRight'||e.key==='ArrowUp'||e.key==='ArrowLeft'||e.key==='Home'||e.key==='End')){
    e.preventDefault();
    const tabs=[...document.querySelectorAll('.di-tab')],i=tabs.indexOf(ae),next=e.key==='Home'?tabs[0]:e.key==='End'?tabs[tabs.length-1]:tabs[(i+((e.key==='ArrowDown'||e.key==='ArrowRight')?1:-1)+tabs.length)%tabs.length];
    if(next){next.focus({focusVisible:true});next.click()}
@@ -1261,7 +1348,7 @@ isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dat
   disc:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'disconnect',id:id});else rmDev(+id)},conn:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'connect',id:id});else{const d=S.bt.dev.find(x=>x.id===id);if(d){d.connected=true;refresh()}}},adapter:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'adapter',value:!S.bt.on});else{S.bt.on=!S.bt.on;refresh()}},cancel:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'cancel',id:+id});else{S.xf=S.xf.filter(x=>x.id!=id);refresh()}},open:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'open',id:+id});else log('open file')}}[a]||(()=>0))();return}
  const p=e.target.closest('.pl[data-k]');if(p&&S.map[p.dataset.k]&&S.map[p.dataset.k].click){S.map[p.dataset.k].click();return}
  /* left click on the pill itself opens the one table; clicks inside the panel or banner keep their own behaviour */
- if(!e.target.closest('#pnc')&&!e.target.closest('#ban'))togglePanel('table')});
+ if(!e.target.closest('#pnc')&&!e.target.closest('#ban')){if(!({...SHELL_DEFAULTS,...TSET}).closeOnPill&&S.panel==='table')return;togglePanel('table')}});
 isl.addEventListener('wheel',e=>{if(e.target.closest('#pnc,#ban')||S.panel||S.banner)return;e.preventDefault();cycleFace()},{passive:false});
 $('#bell').addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
 $('#bell').addEventListener('auxclick',e=>{if(e.button===1)S.dnd?unmute():setMute(0)});

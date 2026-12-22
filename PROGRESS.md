@@ -3,6 +3,55 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## Part 2 - dropdown shell / nav / dock customization (2026-12-22)
+Sixty opt-in settings on the unified dropdown shell, every default reproducing
+the shipped look: sheet surface (radius, padding, max width, offsets, border
+alpha, shadow, surface tint, accent edge, header height, title size/weight),
+header composition (title, accent dot, status cluster mode, gear visibility and
+side, Customize, collapse, close), the segmented navigation (visual style,
+icons, labels, wrap, gap/padding/height/radius, active tone, font size,
+Arrow/Home/End keys, autoscroll, margins), the dock (visibility, top/bottom
+placement, which quick actions, labels, size, gap, padding, radius, active tone,
+border, shadow, tooltips) and behaviour (scroll height, section animation,
+animation speed, open animation, outside-click/Escape/pill closes, remember
+section, keep scroll).
+- Schema: 60 keys in the `table` group of settings.js with clamps, enum
+  fallbacks and boolean validation; 60 registry entries (ids, labels,
+  descriptions, ranges, options and search keywords) in settings-registry.js.
+- Renderer: SHELL_DEFAULTS mirror (a missing payload key falls back), the
+  applyTable clamps, saveTable persists the whole table group, setTableLook
+  drives the --di-* root variables, shellClasses() gates the CSS variants, and
+  tableBody/renderPanel/patchPanel plus the click, Escape and outside-pointer
+  handlers honour the composition and behaviour options.
+- Settings window handoff (Part 5 owner): settings-window/index.html does not
+  render the table registry section yet; it only renders the appearance and pill
+  sections from settings-registry.js. To expose the 60 shell options:
+  add a mount inside the Table section and render only the new `table.*`
+  registry ids (skip columns/perPage/width/gap - already hard-coded rows);
+  fix `controlHTML` for hookless entries (the select branch dereferences
+  `s.hook.attr` - 7 table selects have no hook - and sliders share
+  `data-v=""`, so namespace the value keys as `table.<key>`); add a paint
+  function from `s.table` in `applyAll()` and one delegated input/change
+  listener writing `bridge.setSettings({table:{<key>:value}})` (the store
+  deep-merges, so siblings survive); add a shell reset using each registry
+  entry's `default` (`#tablelookreset` only covers columns/gap/rowHeight/
+  pager/sections), and teach the no-bridge `#doreset` fallback the new keys.
+  Import/export/reset already round-trip every key through the store.
+- Ruling: the V2 notes say the gear is top-left, but the shipped capsule header
+  places it on the right. `gearSide` defaults to right (no regression) and left
+  is an option. Recorded in DESIGN_DECISIONS.md.
+- Tests: settings/registry unit tests, harness DOM checks for every option,
+  harness visual states unchanged, and a throwaway 60-option probe.
+
+## Coordination note (2026-12-22, Part 2 loop)
+While this loop ran, other sessions wrote uncommitted work into the shared
+`.autonomous/worktree`. None of it was committed here: the loop continued in
+its own worktree `.autonomous/worktree-p2` on branch `autonomous/part2-shell`
+(after the project's one-writer-per-worktree rule). The foreign settings
+schema that had landed in settings.js/settings.test.js was preserved at
+`/tmp/opencode/settings-combined.{js,patch}` and
+`/tmp/opencode/settings.test.combined.js` before it was separated out.
+
 ## macOS capsule redesign + dropdown quality pass (2026-12-22)
 From-scratch dropdown redesign inspired by the macOS Dynamic Island:
 design spec (62fbc53 in DESIGN_DECISIONS.md), black capsule shell with

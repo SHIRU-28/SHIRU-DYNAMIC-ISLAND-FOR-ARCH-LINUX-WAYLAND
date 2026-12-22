@@ -83,6 +83,28 @@ Ambiguous choices in this project and why they went the way they did.
 - **Contrast:** `--t3` is `.56` alpha so 11 px text on `--surf2` reaches
   WCAG AA; the Light theme overrides surface/border tokens with dark tints.
 
+## Dropdown shell customization (Part 2)
+- **All 60 shell/header/nav/dock options live in the `table` settings group.**
+  They describe the dropdown, which is the table view, and `table` is already the
+  group the renderer persists as one unit (`saveTable` sends the whole group).
+- **Defaults must reproduce the shipped look exactly.** Every option is opt-in,
+  which is why the visual baselines did not move.
+- **Gear side:** the V2 interaction notes say the settings gear is top-left, but
+  the shipped capsule header places it in the right-hand action cluster.
+  `gearSide` defaults to `right` so nothing regresses; `left` is the opt-in that
+  matches the note.
+- **Dock radius is a pixel value (25 default), not 999px.** At the default 38px
+  buttons + 5px padding that is the same capsule, and a slider can express it.
+- **Nav radius applies to the tabs (14 = capsule at the default 28px height).**
+  The nav container keeps its own capsule radius.
+- **navAutoscroll defaults off.** At the default width the rail overflows, so an
+  auto-scrolling default would have changed the shipped screenshots. When it is
+  on it runs after the focus restore, so restoring focus cannot undo it.
+- **navLabels/navIcons fall back:** when both are off the label is shown, so a
+  tab is never empty.
+- **Header status modes** keep `#pnlTitle` in the DOM even when the title is
+  hidden, because the tabpanel's aria-labelledby points at it.
+
 ## Test harness
 - `test/run-tests.js` runs the renderer offscreen with the real HTML/CSS and
   mock data (no `window.shiru`), freezes the clock, seeded random, CSS

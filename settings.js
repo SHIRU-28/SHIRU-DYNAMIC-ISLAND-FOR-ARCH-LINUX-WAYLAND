@@ -71,6 +71,66 @@ const DEFAULTS = Object.freeze({
     rowHeight: 40, // 28..56 px row height in the table
     pager: true, // show the page dots when the table is paged
     sections: Object.freeze([]), // [{ id, hidden }] rail order + visibility; [] = built-in order
+    radius: 40, // 28..48 px sheet corner radius
+    padX: 18, // 8..28 px sheet horizontal padding
+    padT: 18, // 8..28 px sheet top padding
+    padB: 14, // 8..28 px sheet bottom padding
+    maxW: 560, // 420..680 px sheet max width
+    offsetY: 0, // 0..40 px gap under the pill
+    offsetX: 0, // -80..80 px sheet shift
+    borderA: 9, // 0..40 % sheet border alpha
+    shadow: 100, // 0..100 % sheet drop-shadow strength
+    tint: 0, // 0..100 % white surface lift
+    accentEdge: 0, // 0..100 % accent mixed into the border
+    headerH: 36, // 28..48 px header min height
+    titleSize: 17, // 12..20 px header title
+    titleWeight: 650, // 500..800, step 50
+    headerTitle: true, // show the header title (kept for aria when false)
+    headerDot: true, // accent dot before the title
+    headerStatus: 'full', // full | time | battery | off
+    headerGear: true,
+    gearSide: 'right', // right | left
+    headerCustomize: true,
+    headerCollapse: true,
+    headerClose: true,
+    navStyle: 'segmented', // segmented | underline | minimal | pills
+    navIcons: true,
+    navLabels: true,
+    navWrap: false, // wrap tabs instead of scrolling
+    navGap: 3, // 0..12 px
+    navPad: 3, // 0..10 px
+    navHeight: 28, // 22..40 px
+    navRadius: 14, // 4..20 px
+    navActive: 'white', // white | accent | soft | outline
+    navFont: 11.5, // 9..15 px, step .5
+    navKeys: true, // arrow/home/end move + activate tabs
+    navAutoscroll: false, // keep the active tab in view
+    navMarginT: 14, // 0..24 px
+    navMarginB: 12, // 0..24 px
+    dock: true, // show the bottom dock
+    dockPos: 'bottom', // bottom | top
+    dockFocus: true,
+    dockMute: true,
+    dockAlerts: true,
+    dockSettings: true,
+    dockLabels: false,
+    dockSize: 38, // 28..46 px
+    dockGap: 4, // 0..10 px
+    dockPad: 5, // 0..10 px
+    dockRadius: 25, // 8..30 px
+    dockActive: 'white', // white | accent | soft
+    dockBorder: true,
+    dockShadow: true,
+    scrollMax: 336, // 200..520 px
+    sectionAnim: true,
+    animSpeed: 100, // 60..160 %
+    openAnim: 'slide', // slide | scale | fade | none
+    closeOutside: true,
+    closeEscape: true,
+    closeOnPill: true,
+    rememberSection: true,
+    scrollKeep: true,
+    dockTooltips: true,
   }),
 });
 
@@ -303,6 +363,63 @@ function normalize(raw) {
     }
   }
 
+  /* Part 2 shell/header/nav/dock knobs: numbers clamp to the registry ranges
+     and round to their step, booleans fall back when not a boolean and enums
+     keep the default on an unknown value. */
+  const SHELL_NUMS = {
+    radius: [28, 48],
+    padX: [8, 28],
+    padT: [8, 28],
+    padB: [8, 28],
+    maxW: [420, 680],
+    offsetY: [0, 40],
+    offsetX: [-80, 80],
+    borderA: [0, 40],
+    shadow: [0, 100],
+    tint: [0, 100],
+    accentEdge: [0, 100],
+    headerH: [28, 48],
+    titleSize: [12, 20],
+    titleWeight: [500, 800],
+    navGap: [0, 12],
+    navPad: [0, 10],
+    navHeight: [22, 40],
+    navRadius: [4, 20],
+    navFont: [9, 15],
+    navMarginT: [0, 24],
+    navMarginB: [0, 24],
+    dockSize: [28, 46],
+    dockGap: [0, 10],
+    dockPad: [0, 10],
+    dockRadius: [8, 30],
+    scrollMax: [200, 520],
+    animSpeed: [60, 160],
+  };
+  for (const [k, [lo, hi]] of Object.entries(SHELL_NUMS)) {
+    const n = num(tb[k], lo, hi, 'table.' + k);
+    if (n === undefined) continue;
+    if (k === 'navFont') value.table[k] = Math.round(n * 2) / 2;
+    else if (k === 'titleWeight') value.table[k] = Math.round(n / 50) * 50;
+    else value.table[k] = Math.round(n);
+  }
+  const SHELL_ENUMS = {
+    headerStatus: ['full', 'time', 'battery', 'off'],
+    gearSide: ['right', 'left'],
+    navStyle: ['segmented', 'underline', 'minimal', 'pills'],
+    navActive: ['white', 'accent', 'soft', 'outline'],
+    dockPos: ['bottom', 'top'],
+    dockActive: ['white', 'accent', 'soft'],
+    openAnim: ['slide', 'scale', 'fade', 'none'],
+  };
+  for (const [k, allowed] of Object.entries(SHELL_ENUMS)) {
+    if (tb[k] === undefined) continue;
+    if (typeof tb[k] === 'string' && allowed.includes(tb[k])) value.table[k] = tb[k];
+    else warnings.push(`table.${k} ${show(tb[k])} is not one of ${allowed.join('/')}; using default`);
+  }
+  for (const key of ['headerTitle', 'headerDot', 'headerGear', 'headerCustomize', 'headerCollapse', 'headerClose', 'navIcons', 'navLabels', 'navWrap', 'navKeys', 'navAutoscroll', 'dock', 'dockFocus', 'dockMute', 'dockAlerts', 'dockSettings', 'dockLabels', 'dockBorder', 'dockShadow', 'sectionAnim', 'closeOutside', 'closeEscape', 'closeOnPill', 'rememberSection', 'scrollKeep', 'dockTooltips']) {
+    const b = bool(tb[key], 'table.' + key);
+    if (b !== undefined) value.table[key] = b;
+  }
   const nt = group('notifications');
   const dnd = bool(nt.dnd, 'notifications.dnd');
   if (dnd !== undefined) value.notifications.dnd = dnd;
