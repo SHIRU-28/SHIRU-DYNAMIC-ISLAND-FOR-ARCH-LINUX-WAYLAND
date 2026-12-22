@@ -10,7 +10,9 @@ const crypto = require('crypto');
 const { ipcMain } = require('electron');
 
 const execFileP = promisify(execFile);
-const POLL_MS = 30 * 60 * 1000;
+const DEFAULT_POLL_MS = 30 * 60 * 1000;
+let pollMs = DEFAULT_POLL_MS;   // system.updateCheck (hours), wired by configure()
+let channel = 'stable';         // advanced.updateChannel: stable = repos, beta = repos + AUR
 
 let wc = null;
 let started = false;
@@ -39,15 +41,39 @@ function push (state) {
   }
 }
 
+/* The beta channel also counts AUR updates through an installed helper.
+   Returns null when no helper exists (the UI gets a note, never fake rows). */
+async function aurUpdates () {
+  for (const helper of ['paru', 'yay']) {
+    try {
+      const { stdout } = await execFileP(helper, ['-Qua'], { timeout: 60000, env: { ...process.env, LC_ALL: 'C' } });
+      return stdout.split('\n').map(l => l.trim()).filter(Boolean);
+    } catch (e) {
+      if (e && e.code === 'ENOENT') continue;
+      const out = String((e && e.stdout) || '').split('\n').map(l => l.trim()).filter(Boolean);
+      if (out.length) return out;
+      return [];
+    }
+  }
+  return null;
+}
+
 async function check () {
   if (inFlight) return;
   inFlight = true;
   try {
     const { stdout } = await execFileP('checkupdates', [], { timeout: 60000, env: { ...process.env, LC_ALL: 'C' } });
-    const lines = stdout.split('\n').map(l => l.trim()).filter(Boolean).sort();
+    let lines = stdout.split('\n').map(l => l.trim()).filter(Boolean);
+    let note = '';
+    if (channel === 'beta') {
+      const aur = await aurUpdates();
+      if (aur) lines = lines.concat(aur.map(l => 'aur:' + l));
+      else note = 'no AUR helper (paru/yay) for the beta channel';
+    }
+    lines.sort();
     const hash = lines.length ? crypto.createHash('md5').update(lines.join('\n')).digest('hex') : '';
-    push({ count: lines.length, hash });
-    log('updates:', lines.length, hash ? hash.slice(0, 8) : '(none)');
+    push({ count: lines.length, hash, channel, error: note });
+    log('updates:', lines.length, hash ? hash.slice(0, 8) : '(none)', channel);
   } catch (e) {
     try {
       if (e && e.code === 'ENOENT') {
@@ -61,7 +87,9 @@ async function check () {
           push({ count: lines.length, hash });
           log('updates (exit ' + (e && e.code) + '):', lines.length, hash.slice(0, 8));
         } else {
-          push({ count: 0, hash: '' });
+          /* An honest error state instead of a fake "0 updates": the UI can
+             show 'update check unavailable' and the next success clears it. */
+          push({ count: 0, hash: '', channel, error: String((e && e.message) || e).slice(0, 120) });
           log('checkupdates: no updates (' + String((e && e.message) || e).slice(0, 80) + ')');
         }
       }
@@ -69,7 +97,7 @@ async function check () {
       log('check failed:', (e2 && e2.message) || e2);
     }
     /* A failed check must never leave a stale count on screen. */
-    if (e && e.code === 'ENOENT') push({ count: 0, hash: '' });
+    if (e && e.code === 'ENOENT') push({ count: 0, hash: '', channel, error: 'checkupdates unavailable' });
   } finally {
     inFlight = false;
   }
@@ -79,8 +107,26 @@ function startTimer () {
   if (timer) return;
   timer = setInterval(() => {
     check().catch(e => log('check failed:', (e && e.message) || e));
-  }, POLL_MS);
+  }, pollMs);
   if (timer.unref) timer.unref();
+}
+
+// Called by main with the current settings (start + every settings change).
+// system.updateCheck is in hours (1..168) and now drives the poll; its declared
+// default of 24h replaces the old hardcoded 30 min (DEFAULT_POLL_MS is only the
+// fallback for a missing/invalid value).
+function configure (settings) {
+  const raw = settings && settings.system && Number(settings.system.updateCheck);
+  const next = Number.isFinite(raw) && raw > 0 ? Math.round(raw * 60 * 60 * 1000) : DEFAULT_POLL_MS;
+  const ch = settings && settings.advanced && settings.advanced.updateChannel;
+  const nextChannel = ch === 'beta' ? 'beta' : 'stable';
+  if (next === pollMs && nextChannel === channel) return;
+  pollMs = next;
+  const channelChanged = nextChannel !== channel;
+  channel = nextChannel;
+  if (timer) { clearInterval(timer); timer = null; startTimer(); }
+  // a channel switch re-checks right away instead of waiting for the next poll
+  if (channelChanged && started) check().catch(e => log('check failed:', (e && e.message) || e));
 }
 
 function init (webContents) {
@@ -118,4 +164,4 @@ function stop () {
   if (timer) { clearInterval(timer); timer = null; }
 }
 
-module.exports = { init, stop };
+module.exports = { init, configure, stop };

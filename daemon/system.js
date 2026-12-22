@@ -8,6 +8,8 @@
 const dbus = require('dbus-next');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const fs = require('fs');
+const os = require('os');
 
 const execFileP = promisify(execFile);
 const ENV = { ...process.env, LC_ALL: 'C' };
@@ -23,7 +25,16 @@ const state = {
   wifiSsid: '',
   wifiSignal: 0,
   vpnConnected: false,
-  vpnName: ''
+  vpnName: '',
+  /* Static machine facts + cheap /proc reads, refreshed every tick so the
+     System panel's kernel/uptime/load/swap/temperature rows show real data
+     (system.showKernel, showUptime, showLoad, showSwap, showTemp, tempUnit). */
+  kernel: '',
+  uptimeSec: 0,
+  load1: 0,
+  swapPct: 0,
+  swapTotalMB: 0,
+  cpuTemp: 0     // Celsius; 0 = no sensor (the UI hides the row)
 };
 
 let wc = null;
@@ -36,7 +47,8 @@ let batteryProps = null;     // Properties proxy for the current battery
 let batteryHandler = null;   // its PropertiesChanged listener (removed on re-enumerate)
 let tickCount = 0;
 let nmDebounce = 0;
-let tickTimer = null;       // 2s fallback poll (cleared on shutdown)
+let tickTimer = null;       // fallback poll (cleared on shutdown)
+let pollMs = 2000;          // system.pollInterval, wired by configure()
 let nmProps = null;         // NetworkManager Properties proxy (cleared on shutdown)
 let ticking = false;
 let enumerating = false;
@@ -230,6 +242,48 @@ async function setupNetwork () {
   }
 }
 
+/* Reads the small system facts the System panel can show. Every source is
+   best-effort: a missing file keeps the last value instead of faking one. */
+function readSystemFacts () {
+  try {
+    if (!state.kernel) state.kernel = os.release();
+    state.uptimeSec = Math.round(os.uptime());
+    state.load1 = Math.round(os.loadavg()[0] * 100) / 100;
+  } catch (e) {}
+  try {
+    const m = {};
+    for (const l of fs.readFileSync('/proc/meminfo', 'utf8').split('\n')) {
+      const i = l.indexOf(':');
+      if (i > 0) m[l.slice(0, i)] = parseInt(l.slice(i + 1), 10) || 0;
+    }
+    const total = m.SwapTotal || 0;
+    state.swapTotalMB = Math.round(total / 1024);
+    state.swapPct = total ? Math.round(((total - (m.SwapFree || 0)) / total) * 100) : 0;
+  } catch (e) {}
+  state.cpuTemp = readMaxTemp();
+}
+
+// Hottest hwmon temperature in Celsius (0 when no sensor is present).
+// `root` is injectable so the unit test can use a fake sysfs tree.
+function readMaxTemp (root) {
+  const base = root || '/sys/class/hwmon';
+  let max = 0;
+  try {
+    for (const h of fs.readdirSync(base)) {
+      let files = [];
+      try { files = fs.readdirSync(base + '/' + h); } catch (e) { continue; }
+      for (const f of files) {
+        if (!/^temp\d+_input$/.test(f)) continue;
+        try {
+          const v = parseInt(fs.readFileSync(base + '/' + h + '/' + f, 'utf8'), 10);
+          if (Number.isFinite(v) && Math.round(v / 1000) > max) max = Math.round(v / 1000);
+        } catch (e) {}
+      }
+    }
+  } catch (e) {}
+  return max;
+}
+
 async function tick () {
   if (ticking) return;
   ticking = true;
@@ -238,8 +292,9 @@ async function tick () {
     if (tickCount % 15 === 0) await readNetwork();        // 30s fallback (signals are the fast path)
     if (tickCount % 8 === 0) {
       if (upower && !batteryPath) await enumerateBattery(); // best-effort retry after a missing/failed source
-      else await readBattery();                             // 16s fallback (PropertiesChanged is immediate)
+      else await readBattery();                             // fallback (PropertiesChanged is immediate)
     }
+    readSystemFacts();
     pushState();
   } catch (e) {
     logOnce('tick', 'tick failed:', e && e.message);
@@ -261,6 +316,10 @@ function init (webContents) {
     bus = dbus.systemBus();
   } catch (e) {
     logOnce('bus', 'system bus unavailable:', e.message);
+    /* /proc and hwmon facts do not need the bus: keep the fallback poll and
+       the kernel/uptime/load/swap/temperature rows alive. */
+    startTick();
+    readSystemFacts();
     pushState();   // defaults: no battery, no wifi/vpn
     return;
   }
@@ -278,10 +337,27 @@ function init (webContents) {
     pushState();
   });
 
-  tickTimer = setInterval(() => { tick().catch(e => logOnce('tick', 'tick failed:', e && e.message)); }, 2000);
-  if (tickTimer.unref) tickTimer.unref();
+  startTick();
   tick().catch(e => logOnce('tick', 'tick failed:', e && e.message));
 }
+
+// (Re)starts the fallback poll at the configured interval.
+function startTick () {
+  if (tickTimer) clearInterval(tickTimer);
+  tickTimer = setInterval(() => { tick().catch(e => logOnce('tick', 'tick failed:', e && e.message)); }, pollMs);
+  if (tickTimer.unref) tickTimer.unref();
+}
+
+// Called by main with the current settings (start + every settings change).
+function configure (settings) {
+  const raw = settings && settings.system && Number(settings.system.pollInterval);
+  const next = Number.isFinite(raw) ? Math.max(500, Math.min(5000, Math.round(raw))) : 2000;
+  if (next === pollMs) return;
+  pollMs = next;
+  if (started) startTick();
+}
+
+
 
 /* Shutdown cleanup (idempotent): stop the poll + debounce, drop every bus
    listener we own and close the system bus. In-flight nmcli children are
@@ -303,4 +379,4 @@ function stop () {
   nmProps = null;
 }
 
-module.exports = { init, stop };
+module.exports = { init, configure, stop, _readers: { readMaxTemp, readSystemFacts } };

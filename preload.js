@@ -39,6 +39,27 @@ contextBridge.exposeInMainWorld('shiru', {
     exportSettings: () => ipcRenderer.invoke('shiru:settings-export'),
     importSettings: (json) => ipcRenderer.invoke('shiru:settings-import', json),
     onSettingsChanged: (cb) => ipcRenderer.on('shiru:settings-changed', (_e, s) => cb(s)),
+    // Registry metadata, defaults and dry-run validation (Part 6): the
+    // settings window renders from the registry and can preview a value
+    // (clamped/rounded) without writing it.
+    getRegistry: () => ipcRenderer.invoke('shiru:registry-get'),
+    getDefaults: () => ipcRenderer.invoke('shiru:settings-defaults'),
+    validateSettings: (raw) => ipcRenderer.invoke('shiru:settings-validate', raw),
+    // Rotating backups + restore, and app/file facts for About.
+    backupSettings: () => ipcRenderer.invoke('shiru:settings-backup'),
+    listBackups: () => ipcRenderer.invoke('shiru:settings-backups'),
+    restoreBackup: (name) => ipcRenderer.invoke('shiru:settings-restore', name),
+    getAppInfo: () => ipcRenderer.invoke('shiru:app-info'),
+    safeState: () => ipcRenderer.invoke('shiru:safe-state'),
+    exitSafeMode: () => ipcRenderer.invoke('shiru:safe-exit'),
+    // Data-source availability: honest unavailable states, never fake data.
+    onStatusState: (cb) => ipcRenderer.on('shiru:status-state', (_e, s) => cb(s)),
+    getStatus: () => ipcRenderer.invoke('shiru:status-get'),
+    refreshStatus: () => ipcRenderer.send('shiru:status-refresh'),
+    // In-app log stream (advanced.logLevel filters it, ipcTrace feeds it).
+    onLogLine: (cb) => ipcRenderer.on('shiru:log-line', (_e, l) => cb(l)),
+    getLog: () => ipcRenderer.invoke('shiru:log-get'),
+    clearLog: () => ipcRenderer.invoke('shiru:log-clear'),
     openSettings: () => ipcRenderer.send('shiru:open-settings'),
     // About actions: open the settings folder / restart the island
     openConfigFolder: () => ipcRenderer.invoke('shiru:open-config'),

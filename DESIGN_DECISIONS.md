@@ -2,6 +2,23 @@
 
 Ambiguous choices in this project and why they went the way they did.
 
+## Part 4 - edit canvas, paging & layouts (2026-12-22)
+- **table.edit defaults preserve the old canvas exactly:** `columns: 0` follows
+  `table.columns`, `cardMin: 0` means no minimum and `pagerPos: 'top'` is the
+  old in-toolbar pager, so every option is opt-in and the shipped look is
+  unchanged until a setting is touched.
+- **EEDIT is separate from TSET:** the edit-canvas options live in their own
+  object, so a wholesale TSET replacement (tests, `applyTable`) never wipes
+  them; they persist as `table.edit`.
+- **Effective page size:** while editing, `table.edit.pageSize` overrides
+  `table.perPage`; outside edit mode `table.perPage` is untouched, so paging
+  elsewhere keeps its own setting.
+- **Depth via the shared schema, not duplicate features:** the customization
+  requirement was met by exposing every SCHEMA leaf in the registry (owned by
+  the settings-window loop) instead of inventing parallel features in other
+  parts' domains. Verified after it landed: 340/340 leaves, no default or range
+  mismatch. Cost if wrong: a renamed section in the settings window.
+
 ## V2 interaction model
 - **Pill icons open the unified dropdown, not individual panels.** An earlier
   user request had icons open their own section and only the pill open the
@@ -91,3 +108,30 @@ Ambiguous choices in this project and why they went the way they did.
 - Visual baselines are snapshots of the current look; behaviour is asserted
   separately with DOM checks, because a page with a JS error still renders a
   stable (blank) screenshot.
+
+## Part 6 - daemons, IPC and the backend of the customization surface
+- **No registry/schema edits while another part owns those files.** Part 1's
+  session was actively writing settings.js/settings-registry.js in the shared
+  worktree; the backend therefore delivers IPC, persistence and data wiring,
+  and the registry expansion stays with its writer. Cost if wrong: a few
+  backend-only settings wait one cycle for their control.
+- **Availability is probed, never assumed.** `daemon/status.js` only checks
+  filesystem/env facts (no subprocess, no D-Bus call) and reports
+  ok/unavailable/error with a reason; a daemon can override a probe with a
+  real error. Cost if wrong: a source may look available until its daemon
+  reports the truth.
+- **Safe mode = defaults in memory, stored file untouched, writes refused.**
+  The stored config cannot lock the UI; `shiru:safe-exit` reloads the file and
+  clears the flag. Cost if wrong: the settings UI has to offer the exit action
+  (it gets the state from `shiru:safe-state`).
+- **`crashReports` and `telemetry` are local-only.** They write crash.log /
+  session.log next to settings.json and never send anything anywhere.
+  Cost if wrong: users expecting remote reporting get local files instead.
+- **`updateChannel` beta means "repos + AUR"** through an installed paru/yay;
+  without a helper the state carries a note instead of invented rows. Cost if
+  wrong: beta users without an AUR helper see the same count as stable.
+- **Declared defaults now actually apply.** system.pollInterval (1000 ms)
+  replaces the hardcoded 2 s fallback poll and system.updateCheck (24 h)
+  replaces the hardcoded 30 min update check. Both were already user-facing
+  settings that nothing read; no feature changed otherwise. Cost if wrong:
+  slightly different refresh cadence than before.

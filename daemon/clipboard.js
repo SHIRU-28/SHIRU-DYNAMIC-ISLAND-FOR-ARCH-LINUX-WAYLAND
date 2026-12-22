@@ -13,6 +13,7 @@ let enabled = false;
 let entries = []; // [{ id, text, ts }] newest first
 let nextId = 1;
 let lastSeen = '';
+let maxItems = MAX;   // clip.maxItems
 
 const log = (...a) => console.log('[clipboard]', ...a);
 
@@ -33,7 +34,7 @@ function poll() {
   }
   if (typeof text !== 'string' || !text || text === lastSeen) return;
   lastSeen = text;
-  const r = pushEntry(entries, text, Date.now(), nextId);
+  const r = pushEntry(entries, text, Date.now(), nextId, maxItems);
   entries = r.list;
   if (r.id !== null) {
     nextId++;
@@ -60,19 +61,31 @@ function stopPolling() {
 // Called by main with the current settings (start + every settings change).
 function configure(settings) {
   const on = !!(settings && settings.pill && settings.pill.widgets && settings.pill.widgets.clipboard);
-  if (on === enabled) return;
-  enabled = on;
-  if (enabled) startPolling();
-  else stopPolling();
-  if (!enabled) {
-    entries = [];
+  const rawMax = settings && settings.clip && Number(settings.clip.maxItems);
+  if (Number.isFinite(rawMax)) maxItems = Math.max(1, Math.min(50, Math.round(rawMax)));
+  if (on !== enabled) {
+    enabled = on;
+    if (enabled) {
+      startPolling();
+      log('watching (memory only)');
+    } else {
+      stopPolling();
+      entries = [];
+      pushState();
+      log('stopped');
+    }
+  }
+  if (enabled && entries.length > maxItems) {
+    entries = entries.slice(0, maxItems);
     pushState();
   }
-  log(enabled ? 'watching (memory only)' : 'stopped');
 }
 
+let ipcReady = false;
 function init(webContents) {
   wc = webContents;
+  if (ipcReady) return;   // a renderer reload must not stack a second handler
+  ipcReady = true;
   ipcMain.on('shiru:clipboard-command', (event, msg) => {
     if (!wc || event.sender !== wc) return;
     const { cmd, id, text } = msg || {};

@@ -6,9 +6,11 @@ const path = require('path');
    silently dead process). Do not exit/recover here — just make it visible. */
 process.on('unhandledRejection', (reason) => {
     console.error('[main] unhandledRejection:', reason && reason.stack ? reason.stack : reason);
+    recordDiagnostic('unhandledRejection', reason && reason.stack ? reason.stack : reason);
 });
 process.on('uncaughtException', (err) => {
     console.error('[main] uncaughtException:', err && err.stack ? err.stack : err);
+    recordDiagnostic('uncaughtException', err && err.stack ? err.stack : err);
 });
 
 // Wayland-hostile APIs (setPosition, setAlwaysOnTop, setIgnoreMouseEvents) need XWayland.
@@ -28,7 +30,10 @@ ipcMain.handle('shiru:ping', () => 'pong');
 
 // Settings store (main process): ~/.config/shiru-island/settings.json.
 // Validated, atomically written, applied live by broadcasting to every window.
-const { SettingsStore, defaultPath } = require('./settings');
+const { SettingsStore, defaultPath, normalize, atomicWrite } = require('./settings');
+const settingsGuard = require('./daemon/settings-guard');
+const logbus = require('./daemon/logbus');
+const fsTop = require('fs');
 const settings = new SettingsStore(defaultPath());
 try {
   settings.load();
@@ -36,16 +41,199 @@ try {
   console.log('[settings] could not load settings (' + err.message + '); using defaults');
 }
 if (settings.warnings.length) console.log('[settings] ' + settings.warnings.join('; '));
+
+/* Part 6 - persistence knobs from the advanced group.
+   Backups are written BEFORE a change, so the previous good state survives a
+   bad save. Safe mode starts the island from defaults and refuses writes until
+   the user exits it, so a broken stored config can never lock the UI; the
+   stored file is never touched while it is on. */
+const settingsDir = path.dirname(settings.file);
+const backupDir = path.join(settingsDir, 'backups');
+let safeMode = !!(settings.get().advanced && settings.get().advanced.safeMode);
+if (safeMode) {
+  settings.value = normalize({ advanced: { safeMode: true } }).value;   // in memory only
+  console.log('[settings] safe mode is on: using defaults, the stored file is untouched');
+}
+/* advanced.crashReports: LOCAL-ONLY crash log next to settings.json, capped at
+   64 KB. Nothing is ever sent anywhere. Safe before settings exist (TDZ is
+   caught): an early crash must not crash the guard itself. */
+function recordDiagnostic (kind, detail) {
+  try {
+    const adv = settings.get().advanced || {};
+    if (!adv.crashReports) return;
+    const fsx = require('fs');
+    const file = path.join(path.dirname(settings.file), 'crash.log');
+    const line = new Date().toISOString() + ' [' + kind + '] ' + String(detail).split('\n').slice(0, 12).join('\n  ') + '\n';
+    let text = '';
+    try { text = fsx.readFileSync(file, 'utf8'); } catch (_) {}
+    if (text.length > 64 * 1024) text = text.slice(-32 * 1024);
+    fsx.writeFileSync(file, text + line, { mode: 0o600 });
+  } catch (_) {}
+}
+/* Mutating settings channels are only accepted from the island window or the
+   settings window - overlay renderers share the preload but have no business
+   writing settings. */
+function trustedSettingsSender(event) {
+  if (win && !win.isDestroyed() && event.sender === win.webContents) return true;
+  if (settingsWin && !settingsWin.isDestroyed() && event.sender === settingsWin.webContents) return true;
+  return false;
+}
+function guardSettingsChannel(fn) {
+  return (event, ...args) => {
+    if (!trustedSettingsSender(event)) throw new Error('untrusted sender');
+    return fn(event, ...args);
+  };
+}
+function backupBefore() {
+  const adv = settings.get().advanced || {};
+  if (!adv.autoBackup) return null;
+  try {
+    return settingsGuard.backup(settings.file, backupDir, adv.backupCount);
+  } catch (e) {
+    logbus.write('warn', 'settings', 'backup failed:', e.message);
+    return null;
+  }
+}
+let settingsWatch = null;
+let settingsWatchKey = '';
+// advanced.configWatch / watchInterval: reload when the file is edited outside
+// this process (editor, CLI). Our own writes are recognised by content.
+// Rebuilt only when the two settings actually change (not on every slider).
+function applySettingsWatch(value) {
+  const adv = (value && value.advanced) || {};
+  const key = (adv.configWatch ? '1' : '0') + ':' + (adv.watchInterval || 0);
+  if (key === settingsWatchKey) return;
+  settingsWatchKey = key;
+  if (settingsWatch) { settingsWatch.stop(); settingsWatch = null; }
+  if (!adv.configWatch) return;
+  settingsWatch = settingsGuard.watch(settings.file, (adv.watchInterval || 0) * 1000, () => {
+    let disk = '';
+    try { disk = fsTop.readFileSync(settings.file, 'utf8'); } catch (_) { return; }
+    const verdict = settingsGuard.classifyExternalChange(disk, settings.export(), safeMode);
+    if (verdict === 'ignore') return;   // our own write, or safe mode owns the value
+    if (verdict === 'invalid') {
+      // load() would silently normalize a corrupt file to defaults: never do that
+      logbus.write('warn', 'settings', 'external edit is not a settings object; keeping the current values');
+      return;
+    }
+    try {
+      settings.load();
+      settings.emit();
+      logbus.write('info', 'settings', 'reloaded after an external change');
+    } catch (e) {
+      logbus.write('warn', 'settings', 'reload failed:', e.message);
+    }
+  });
+}
+applySettingsWatch(settings.get());
 settings.onChange((value) => {
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.webContents.send('shiru:settings-changed', value);
   }
+  logbus.configure(value);
+  applySettingsWatch(value);
 });
+/* advanced.ipcTrace: wrap IPC registration once; the wrapper logs one line per
+   call while the setting is on (installed before the daemons register). */
+(function instrumentIpc() {
+  const rawOn = ipcMain.on.bind(ipcMain);
+  const rawHandle = ipcMain.handle.bind(ipcMain);
+  const trace = (kind, channel, args) => {
+    const adv = settings.get().advanced || {};
+    if (!adv.ipcTrace) return;
+    let size = -1;
+    try { size = JSON.stringify(args).length; } catch (_) {}
+    logbus.write('info', 'ipc', kind + ' ' + channel + (size >= 0 ? ' (' + size + ' bytes)' : ''));
+  };
+  ipcMain.on = (channel, listener) => rawOn(channel, (event, ...args) => { trace('on', channel, args); return listener(event, ...args); });
+  ipcMain.handle = (channel, listener) => rawHandle(channel, (event, ...args) => { trace('invoke', channel, args); return listener(event, ...args); });
+})();
 ipcMain.handle('shiru:settings-get', () => settings.get());
-ipcMain.handle('shiru:settings-set', (_e, partial) => settings.set(partial));
-ipcMain.handle('shiru:settings-reset', () => settings.reset());
-ipcMain.handle('shiru:settings-export', () => settings.export());
-ipcMain.handle('shiru:settings-import', (_e, json) => settings.import(json));
+ipcMain.handle('shiru:settings-set', guardSettingsChannel((_e, partial) => {
+  if (safeMode) throw new Error('safe mode is on - exit it first');
+  backupBefore();
+  return settings.set(partial);
+}));
+ipcMain.handle('shiru:settings-reset', guardSettingsChannel(() => {
+  if (safeMode) throw new Error('safe mode is on - exit it first');
+  backupBefore();
+  return settings.reset();
+}));
+ipcMain.handle('shiru:settings-export', () => {
+  const adv = settings.get().advanced || {};
+  return settingsGuard.exportValue(settings.get(), adv.exportFormat);
+});
+ipcMain.handle('shiru:settings-import', guardSettingsChannel((_e, json) => {
+  if (safeMode) throw new Error('safe mode is on - exit it first');
+  backupBefore();
+  const adv = settings.get().advanced || {};
+  if (adv.importMerge) {
+    let parsed;
+    try { parsed = typeof json === 'string' ? JSON.parse(json) : json; } catch (_) { throw new Error('import: not valid JSON'); }
+    return settings.set(settingsGuard.merge(settings.get(), parsed));
+  }
+  return settings.import(json);
+}));
+// Dry-run validation and the defaults: the settings window can show what a
+// value would become (clamped/rounded) without writing anything.
+ipcMain.handle('shiru:settings-defaults', () => normalize({}).value);
+ipcMain.handle('shiru:settings-validate', (_e, raw) => {
+  try { return normalize(raw); } catch (e) { return { value: normalize({}).value, warnings: [String(e && e.message || e)] }; }
+});
+// Rotating backups next to settings.json (advanced.autoBackup / backupCount).
+ipcMain.handle('shiru:settings-backup', guardSettingsChannel(() => {
+  try {
+    const adv = settings.get().advanced || {};
+    const p = settingsGuard.backup(settings.file, backupDir, adv.backupCount);
+    return p ? { ok: true, path: p } : { ok: false, error: 'nothing to back up yet' };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}));
+ipcMain.handle('shiru:settings-backups', () => settingsGuard.list(backupDir));
+ipcMain.handle('shiru:settings-restore', guardSettingsChannel((_e, name) => {
+  if (safeMode) throw new Error('safe mode is on - exit it first');
+  const entry = settingsGuard.list(backupDir).find((b) => b.name === name);
+  if (!entry) throw new Error('unknown backup: ' + String(name));
+  backupBefore();
+  const r = settingsGuard.restore(settings.file, entry.path, normalize, atomicWrite);
+  settings.load();
+  settings.emit();
+  return { ok: true, warnings: r.warnings };
+}));
+ipcMain.handle('shiru:safe-state', () => ({ active: safeMode, file: settings.file }));
+ipcMain.handle('shiru:safe-exit', guardSettingsChannel(() => {
+  if (!safeMode) return { active: false };
+  /* The stored file may be the corrupt one safe mode rescued us from: keep a
+     copy before load()+set() replaces it. */
+  let backup = null;
+  try {
+    const keep = (settings.get().advanced || {}).backupCount || 5;
+    backup = settingsGuard.backup(settings.file, backupDir, keep);
+  } catch (e) {
+    logbus.write('warn', 'settings', 'safe-exit backup failed:', e.message);
+  }
+  settings.load();                        // bring the stored file back
+  settings.set({ advanced: { safeMode: false } });
+  safeMode = false;
+  return { active: false, backup };
+}));
+// App/file facts for the About panel and the developer log view.
+ipcMain.handle('shiru:app-info', () => ({
+  name: app.getName(),
+  version: app.getVersion(),
+  electron: process.versions.electron,
+  chrome: process.versions.chrome,
+  node: process.versions.node,
+  platform: process.platform,
+  arch: process.arch,
+  settingsFile: settings.file,
+  configDir: settingsDir,
+  backupDir,
+}));
+ipcMain.handle('shiru:registry-get', () => require('./settings-registry'));
+ipcMain.handle('shiru:log-get', () => logbus.get());
+ipcMain.handle('shiru:log-clear', guardSettingsChannel(() => { logbus.clear(); return true; }));
 
 // About actions from the settings window: reveal settings.json's folder, or
 // restart the island (systemd Restart=always brings it back; other windows
@@ -86,6 +274,9 @@ function openSettingsWindow() {
     },
   });
   settingsWin.loadFile(path.join(__dirname, 'settings-window', 'index.html'));
+  if (settings.get().advanced && settings.get().advanced.devTools) {
+    settingsWin.webContents.openDevTools({ mode: 'detach' });
+  }
   settingsWin.on('closed', () => {
     settingsWin = null;
   });
@@ -127,10 +318,18 @@ function pickDisplay() {
     return primary;
 }
 
+function positionIsland(display, w) {
+    const isl = settings.get().island || {};
+    const mx = Math.max(0, Math.min(40, Math.round(Number(isl.marginX) || 0)));
+    const my = Math.max(0, Math.min(40, Math.round(Number(isl.marginTop) || 0)));
+    let nx = display.bounds.x + Math.round((display.bounds.width - w) / 2) + mx;
+    if (isl.position === 'top-left') nx = display.bounds.x + mx;
+    else if (isl.position === 'top-right') nx = display.bounds.x + display.bounds.width - w - mx;
+    return [nx, display.bounds.y + my];
+}
+// Kept for callers that only want the default placement.
 function positionTopCenter(display, w) {
-    const nx = display.bounds.x + Math.round((display.bounds.width - w) / 2);
-    const ny = display.bounds.y; // top edge of display
-    return [nx, ny];
+    return positionIsland(display, w);
 }
 
 function handleDisplayChange() {
@@ -317,13 +516,14 @@ app.whenReady().then(() => {
             backgroundThrottling: false,
         },
     });
-    win.setAlwaysOnTop(true, 'screen-saver');
+    const islandAlwaysOnTop = () => (settings.get().island || {}).alwaysOnTop !== false;
+    win.setAlwaysOnTop(islandAlwaysOnTop(), 'screen-saver');
     win.setTitle('shiru-island');
     /* KDE Wayland can ignore the constructor's skipTaskbar/alwaysOnTop; re-apply
        once the window exists and make it a persistent widget on every workspace. */
     win.once('ready-to-show', () => {
         win.setSkipTaskbar(true);
-        win.setAlwaysOnTop(true, 'screen-saver');
+        win.setAlwaysOnTop(islandAlwaysOnTop(), 'screen-saver');
         try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) { console.log('[main] setVisibleOnAllWorkspaces failed:', e.message); }
         /* Apply the initial input region BEFORE showing: nothing but the
            renderer's first reported hover/capturable rects may ever capture. */
@@ -357,7 +557,7 @@ app.whenReady().then(() => {
     // tracking run in the main process and talk to the renderer over IPC.
     // init() is idempotent: a renderer reload only refreshes the target
     // webContents, it never re-registers ipcMain handlers.
-    const DAEMONS = ['notifications', 'mpris', 'bluetooth', 'storage', 'system', 'transfers', 'updates', 'privacy', 'lock', 'sysmon', 'clipboard', 'calendar'];
+    const DAEMONS = ['status', 'notifications', 'mpris', 'bluetooth', 'storage', 'system', 'transfers', 'updates', 'privacy', 'lock', 'sysmon', 'clipboard', 'calendar'];
     let daemonsStopped = false;
     // Real shutdown only (window closed / app quit): each daemon's stop() is
     // idempotent and clears its own timers, watchers, D-Bus listeners and
@@ -375,12 +575,47 @@ app.whenReady().then(() => {
         }
     }
     app.on('before-quit', stopDaemons);
-app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
-    win.webContents.on('did-finish-load', () => {
-        for (const name of DAEMONS) {
-            try { require('./daemon/' + name).init(win.webContents); }
-            catch (e) { console.error('[main] daemon init failed:', name, '-', e && e.stack ? e.stack : e); }
+app.on('will-quit', () => {
+    try { globalShortcut.unregisterAll(); } catch (e) {}
+    if (settingsWatch) { settingsWatch.stop(); settingsWatch = null; }
+    /* advanced.telemetry: LOCAL session log only - the in-app log stream is
+       written next to settings.json on quit. Nothing leaves this machine. */
+    try {
+        if (settings.get().advanced.telemetry) {
+            const text = logbus.get().map(l => new Date(l.at).toISOString() + ' ' + l.level + ' [' + l.scope + '] ' + l.text).join('\n') + '\n';
+            fsTop.writeFileSync(path.join(settingsDir, 'session.log'), text, { mode: 0o600 });
         }
+    } catch (_) {}
+    logbus.stop();
+});
+    win.webContents.on('did-finish-load', () => {
+        logbus.init(win.webContents);
+        logbus.configure(settings.get());
+        /* system.daemonRetries: a daemon whose init throws is retried with a
+           short backoff before it is reported as failed. init() is idempotent,
+           so a retry never double-registers handlers. */
+        const maxRetries = Math.max(0, Math.min(5, Number(settings.get().system && settings.get().system.daemonRetries) || 0));
+        const startDaemon = (name, tries, retried) => {
+            try {
+                require('./daemon/' + name).init(win.webContents);
+                if (retried) {
+                    // configure() already ran for the failed attempt: apply it again
+                    const d = require('./daemon/' + name);
+                    if (typeof d.configure === 'function') d.configure(settings.get());
+                }
+                return true;
+            } catch (e) {
+                if (tries > 0 && win && !win.isDestroyed()) {
+                    console.error('[main] daemon init failed:', name, '- retrying:', e && e.message);
+                    setTimeout(() => startDaemon(name, tries - 1, true), 500);
+                    return false;
+                }
+                console.error('[main] daemon init failed:', name, '-', e && e.stack ? e.stack : e);
+                try { require('./daemon/status').report(name, 'error', (e && e.message) || String(e)); } catch (_) {}
+                return false;
+            }
+        };
+        for (const name of DAEMONS) startDaemon(name, maxRetries);
         /* daemons that poll only while a feature is on get the current settings
            now and again on every change */
         const configureDaemons = (value) => {
@@ -589,7 +824,10 @@ app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {}
     }
     function createOverlays() {
         destroyOverlays();
-        const displays = screen.getAllDisplays();
+        /* island.multiMonitor = false keeps the click-catcher overlays on the
+           island's own display only. */
+        const multi = (settings.get().island || {}).multiMonitor !== false;
+        const displays = multi ? screen.getAllDisplays() : [currentDisplay || screen.getPrimaryDisplay()];
         const island = (win && !win.isDestroyed()) ? win.getBounds() : null;
 
         function makeOverlay(x, y, w, h) {
@@ -674,6 +912,47 @@ app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {}
     createOverlays();
     // Rebuild overlays on hotplug; re-apply capture if a panel is currently open
     refreshPanelBounds = () => { createOverlays(); if (panelOpen) setOverlaysCapturing(true); };
+
+    /* island.* knobs that belong to the main process: position/margins,
+       always-on-top, click-through and multi-monitor overlays. Applied on
+       start and on every settings change (cheap no-ops are guarded). */
+    let lastIslandPos = '';
+    let lastAlwaysOnTop = null;
+    let lastMultiMonitor = (settings.get().island || {}).multiMonitor !== false;
+    function applyIslandSettings () {
+        if (!win || win.isDestroyed()) return;
+        const isl = settings.get().island || {};
+        const d = currentDisplay || screen.getPrimaryDisplay();
+        const [nx, ny] = positionIsland(d, win.getBounds().width);
+        const posKey = nx + ',' + ny;
+        if (posKey !== lastIslandPos) {
+            lastIslandPos = posKey;
+            win.setPosition(nx, ny);
+        }
+        const onTop = isl.alwaysOnTop !== false;
+        if (onTop !== lastAlwaysOnTop) {
+            lastAlwaysOnTop = onTop;
+            win.setAlwaysOnTop(onTop, 'screen-saver');
+        }
+        /* clickThrough=false means the whole window is interactive again:
+           the transparent area then captures too (the user asked for it). */
+        if (isl.clickThrough === false) {
+            // the whole window captures again (no click-through)
+            if (shapeMode) applyInputShape([{ x: 0, y: 0, width: W, height: H }]);
+            else setIgnoreMouse(false);
+        } else if (!panelOpen) {
+            if (shapeMode) applyInputShape(capturableRects);
+            else pollCursor();
+        }
+        const multi = isl.multiMonitor !== false;
+        if (multi !== lastMultiMonitor) {
+            lastMultiMonitor = multi;
+            createOverlays();
+            if (panelOpen) setOverlaysCapturing(true);
+        }
+    }
+    settings.onChange(applyIslandSettings);
+    applyIslandSettings();
 
     ipcMain.on('shiru:overlay-click', (event) => {
         if (!overlayWins.some(o => !o.isDestroyed() && o.webContents === event.sender)) return;

@@ -3,6 +3,25 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## Part 4 - edit canvas, paging & layouts (2026-12-22)
+Deep customization of the Customize canvas from Settings: `table.edit` (24
+clamped options) - grid columns/layout, card min width, density, body preview,
+grip/state/remove badges, drag-handle-only reordering, confirm keep/revert,
+animation, zebra, sticky toolbar, canvas max height; pager styles
+(dots/numbers/labels) with top/bottom/both positions, prev/next with wrap,
+per-edit page size, wheel paging at the scroll edge and a remembered page;
+layout presets sorted saved/name/recent with section-count meta, a default
+layout for Reset and once-per-session auto-apply.
+`normalize()` now validates every SCHEMA-described group (integer ranges round
+after clamping; unknown keys warn instead of being dropped silently), so the
+existing schema actually persists instead of falling back to defaults.
+The registry (owned by the settings-window loop) now declares 437 settings in
+12 sections covering every SCHEMA leaf - cross-checked here: 0 missing, 0
+default mismatches, 0 slider-range mismatches, 8/8 registry tests pass.
+Edit-canvas baselines regenerated (table-edit, table-pages, table-columns,
+table-wide) plus new table-edit-dense/-pager/-list; all at 0.000% diff on two
+consecutive harness runs, with ten new DOM checks for the edit options.
+
 ## macOS capsule redesign + dropdown quality pass (2026-12-22)
 From-scratch dropdown redesign inspired by the macOS Dynamic Island:
 design spec (62fbc53 in DESIGN_DECISIONS.md), black capsule shell with
@@ -248,3 +267,78 @@ shortcuts, sysmon, relative times, and the settings window liveness/theme.
 - Settings window is still the one-section-per-page style; V2 Loop 3 wants the
   schema registry + tabs + theme editor.
 - Real-session checks are in NEEDS-CHECK.md.
+
+## Part 6 - daemons & IPC backend for the customization surface (2026-12-22)
+**Goal:** every new customization option gets real backend data, a persisted
+setting and an honest unavailable state - no fake data, no blocking UI.
+
+**Done**
+- `daemon/status.js` (new, 15 probes): one availability snapshot per data
+  source (session bus, battery, power, Wi-Fi, network, Bluetooth, audio,
+  microphone, camera, sensors, storage, clipboard, calendar, updates, VPN,
+  GPU) as `ok | unavailable | error` with a reason. Cheap fs/env probes only;
+  daemons can `report()` a real failure over a probe guess. `GROUP_SOURCES`
+  maps a settings group to the source that gates it. Pushes
+  `shiru:status-state`; `shiru:status-get` / `shiru:status-refresh`.
+- `daemon/settings-guard.js` (new): rotating backups, list/prune, validated
+  restore, import merge, export formatting, debounced external-change watch.
+- `daemon/logbus.js` (new): `advanced.logLevel`-filtered log stream (ring
+  buffer 200) forwarded as `shiru:log-line` for the developer view.
+- `main.js` persistence wiring: pre-write backups (`advanced.autoBackup`,
+  `backupCount`), safe mode with a write guard and `shiru:safe-exit`,
+  external reload (`configWatch`, `watchInterval`), `importMerge`,
+  `exportFormat`, IPC tracing (`ipcTrace`), daemon retries (`daemonRetries`),
+  `devTools`, local-only `crashReports`/`telemetry` logs.
+- `main.js` island wiring: `island.position`, `marginX`, `marginTop`,
+  `alwaysOnTop`, `clickThrough`, `multiMonitor` now drive the real window.
+- `daemon/system.js`: `system.pollInterval` applies; real kernel, uptime,
+  load, swap and CPU temperature in the pushed state (`showKernel`,
+  `showUptime`, `showLoad`, `showSwap`, `showTemp`, `tempUnit`).
+- `daemon/updates.js`: `system.updateCheck` hours apply; `updateChannel`
+  beta also counts AUR updates via paru/yay; failed checks push an `error`
+  instead of a fake zero.
+- `daemon/clipboard.js` + `clip-history.js`: `clip.maxItems` applies live.
+- New tests: status, logbus, settings-guard, clip-history, system-facts
+  (30 tests) - 107 unit tests pass in total.
+- Independent review found and this loop fixed: the external watcher could
+  reset memory to defaults on a corrupt external write (now classified before
+  loading), safe-exit now backs the stored file up before replacing it,
+  clipboard registers its IPC handler once across reloads, /proc facts survive
+  a missing system bus, status dedupes by payload (not timestamp), and
+  mutating settings channels only accept the island/settings windows.
+
+**For the settings window owner (new `window.shiru` methods, all in
+preload.js):** `getRegistry()`, `getDefaults()`, `validateSettings(raw)` ->
+`{ value, warnings }` (dry run), `backupSettings()`, `listBackups()`,
+`restoreBackup(name)`, `getAppInfo()`, `safeState()`, `exitSafeMode()`,
+`onStatusState(cb)`, `getStatus()`, `refreshStatus()`, `onLogLine(cb)`,
+`getLog()`, `clearLog()`.
+Gap found while wiring: `clip.maxItems` is a real stored setting with a live
+daemon consumer but has no registry entry yet (registry owner: add one under
+the pill/clipboard card).
+
+**Tests:** `node --test test/*.test.js` - 107 pass. Headless app smoke run
+(clean HOME, dead session bus): starts, runs, no unhandled rejections, writes
+a valid settings file. Integration: safe mode leaves settings.json
+byte-identical; an external edit while running logs "reloaded after an
+external change" and is not overwritten. Visual harness not run in this loop
+(renderer/index.html was being edited by another part at the same time).
+
+**Known issues / next**
+- The renderer still has to consume the new channels (status/log/safe mode);
+  the settings window can render registry controls generically.
+- `electron test/run-tests.js` needs a quiet tree - run it when the renderer
+  parts have landed.
+
+### Found outside Part 6 (for the renderer/settings-window owner)
+The visual harness was not green when this part ran, and a pristine HEAD
+checkout (`git archive HEAD` + the same node_modules, 00177b7) already fails
+101/105 checks by itself:
+- FAIL input shape follows the dropdown (capture never expands while open)
+- FAIL theme-blue (8.150% diff)
+- FAIL theme-custom (8.023% diff)
+- FAIL panel-transfers (8.835% diff)
+The uncommitted renderer/settings-window work in the tree adds further
+failures (table-settings, table-clipboard-off, settings-window: a
+`Cannot read properties of null (reading 'click')` in the window script).
+None of these touch Part 6's files; they are left to their owner.
