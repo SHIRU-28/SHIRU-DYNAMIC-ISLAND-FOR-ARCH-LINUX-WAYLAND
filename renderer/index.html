@@ -27,7 +27,7 @@
    --e-enter: decelerating, for things appearing
    --e-exit: accelerating, for things leaving
    --e-emph: gentle overshoot, for playful/attention moments */
-:root{--t1:#FFFFFF;--t2:rgba(255,255,255,.65);--t3:rgba(255,255,255,.45);
+:root{--t1:#FFFFFF;--t2:rgba(255,255,255,.65);--t3:rgba(255,255,255,.56);
  /* dropdown design system: one spacing/type/surface scale for every section */
  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;
  --r1:10px;--r2:14px;--r3:18px;--r4:22px;
@@ -133,7 +133,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .tcard{position:relative;border:1px solid var(--line1);border-radius:var(--r3);padding:14px 16px;background:linear-gradient(180deg,var(--surf1),var(--surf0));box-shadow:var(--hi1);transition:border-color var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),opacity var(--m-base) var(--e-enter)}
 .tcard.hl{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 22px -8px var(--accent)}
 .th{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:1px 2px 9px;border-bottom:1px solid var(--line1)}
-.th b{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--t2);font-weight:700;min-width:0}
+.th b{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--t2);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th>span{display:flex;gap:6px;align-items:center;flex:none}
 .tcb{display:flex;flex-direction:column;gap:8px;min-width:0}
 .tbar2{display:flex;justify-content:flex-start;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
@@ -660,8 +660,8 @@ const THEMES={
  forest:{n:'Green',accent:'#00D100',v:{'--pill-rgb':'10,28,18','--pill-edge':'rgba(0,209,0,.2)'}},
  black:{n:'Pure black',v:{'--pill-rgb':'0,0,0'}},
  glass:{n:'Liquid glass',v:{'--pill-rgb':'32,38,50','--pill-edge':'rgba(255,255,255,.22)'}},
- light:{n:'Light',accent:'#0E7490',v:{'--pill-rgb':'243,245,249','--pill-edge':'rgba(0,0,0,.14)','--t1':'#0B0F14','--t2':'rgba(11,15,20,.72)','--t3':'rgba(11,15,20,.55)','--card-bg':'#E8ECF2','--card-hover':'#DFE5EE'}}};
-const THEME_VARS=['--pill-rgb','--pill-edge','--t1','--t2','--t3','--card-bg','--card-hover'];
+ light:{n:'Light',accent:'#0E7490',v:{'--pill-rgb':'243,245,249','--pill-edge':'rgba(0,0,0,.14)','--t1':'#0B0F14','--t2':'rgba(11,15,20,.72)','--t3':'rgba(11,15,20,.55)','--card-bg':'#E8ECF2','--card-hover':'#DFE5EE','--surf0':'rgba(11,15,20,.03)','--surf1':'rgba(11,15,20,.055)','--surf2':'rgba(11,15,20,.085)','--surf3':'rgba(11,15,20,.12)','--line1':'rgba(11,15,20,.1)','--line2':'rgba(11,15,20,.16)','--hi1':'inset 0 1px 0 rgba(255,255,255,.65)'}}};
+const THEME_VARS=['--pill-rgb','--pill-edge','--t1','--t2','--t3','--card-bg','--card-hover','--surf0','--surf1','--surf2','--surf3','--line1','--line2','--hi1'];
 const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22,edge:100,iconSize:100,fontScale:100};
 /* the glow breathes via an animation: restart it so a changed --glow-op is picked up immediately */
 const restartGlow=()=>{const g=document.querySelector('.glow');if(g){g.style.animation='none';void g.offsetWidth;g.style.animation=''}};

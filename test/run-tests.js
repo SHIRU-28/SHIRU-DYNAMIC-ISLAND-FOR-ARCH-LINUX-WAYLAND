@@ -389,7 +389,7 @@ async function main() {
   await win.webContents.executeJavaScript(`APPEARANCE.theme='light'; APPEARANCE.accent='#0E7490'; APPEARANCE.apply(); togglePanel('table', null, 'notif'); true`);
   await sleep(SETTLE);
   checkState('theme-light', await capture(win));
-  const tokens = await win.webContents.executeJavaScript(`(() => { const cs = getComputedStyle(document.documentElement); return { t1: cs.getPropertyValue('--t1').trim(), t2: cs.getPropertyValue('--t2').trim(), t3: cs.getPropertyValue('--t3').trim(), pill: cs.getPropertyValue('--pill-rgb').trim(), card: cs.getPropertyValue('--card-bg').trim() }; })()`);
+  const tokens = await win.webContents.executeJavaScript(`(() => { const cs = getComputedStyle(document.documentElement); return { t1: cs.getPropertyValue('--t1').trim(), t2: cs.getPropertyValue('--t2').trim(), t3: cs.getPropertyValue('--t3').trim(), pill: cs.getPropertyValue('--pill-rgb').trim(), card: cs.getPropertyValue('--card-bg').trim(), surf1: cs.getPropertyValue('--surf1').trim(), surf2: cs.getPropertyValue('--surf2').trim(), line2: cs.getPropertyValue('--line2').trim() }; })()`);
   const parseCol = (v) => {
     if (v.startsWith('#')) return { r: parseInt(v.slice(1, 3), 16), g: parseInt(v.slice(3, 5), 16), b: parseInt(v.slice(5, 7), 16), a: 1 };
     const p = v.replace(/^rgba?\(|\)$/g, '').split(',').map(Number);
@@ -397,10 +397,20 @@ async function main() {
   };
   const lumC = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
   const ratio = (fgS, bgS) => { const bg = parseCol(bgS), fg0 = parseCol(fgS); const fg = { r: fg0.a * fg0.r + (1 - fg0.a) * bg.r, g: fg0.a * fg0.g + (1 - fg0.a) * bg.g, b: fg0.a * fg0.b + (1 - fg0.a) * bg.b }; const l1 = lumC(fg), l2 = lumC(bg); return +((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2); };
-  const ratios = { t1: ratio(tokens.t1, tokens.pill), t2: ratio(tokens.t2, tokens.pill), t3: ratio(tokens.t3, tokens.pill), cardT1: ratio(tokens.t1, tokens.card) };
-  check('light theme contrast (t1 >= 4.5, t2 >= 4.5, t3 >= 3, card text >= 4.5)', ratios.t1 >= 4.5 && ratios.t2 >= 4.5 && ratios.t3 >= 3 && ratios.cardT1 >= 4.5, JSON.stringify(ratios));
+  const over = (fg, bg) => { const b = parseCol(bg), f = parseCol(fg); const c = { r: f.a * f.r + (1 - f.a) * b.r, g: f.a * f.g + (1 - f.a) * b.g, b: f.a * f.b + (1 - f.a) * b.b, a: 1 }; return 'rgb(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ')' };
+  const pillBg = 'rgb(' + tokens.pill + ')';
+  const ratios = { t1: ratio(tokens.t1, pillBg), t2: ratio(tokens.t2, pillBg), t3: ratio(tokens.t3, pillBg), cardT1: ratio(tokens.t1, tokens.card), surf1: ratio(over(tokens.surf1, pillBg), pillBg), surf2: ratio(over(tokens.surf2, pillBg), pillBg), line2: ratio(over(tokens.line2, pillBg), pillBg) };
+  check('light theme contrast (t1 >= 4.5, t2 >= 4.5, t3 >= 3, surfaces stay visible)',
+    ratios.t1 >= 4.5 && ratios.t2 >= 4.5 && ratios.t3 >= 3 && ratios.cardT1 >= 4.5 && ratios.surf1 >= 1.06 && ratios.surf2 >= 1.08 && ratios.line2 >= 1.1, JSON.stringify(ratios));
   await win.webContents.executeJavaScript(`closePanel(); APPEARANCE.theme='default'; APPEARANCE.accent='#00D100'; APPEARANCE.apply(); true`);
   await sleep(400);
+  // dark theme: the same contract on the default surface (t3 must stay readable on a raised block)
+  const darkTokens = await win.webContents.executeJavaScript(`(() => { const cs = getComputedStyle(document.documentElement); return { t1: cs.getPropertyValue('--t1').trim(), t2: cs.getPropertyValue('--t2').trim(), t3: cs.getPropertyValue('--t3').trim(), pill: cs.getPropertyValue('--pill-rgb').trim(), surf1: cs.getPropertyValue('--surf1').trim(), surf2: cs.getPropertyValue('--surf2').trim(), line2: cs.getPropertyValue('--line2').trim() }; })()`);
+  const dpill = 'rgb(' + (darkTokens.pill || '17,24,39') + ')';
+  const ds2 = over(darkTokens.surf2, dpill);
+  const darkRatios = { t1: ratio(darkTokens.t1, dpill), t2: ratio(darkTokens.t2, dpill), t3: ratio(darkTokens.t3, ds2), surf1: ratio(over(darkTokens.surf1, dpill), dpill), surf2: ratio(ds2, dpill), line2: ratio(over(darkTokens.line2, dpill), dpill) };
+  check('dark theme contrast (t1 >= 4.5, t2 >= 4.5, t3 on a raised block >= 4.5, surfaces stay visible)',
+    darkRatios.t1 >= 4.5 && darkRatios.t2 >= 4.5 && darkRatios.t3 >= 4.5 && darkRatios.surf1 >= 1.03 && darkRatios.surf2 >= 1.03 && darkRatios.line2 >= 1.05, JSON.stringify(darkRatios));
 
   // pill faces: minimal hides the icon row, media shows the track
   await win.webContents.executeJavaScript(`applyPillFace('minimal'); true`);
