@@ -817,18 +817,24 @@ async function main() {
     S.clip = [{ id: 2, text: 'second', ts: now() }, ...S.clip];
     patchPanel();
     const clipAfter = document.querySelectorAll('#sec-clip .card[data-id]').length;
+    S.clipOn = false;
+    patchPanel();
+    const clipOff = document.querySelector('#pnc').textContent.includes('Clipboard history is off');
     S.smonOn = true; S.smon = { cpu: 10, mem: 20, usedMB: 1000, totalMB: 8000, rx: 0, tx: 0 };
     document.querySelector('.di-tab[data-id="sys"]').click();
     const sysBefore = document.querySelector('#pnc').textContent.includes('CPU 10%');
     S.smon = { ...S.smon, cpu: 55 };
     patchPanel();
     const sysAfter = document.querySelector('#pnc').textContent.includes('CPU 55%');
+    S.smonOn = false;
+    patchPanel();
+    const sysOff = !document.querySelector('#pnc').textContent.includes('CPU 55%');
     closePanel();
     Object.assign(S, saved); refresh();
-    return { agendaBefore, agendaAfter, clipBefore, clipAfter, sysBefore, sysAfter };
+    return { agendaBefore, agendaAfter, clipBefore, clipAfter, clipOff, sysBefore, sysAfter, sysOff };
   })()`);
   check('open views re-render on IPC-style updates (agenda, clipboard, sysmon)',
-    liveFacts.agendaBefore === 1 && liveFacts.agendaAfter === 2 && liveFacts.clipBefore === 1 && liveFacts.clipAfter === 2 && liveFacts.sysBefore && liveFacts.sysAfter, JSON.stringify(liveFacts));
+    liveFacts.agendaBefore === 1 && liveFacts.agendaAfter === 2 && liveFacts.clipBefore === 1 && liveFacts.clipAfter === 2 && liveFacts.clipOff && liveFacts.sysBefore && liveFacts.sysAfter && liveFacts.sysOff, JSON.stringify(liveFacts));
 
   // clipboard history section with mock entries
   await win.webContents.executeJavaScript(`S.clipOn = true; S.clip = [
