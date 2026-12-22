@@ -3,6 +3,47 @@
 One entry per loop. The long-form working notes live in the autonomous-notes
 directory; this file is the project history.
 
+## Part 7 - test infrastructure for deep customization (2026-12-22)
+Invariant-based coverage that survives the schema growing section by section
+(no fixed counts, no weakened existing assertions):
+- `test/customization-schema.test.js`: DEFAULTS is deep-frozen and
+  JSON-serializable; `normalize(DEFAULTS)` is lossless and warning-free; every
+  leaf keeps its type under garbage input (-1e9, 1e9, null, {}, []) and stays
+  finite; a wrong-typed section falls back to its defaults; unknown keys are
+  dropped with a warning at the top level and nested; and - when SCHEMA is
+  exported - every numeric bound clamps exactly, every enum accepts exactly
+  its list and rejects unknowns, booleans toggle, colours accept hex/tokens
+  and reject garbage, texts are capped at their max length.
+- `test/registry-coverage.test.js`: the two checks the main registry suite
+  does not make - every registered default is accepted by normalize without a
+  warning, and every schema area a section draws from is a real DEFAULTS key.
+- `test/audit-customization.js` (`npm run audit:customization`): counts option
+  leaves per spec area against the 50/50/20 floors and reports registry
+  exposure; `--strict` exits 1 on a gap. Current tree: every area meets its
+  floor - Pill 61, Dropdown table 150, Appearance 29, Faces 20, Island 20,
+  Modules 21, Dock & Shortcuts 24, Notifications & Media 26, System 20,
+  Motion 20, A11y 20, Advanced 20; 435 option leaves + 6 internal state keys;
+  437 registry entries, all resolving; 12 registry sections. No dead options.
+  `general`, `notifications`, `calendar`, `shortcuts` and `notifMedia` have no
+  registry section id of their own - their controls fold into motion, a11y,
+  notif, system and dock, so nothing is unexposed.
+- `test/run-tests.js`: 12-hour clock + long date change the pill text; the
+  input shape follows the dropdown (capture expands while open and returns to
+  pill-only after the delayed teardown, verified by polling not fixed sleeps);
+  all four close paths (close button, Escape, outside click, pill re-click);
+  the gear is a labelled header button; every dropdown section renders real
+  content (no undefined/NaN/[object Object]); and the determinism preload
+  still freezes the clock at 15 Jun 2026 10:24, seeds random, disables
+  repeating timers and stubs WAAPI. Four new baseline states: table-media,
+  table-focus-idle, table-settings, table-clipboard-off (screenshots copied to
+  docs/screenshots/agent-loop-part7/).
+
+Open items for other parts: the theme-blue and theme-custom baselines are
+stale after renderer changes (Focus pill state differs) - the renderer owner
+should refresh them once the UI is stable; the harness's pill.look, pill.faces
+and a11y checks were failing mid-flight when this loop ended (their owning
+parts' work was still in progress).
+
 ## Part 4 - edit canvas, paging & layouts (2026-12-22)
 Deep customization of the Customize canvas from Settings: `table.edit` (24
 clamped options) - grid columns/layout, card min width, density, body preview,

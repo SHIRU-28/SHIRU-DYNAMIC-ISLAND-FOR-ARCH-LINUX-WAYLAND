@@ -2,6 +2,24 @@
 
 Ambiguous choices in this project and why they went the way they did.
 
+## Part 7 - testing in a shared, in-flight worktree (2026-12-22)
+- **Invariant tests over fixed counts.** Other parts keep rewriting settings.js
+  and settings-registry.js, so the test part asserts properties that hold for
+  any valid schema (types survive garbage, defaults round-trip, SCHEMA bounds
+  clamp) instead of pinning option counts that would flap between commits.
+- **The quantity audit is a report tool, not a red test.** The spec floors
+  (50/50/20) belong to the implementing parts; a hard floor in `npm test`
+  would wedge a branch that cannot ship those features itself. The audit
+  prints the matrix and `--strict` gates on demand.
+- **No baseline regeneration while another part edits the renderer.** New
+  states were captured only for sections not under active edit; the existing
+  theme-blue/theme-custom baselines stay stale until the renderer owner
+  refreshes them (recorded in PROGRESS.md).
+- **Committing from a shared worktree.** Concurrent sessions write the same
+  tree (one overwrote test/clip-history.test.js), so this part edits only
+  test/* files it can re-verify, and commits only its own paths - never
+  another session's dirty files.
+
 ## Part 4 - edit canvas, paging & layouts (2026-12-22)
 - **table.edit defaults preserve the old canvas exactly:** `columns: 0` follows
   `table.columns`, `cardMin: 0` means no minimum and `pagerPos: 'top'` is the

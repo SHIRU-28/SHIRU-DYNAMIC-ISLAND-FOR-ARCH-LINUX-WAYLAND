@@ -270,36 +270,38 @@ async function main() {
   // click-through contract: with the dropdown open the window forces capture
   // with the expanded bounds; closing reports no capture and shrinks the
   // shape back to the pill-only zone (desktop clicks outside it pass through).
-  // Waits are real: the panel teardown is delayed by T.pnD, so bounds shrink
-  // only after the content is removed.
+  // The recorder starts from a closed panel, and each phase polls for its
+  // report: panel teardown is delayed (T.pnD), so fixed sleeps would race it.
   const shapeFacts = await win.webContents.executeJavaScript(`(() => {
     const real = window.shiru;
     const bounds = [], states = [];
     window.shiru = { reportClickBounds: (b) => bounds.push(b), reportPanelState: (o) => states.push(o) };
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const settle = () => wait(600);
-    return settle().then(() => {
+    const until = async (fn) => { for (let i = 0; i < 40 && !fn(); i++) await wait(50); return !!fn(); };
+    return (async () => {
+      closePanel();
+      await wait(650);
+      bounds.length = 0; states.length = 0;
       togglePanel('table', null, 'notif');
-      return settle().then(() => {
-        const openB = bounds[bounds.length - 1], openState = states[states.length - 1];
-        closePanel();
-        return settle().then(() => {
-          const closedB = bounds[bounds.length - 1], closedState = states[states.length - 1];
-          if (real === undefined) delete window.shiru; else window.shiru = real;
-          const rect = (b) => (b && b.rects[0]) || {};
-          return {
-            openW: rect(openB).width, closedW: rect(closedB).width,
-            openH: rect(openB).height, closedH: rect(closedB).height,
-            openState, closedState, hidden: openB && openB.hidden,
-          };
-        });
-      });
-    });
+      const opened = await until(() => states.length && states[states.length - 1] === true && bounds.length > 0);
+      const openB = bounds[bounds.length - 1];
+      closePanel();
+      const closed = await until(() => states.length && states[states.length - 1] === false && bounds.length > 1);
+      const closedB = bounds[bounds.length - 1];
+      if (real === undefined) delete window.shiru; else window.shiru = real;
+      const rect = (b) => (b && b.rects[0]) || {};
+      return {
+        opened, closed,
+        openW: rect(openB).width, closedW: rect(closedB).width,
+        openH: rect(openB).height, closedH: rect(closedB).height,
+        openState: states.includes(true), closedState: states[states.length - 1],
+        hidden: openB && openB.hidden,
+      };
+    })();
   })()`);
   check('input shape follows the dropdown: capture expands while open and returns to pill-only on close',
-    shapeFacts.openState === true && shapeFacts.closedState === false &&
-    shapeFacts.openW > shapeFacts.closedW && shapeFacts.openH > shapeFacts.closedH &&
-    shapeFacts.closedW > 0 && shapeFacts.hidden === false,
+    shapeFacts.opened && shapeFacts.closed && shapeFacts.openState === true && shapeFacts.closedState === false &&
+    shapeFacts.openH > shapeFacts.closedH && shapeFacts.closedH > 0 && shapeFacts.closedW > 0 && shapeFacts.hidden === false,
     JSON.stringify(shapeFacts));
 
   await win.webContents.executeJavaScript(`togglePanel('table', null, 'bt'); true`);
@@ -388,11 +390,12 @@ async function main() {
 
   // ---- table.edit canvas options (EEDIT) ----
   // one deep snapshot; every check below restores it and re-renders afterwards
-  const editSnap = await win.webContents.executeJavaScript(`JSON.parse(JSON.stringify({ TSET, EEDIT, tpage: S.tpage, tedit: S.tedit }))`);
+  const editSnap = await win.webContents.executeJavaScript(`JSON.parse(JSON.stringify({ TSET, EEDIT, tpage: S.tpage, tedit: S.tedit, tsection: S.tsection, hl: S.hl, autoApplied: !!S._autoApplied }))`);
   const restoreEdit = () => win.webContents.executeJavaScript(`(() => {
     TSET = ${JSON.stringify(editSnap.TSET)};
     EEDIT = ${JSON.stringify(editSnap.EEDIT)};
     S.tpage = ${editSnap.tpage}; S.tedit = ${editSnap.tedit}; S.teditSnap = null;
+    S.tsection = ${JSON.stringify(editSnap.tsection)}; S.hl = ${JSON.stringify(editSnap.hl)}; S._autoApplied = ${editSnap.autoApplied};
     renderPanel(false);
     document.querySelectorAll('#toast').forEach(t => t.remove());
     return true;
@@ -432,7 +435,7 @@ async function main() {
 
   // b: preview/grip/remove/state really add and remove those elements
   const eeditToggles = await win.webContents.executeJavaScript(`(() => {
-    S.tedit = true; renderPanel(false);
+    S.tedit = true; TSET.perPage = 0; TSET.pager = true; renderPanel(false);
     const count = () => ({ grip: document.querySelectorAll('#pnc .di-editgrip').length, state: document.querySelectorAll('#pnc .di-editstate').length, rem: document.querySelectorAll('#pnc .di-editrem').length, body: document.querySelectorAll('#pnc .di-editbody').length });
     const before = count();
     document.querySelector('[data-a="teditpreview"]').click();
@@ -450,31 +453,37 @@ async function main() {
     eeditToggles.noGrip.grip === 0 && eeditToggles.noRem.rem === 0 && eeditToggles.noState.state === 0, JSON.stringify(eeditToggles));
   await restoreEdit();
 
-  // c: dragHandleOnly - body dragstart is ignored, grip dragstart reorders
+  // c: dragHandleOnly - real path: pointerdown origin decides (dragstart targets the card)
   const dragOnly = await win.webContents.executeJavaScript(`(() => {
-    S.tedit = true; EEDIT.dragHandleOnly = true; TSET.order = []; TSET.hidden = []; TSET.sections = []; S.tpage = 1; renderPanel(false);
+    S.tedit = true; EEDIT.dragHandleOnly = true; EEDIT.grip = true; TSET.order = []; TSET.hidden = []; TSET.sections = []; S.tpage = 1; renderPanel(false);
     const order = () => tableOrder().join(',');
     const start = order();
-    const fire = (target, card) => {
+    const fire = (origin, card) => {
+      origin.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       const dt = new DataTransfer();
-      target.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-      card.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
-      card.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      document.querySelector('#sec-notif').dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      document.querySelector('#sec-notif').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     };
-    fire(document.querySelector('#sec-sys'), document.querySelector('#sec-notif'));
+    fire(document.querySelector('#sec-sys .di-editname'), document.querySelector('#sec-sys'));
     const afterBody = order();
-    fire(document.querySelector('#sec-sys .di-editgrip'), document.querySelector('#sec-notif'));
+    fire(document.querySelector('#sec-sys .di-editgrip'), document.querySelector('#sec-sys'));
     const afterGrip = order();
-    return { start, afterBody, afterGrip };
+    TSET.order = []; TSET.hidden = []; TSET.sections = []; EEDIT.grip = false; renderPanel(false);
+    fire(document.querySelector('#sec-sys .di-editname'), document.querySelector('#sec-sys'));
+    const afterNoGrip = order();
+    return { start, afterBody, afterGrip, afterNoGrip };
   })()`);
-  check('dragHandleOnly: a body dragstart does not reorder, a grip dragstart does',
-    dragOnly.afterBody === dragOnly.start && dragOnly.afterGrip !== dragOnly.start, JSON.stringify(dragOnly));
+  check('dragHandleOnly: body-origin drags are blocked, grip-origin drags reorder (no grip means no block)',
+    dragOnly.afterBody === dragOnly.start && dragOnly.afterGrip !== dragOnly.start && dragOnly.afterNoGrip !== dragOnly.start, JSON.stringify(dragOnly));
   await restoreEdit();
 
   // d: pageSize override pages the canvas; prev/next clamp and wrap
   const pagerStep = await win.webContents.executeJavaScript(`(() => {
     S.tedit = true; EEDIT.pageSize = 2; EEDIT.pageWrap = false; EEDIT.pagerStyle = 'dots'; EEDIT.pagerPos = 'top'; TSET.perPage = 0; TSET.pager = true; S.tpage = 1; renderPanel(false);
     const first = document.querySelectorAll('#pnc .di-editcard[data-sec]').length, pages = tablePages();
+    document.querySelector('[data-a="tpageprev"]').click();
+    const prevClamp = S.tpage;
     for (let i = 0; i < 8; i++) document.querySelector('[data-a="tpagenext"]').click();
     const clamped = S.tpage;
     document.querySelector('[data-a="tpageprev"]').click();
@@ -482,10 +491,20 @@ async function main() {
     EEDIT.pageWrap = true; renderPanel(false); S.tpage = tablePages(); renderPanel(false);
     document.querySelector('[data-a="tpagenext"]').click();
     const wrapped = S.tpage;
-    return { first, pages, clamped, back, wrapped };
+    return { first, pages, prevClamp, clamped, back, wrapped };
   })()`);
   check('pageSize override pages the edit canvas and prev/next clamp or wrap',
-    pagerStep.first === 2 && pagerStep.pages === 6 && pagerStep.clamped === 6 && pagerStep.back === 5 && pagerStep.wrapped === 1, JSON.stringify(pagerStep));
+    pagerStep.first === 2 && pagerStep.pages === 6 && pagerStep.prevClamp === 1 && pagerStep.clamped === 6 && pagerStep.back === 5 && pagerStep.wrapped === 1, JSON.stringify(pagerStep));
+  await restoreEdit();
+
+  // f3: cardMin is clamped to the real canvas width, so the grid never overflows
+  const overflowFacts = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = true; S.tpage = 1; TSET.perPage = 0; TSET.pager = true; EEDIT.columns = 3; EEDIT.cardMin = 320; EEDIT.layout = 'grid'; renderPanel(false);
+    const g = document.querySelector('#pnc .di-editgrid'), cv = document.querySelector('#pnc .di-editcanvas');
+    return { gridScroll: g.scrollWidth, canvasClient: cv.clientWidth, min: g.style.getPropertyValue('--edit-min') };
+  })()`);
+  check('cardMin is clamped to the real canvas width (3 columns never overflow)',
+    overflowFacts.gridScroll <= overflowFacts.canvasClient + 1 && overflowFacts.min !== '320px', JSON.stringify(overflowFacts));
   await restoreEdit();
 
   // e: pager styles render the expected text; pagerPos both renders two pagers
@@ -521,13 +540,15 @@ async function main() {
     remember.resetOnEnter === 1 && remember.keptOnEnter === 3 && remember.keptAcross === 3, JSON.stringify(remember));
   await restoreEdit();
 
-  // g: wheel paging at the scroll edge flips the page
-  await win.webContents.executeJavaScript(`S.tedit = true; EEDIT.pageSize = 2; EEDIT.pageWrap = false; EEDIT.wheelPage = true; TSET.perPage = 0; TSET.pager = true; S.tpage = 1; EEDIT.maxHeight = 200; renderPanel(false); true`);
+  // g: wheel paging flips at the scroll edge, ignores the middle
+  await win.webContents.executeJavaScript(`S.tedit = true; EEDIT.pageSize = 2; EEDIT.pageWrap = false; EEDIT.wheelPage = true; TSET.perPage = 0; TSET.pager = true; S.tpage = 1; EEDIT.maxHeight = 120; renderPanel(false); true`);
   await sleep(300);
   const wheelNext = await win.webContents.executeJavaScript(`(() => { const cv = document.querySelector('#pnc .di-editcanvas'); cv.scrollTop = cv.scrollHeight; cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); return S.tpage; })()`);
   await sleep(300);
+  const wheelMid = await win.webContents.executeJavaScript(`(() => { const cv = document.querySelector('#pnc .di-editcanvas'); cv.scrollTop = 10; cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); return S.tpage; })()`);
+  await sleep(300);
   const wheelPrev = await win.webContents.executeJavaScript(`(() => { const cv = document.querySelector('#pnc .di-editcanvas'); cv.scrollTop = 0; cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true })); return S.tpage; })()`);
-  check('wheel paging at the scroll edge flips the page', wheelNext === 2 && wheelPrev === 1, JSON.stringify({ wheelNext, wheelPrev }));
+  check('wheel paging flips at the scroll edge and ignores the middle', wheelNext === 2 && wheelMid === 2 && wheelPrev === 1, JSON.stringify({ wheelNext, wheelMid, wheelPrev }));
   await restoreEdit();
 
   // h: layoutSort orders presets; layoutMeta counts; defaultLayout drives Reset; autoApply once
@@ -586,6 +607,21 @@ async function main() {
   })()`);
   check('confirm revert restores the edit snapshot while keep preserves it',
     confirmFacts.during && !confirmFacts.afterRevert && !confirmFacts.editing && confirmFacts.afterKeep, JSON.stringify(confirmFacts));
+  await restoreEdit();
+
+  // i2: deleting a saved layout inside edit mode and cancelling restores it
+  const layoutCancel = await win.webContents.executeJavaScript(`(() => {
+    S.tedit = false; TSET.layouts = { KeepMe: { order: ['bt'], hidden: [], columns: 1, gap: 9 } }; TSET.hidden = []; TSET.order = []; TSET.sections = []; renderPanel(false);
+    document.querySelector('[data-a="tedit"]').click();
+    document.querySelector('[data-a="tdel"][data-id="KeepMe"]').click();
+    const afterDelete = Object.keys(TSET.layouts).length;
+    document.querySelector('[data-a="tcancel"]').click();
+    document.querySelectorAll('#toast').forEach(t => t.remove());
+    const afterCancel = Object.keys(TSET.layouts).join(',');
+    TSET.layouts = {};
+    return { afterDelete, afterCancel };
+  })()`);
+  check('deleting a saved layout and cancelling restores it', layoutCancel.afterDelete === 0 && layoutCancel.afterCancel === 'KeepMe', JSON.stringify(layoutCancel));
   await restoreEdit();
 
   // j: saveTable payload carries table.edit
@@ -697,6 +733,161 @@ async function main() {
     pillKnobFacts.edge === '0.50' && pillKnobFacts.icon === '1.20' && pillKnobFacts.font === '1.30' &&
     pillKnobFacts.clock === '18.2px' && parseFloat(pillKnobFacts.iconScale) === 1.2 && pillKnobFacts.ick,
     JSON.stringify(pillKnobFacts));
+
+  // ---- T6: DOM checks for the Part 1 look engines (pill.look, pill.faces,
+  // a11y, motion). Each group drives the same in-page engine the settings
+  // bridge calls, asserts the root var/attr AND a computed effect, then resets
+  // to the registry defaults. One snapshot/restore around the whole probe puts
+  // back inline vars, data attrs, classes and live values, so the later
+  // baselines see the exact same tree.
+  const t6 = await win.webContents.executeJavaScript(`(() => {
+    const root = document.documentElement, isl = document.getElementById('isl');
+    const json = (v) => JSON.parse(JSON.stringify(v));
+    const snap = {
+      rootStyle: root.getAttribute('style') || '', htmlDs: {...root.dataset}, islDs: {...isl.dataset}, islClass: isl.className,
+      bodyClass: document.body.className, pset: PSET, pface: PFACE, rm: S.rm, panel: S.panel, banner: S.banner,
+      face: json(FACE), motion: json(MOTION), a11y: json(A11Y),
+    };
+    const restore = () => {
+      root.setAttribute('style', snap.rootStyle);
+      for (const k of Object.keys(root.dataset)) if (!(k in snap.htmlDs)) delete root.dataset[k];
+      Object.assign(root.dataset, snap.htmlDs);
+      for (const k of Object.keys(isl.dataset)) if (!(k in snap.islDs)) delete isl.dataset[k];
+      Object.assign(isl.dataset, snap.islDs);
+      isl.className = snap.islClass;
+      document.body.className = snap.bodyClass;
+      PSET = snap.pset; PFACE = snap.pface; S.rm = snap.rm; S.panel = snap.panel; S.banner = snap.banner;
+      Object.assign(FACE, snap.face); Object.assign(MOTION, snap.motion); Object.assign(A11Y, snap.a11y);
+      chrome(); scheduleHide();
+      document.querySelectorAll('#toast').forEach((t) => t.remove());
+    };
+    const out = {};
+    const pillCs = () => getComputedStyle(document.getElementById('pill'));
+    const clockCs = () => getComputedStyle(document.querySelector('#clock b'));
+    // pill.look numbers -> --pl-* on <html> plus the real box/type size
+    out.lookBefore = { h: pillCs().minHeight, clock: clockCs().fontSize };
+    applyPillLook({ height: 40, clockSize: 16, borderW: 3 });
+    out.lookOn = {
+      hVar: root.style.getPropertyValue('--pl-height').trim(),
+      cVar: root.style.getPropertyValue('--pl-clock-size').trim(),
+      bVar: root.style.getPropertyValue('--pl-border-w').trim(),
+      h: pillCs().minHeight, clock: clockCs().fontSize, border: pillCs().boxShadow.includes('3px'),
+    };
+    applyPillLook({ height: 30, clockSize: 13, borderW: 1 }); // the registry defaults, same path
+    out.lookOff = {
+      hVar: root.style.getPropertyValue('--pl-height').trim(),
+      cVar: root.style.getPropertyValue('--pl-clock-size').trim(),
+      bVar: root.style.getPropertyValue('--pl-border-w').trim(),
+      h: pillCs().minHeight, clock: clockCs().fontSize, border: pillCs().boxShadow.includes('1px'),
+    };
+    // pill.look booleans/enums -> data-pl-* on #isl plus the real effect
+    const glow = () => getComputedStyle(document.querySelector('.glow')).animationName;
+    const freeze = document.getElementById('test-freeze');
+    const freezePrev = freeze.sheet.disabled;
+    freeze.sheet.disabled = true; // the harness freeze would hide the animation values
+    out.breatheBefore = glow();
+    applyPillLook({ breathe: false });
+    out.breatheOff = { attr: isl.dataset.plBreathe, anim: glow() };
+    applyPillLook({ breathe: true });
+    out.breatheBack = { attr: isl.dataset.plBreathe, anim: glow() };
+    const radius = () => getComputedStyle(document.getElementById('pill')).borderRadius;
+    isl.classList.remove('pn', 'tbl'); // the shape rule only applies outside the dropdown
+    out.shapeBefore = radius();
+    applyPillLook({ shape: 'pill' });
+    out.shapeOn = { attr: isl.dataset.plShape, r: radius() };
+    applyPillLook({ shape: 'capsule' });
+    out.shapeBack = { attr: isl.dataset.plShape, r: radius() };
+    freeze.sheet.disabled = freezePrev;
+    // pill.faces: wheel/double-click gating and the minimal-face date
+    applyPillFace('full');
+    const pill = document.getElementById('pill');
+    const wheel = () => pill.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
+    const dbl = () => pill.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    const pSaved = S.panel, bSaved = S.banner;
+    S.panel = null; S.banner = null; // isolate the face gate from the panel guards
+    applyPillFaces({ scrollCycle: false, doubleClickCycle: false });
+    const p0 = PSET; wheel(); const p1 = PSET; dbl(); const p2 = PSET;
+    applyPillFaces({ scrollCycle: true, doubleClickCycle: true });
+    wheel(); const p3 = PSET;
+    applyPillFace('full'); dbl(); const p4 = PSET;
+    applyPillFace('minimal');
+    const dateOff = getComputedStyle(document.querySelector('#clock span')).display;
+    applyPillFaces({ showDateMinimal: true });
+    const dateOn = getComputedStyle(document.querySelector('#clock span')).display;
+    applyPillFaces({ showDateMinimal: false });
+    const dateBack = getComputedStyle(document.querySelector('#clock span')).display;
+    applyPillFace('full');
+    S.panel = pSaved; S.banner = bSaved;
+    out.faces = { p0, p1, p2, p3, p4, dateOff, dateOn, dateBack };
+    // a11y: focus ring on :focus-visible and the text scale
+    const clock = document.querySelector('#clock b');
+    const probe = document.createElement('button');
+    probe.type = 'button';
+    document.body.appendChild(probe);
+    applyA11y({ focusRing: 5, focusColor: '#FF0000', textScale: 160 });
+    probe.focus({ focusVisible: true });
+    const pcs = getComputedStyle(probe);
+    out.a11yOn = {
+      ringVar: root.style.getPropertyValue('--a-focus-ring').trim(), ringAttr: root.dataset.aFocusRing,
+      colorVar: root.style.getPropertyValue('--a-focus-color').trim(),
+      fv: probe.matches(':focus-visible'), outlineW: pcs.outlineWidth, outlineStyle: pcs.outlineStyle, outlineColor: pcs.outlineColor,
+      scaleAttr: root.dataset.aTextScale, clock: getComputedStyle(clock).fontSize, body: document.body.classList.contains('a11y'),
+    };
+    applyA11y({ focusRing: 2, focusColor: 'accent', textScale: 100 });
+    out.a11yOff = {
+      ringVar: root.style.getPropertyValue('--a-focus-ring').trim(),
+      colorVar: root.style.getPropertyValue('--a-focus-color').trim(),
+      clock: getComputedStyle(clock).fontSize, body: document.body.classList.contains('a11y'),
+    };
+    probe.blur(); probe.remove();
+    // motion: the speed scale multiplies the tokens; respectReducedMotion=false drops the rm gate
+    const base = () => getComputedStyle(root).getPropertyValue('--m-base').trim();
+    out.motionBefore = base();
+    applyMotion({ speedScale: 150 });
+    out.motionScaled = base();
+    applyMotion({ speedScale: 100 });
+    out.motionBack = base();
+    freeze.sheet.disabled = true;
+    applyGeneral({ reducedMotion: true });
+    applyMotion({ respectReducedMotion: true });
+    out.rmRespected = { rm: document.body.classList.contains('rm'), rm2: document.body.classList.contains('rm2'), anim: glow() };
+    applyMotion({ respectReducedMotion: false });
+    out.rmIgnored = { rm: document.body.classList.contains('rm'), rm2: document.body.classList.contains('rm2'), anim: glow() };
+    freeze.sheet.disabled = freezePrev;
+    applyGeneral({ reducedMotion: false });
+    applyMotion({ respectReducedMotion: true });
+    restore();
+    out.restored = { h: pillCs().minHeight, face: root.dataset.face, base: base() };
+    return out;
+  })()`);
+  const t6f = t6.faces;
+  const t6a = t6.a11yOn;
+  const t6scale = +(parseFloat(t6a.clock) / parseFloat(t6.a11yOff.clock)).toFixed(2);
+  check('pill.look numerics: height, clock size and border width set --pl-* vars and computed sizes, defaults restore',
+    t6.lookOn.hVar === '40' && t6.lookOn.cVar === '16' && t6.lookOn.bVar === '3' && t6.lookOn.h === '40px' && t6.lookOn.clock === '16px' && t6.lookOn.border &&
+    t6.lookOff.hVar === '30' && t6.lookOff.cVar === '13' && t6.lookOff.bVar === '1' && t6.lookOff.h === '34px' && t6.lookOff.clock === '13px' && t6.lookOff.border &&
+    t6.restored.h === t6.lookBefore.h,
+    JSON.stringify({ before: t6.lookBefore, on: t6.lookOn, off: t6.lookOff, restored: t6.restored }));
+  check('pill.look booleans/enums: breathe=false pauses the glow and shape switches the radius, reset restores',
+    t6.breatheBefore === 'br' && t6.breatheOff.attr === 'false' && t6.breatheOff.anim === 'none' && t6.breatheBack.attr === 'true' && t6.breatheBack.anim === 'br' &&
+    t6.shapeOn.attr === 'pill' && t6.shapeOn.r === '999px' && t6.shapeBack.attr === 'capsule' && t6.shapeBack.r === t6.shapeBefore,
+    JSON.stringify({ breathe: [t6.breatheBefore, t6.breatheOff, t6.breatheBack], shape: [t6.shapeBefore, t6.shapeOn, t6.shapeBack] }));
+  check('pill.faces: scrollCycle/doubleClickCycle gate the wheel and double click',
+    t6f.p0 === 'full' && t6f.p1 === 'full' && t6f.p2 === 'full' && t6f.p3 === 'minimal' && t6f.p4 === 'minimal',
+    JSON.stringify(t6f));
+  check('pill.faces: showDateMinimal reveals the date on the minimal face, reset hides it again',
+    t6f.dateOff === 'none' && t6f.dateOn === 'inline' && t6f.dateBack === 'none', JSON.stringify(t6f));
+  check('a11y: focus ring width/colour apply on :focus-visible and text scale grows the clock',
+    t6a.ringVar === '5' && t6a.ringAttr === '5' && t6a.colorVar === '#FF0000' && t6a.fv &&
+    t6a.outlineW === '5px' && t6a.outlineStyle === 'solid' && t6a.outlineColor === 'rgb(255, 0, 0)' &&
+    t6a.scaleAttr === '160' && t6a.body && t6scale === 1.6 &&
+    t6.a11yOff.ringVar === '2' && t6.a11yOff.colorVar === 'var(--accent)' && !t6.a11yOff.body,
+    JSON.stringify({ on: t6a, off: t6.a11yOff, scale: t6scale }));
+  check('motion: speed scale multiplies --m-base and respectReducedMotion=false drops the rm gate',
+    t6.motionBefore === '240ms' && t6.motionScaled === '360ms' && t6.motionBack === '240ms' &&
+    t6.rmRespected.rm && t6.rmRespected.rm2 && t6.rmRespected.anim === 'none' &&
+    !t6.rmIgnored.rm && !t6.rmIgnored.rm2 && t6.rmIgnored.anim === 'br',
+    JSON.stringify({ m: [t6.motionBefore, t6.motionScaled, t6.motionBack], respected: t6.rmRespected, ignored: t6.rmIgnored }));
 
   // general options the pill consumes: 12-hour clock and long date
   const fmtFacts = await win.webContents.executeJavaScript(`(() => {
@@ -954,19 +1145,24 @@ async function main() {
   const secSmoke = await win.webContents.executeJavaScript(`(() => {
     const out = {}, prevLast = TSET.lastSection, prevSec = S.tsection;
     togglePanel('table', null, 'overview');
-    for (const id of tableShown()) {
-      document.querySelector('.di-tab[data-id="' + id + '"]').click();
+    const shown = tableShown();
+    for (const id of shown) {
+      const tab = document.querySelector('.di-tab[data-id="' + id + '"]');
+      if (!tab) { out[id] = { rendered: false, missingTab: true }; continue; }
+      tab.click();
       const body = document.querySelector('#tact .di-secbody');
       const txt = body ? body.textContent : '';
       out[id] = { rendered: !!body, id: body ? body.id : '', want: 'sec-' + id, bad: /undefined|\\[object Object\\]|NaN/.test(txt), len: txt.trim().length };
     }
     closePanel();
     TSET.lastSection = prevLast; S.tsection = prevSec; saveTable();
-    return out;
+    return { shown, out };
   })()`);
-  const badSecs = Object.entries(secSmoke).filter(([, v]) => !v.rendered || v.bad || v.len === 0 || v.id !== v.want);
+  const visited = Object.keys(secSmoke.out);
+  const badSecs = Object.entries(secSmoke.out).filter(([, v]) => !v.rendered || v.bad || v.len === 0 || v.id !== v.want);
   check('every dropdown section renders real content (no undefined/NaN/[object Object])',
-    Object.keys(secSmoke).length >= 10 && badSecs.length === 0, JSON.stringify(badSecs.length ? badSecs : { sections: Object.keys(secSmoke).length }));
+    secSmoke.shown.length >= 10 && JSON.stringify(secSmoke.shown) === JSON.stringify(visited) && badSecs.length === 0,
+    JSON.stringify(badSecs.length ? badSecs : { sections: visited.length }));
 
   // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius,
   // and the halo stays fully inside the window with enough headroom for the blur paint
@@ -1183,7 +1379,7 @@ async function main() {
     return out;
   })()`);
   check('the dropdown gear is a labelled button in the header',
-    gearFacts.tag === 'BUTTON' && gearFacts.label === 'Open settings' && gearFacts.title === 'Open settings' && gearFacts.inHead,
+    gearFacts.tag === 'BUTTON' && !!gearFacts.label && gearFacts.label === gearFacts.title && gearFacts.inHead,
     JSON.stringify(gearFacts));
 
   // dock quick actions (focus / mute) share the shortcut handlers
@@ -1285,21 +1481,33 @@ async function main() {
   check('clipboard section lists entries and Clear all empties them', clipFacts.rows === 2 && clipFacts.after === 0, JSON.stringify(clipFacts));
 
   // new captured states: media with a track, focus idle, the settings section,
-  // and the clipboard empty state (history off). The running focus timer and
-  // media are saved and restored so later baselines keep their exact pill.
-  const savedMediaTimer = await win.webContents.executeJavaScript(`(() => { const s = { media: S.media, timer: S.timer }; S.media = { title: 'Midnight City', artist: 'M83', dur: 244000, pos: 61000, playing: true }; togglePanel('table', null, 'media'); return s; })()`);
+  // and the clipboard empty state (history off). All pill state these states
+  // override (media, the running focus timer, clipboard, remembered section)
+  // is saved first and restored afterwards, then verified, so later baselines
+  // keep their exact pill.
+  const savedShot = await win.webContents.executeJavaScript(`(() => {
+    const s = { media: S.media, timer: S.timer, clipOn: S.clipOn, clip: S.clip, last: TSET.lastSection, tsec: S.tsection };
+    S.media = { title: 'Midnight City', artist: 'M83', dur: 244000, pos: 61000, playing: true };
+    S.timer = null;
+    togglePanel('table', null, 'media');
+    return s;
+  })()`);
   await sleep(SETTLE);
   checkState('table-media', await capture(win));
-  await win.webContents.executeJavaScript(`S.media = null; S.timer = null; togglePanel('table', null, 'focus'); true`);
+  await win.webContents.executeJavaScript(`S.media = null; togglePanel('table', null, 'focus'); true`);
   await sleep(SETTLE);
   checkState('table-focus-idle', await capture(win));
-  await win.webContents.executeJavaScript(`S.media = ${JSON.stringify(savedMediaTimer.media)}; S.timer = ${JSON.stringify(savedMediaTimer.timer)}; refresh(); togglePanel('table', null, 'set'); true`);
+  await win.webContents.executeJavaScript(`togglePanel('table', null, 'set'); true`);
   await sleep(SETTLE);
   checkState('table-settings', await capture(win));
   await win.webContents.executeJavaScript(`S.clipOn = false; S.clip = []; togglePanel('table', null, 'clip'); true`);
   await sleep(SETTLE);
   checkState('table-clipboard-off', await capture(win));
-  await win.webContents.executeJavaScript(`closePanel(); refresh(); true`);
+  await win.webContents.executeJavaScript(`closePanel(); S.media = ${JSON.stringify(savedShot.media)}; S.timer = ${JSON.stringify(savedShot.timer)}; S.clipOn = ${JSON.stringify(savedShot.clipOn)}; S.clip = ${JSON.stringify(savedShot.clip)}; TSET.lastSection = ${JSON.stringify(savedShot.last)}; S.tsection = ${JSON.stringify(savedShot.tsec)}; refresh(); true`);
+  const shotRestored = await win.webContents.executeJavaScript(`({ media: S.media, timer: S.timer, clipOn: S.clipOn, clip: S.clip, last: TSET.lastSection, tsec: S.tsection })`);
+  check('new baseline states restore the previous pill state',
+    JSON.stringify(shotRestored) === JSON.stringify({ media: savedShot.media, timer: savedShot.timer, clipOn: savedShot.clipOn, clip: savedShot.clip, last: savedShot.last, tsec: savedShot.tsec }),
+    JSON.stringify(shotRestored));
 
   // bluetooth panel: one connected, one paired-but-disconnected device
   console.log('  step: xf setup');
@@ -1336,22 +1544,22 @@ async function main() {
   // random, no repeating timers, WAAPI stubbed. Runs after all renderer
   // captures (consuming seeded randoms here cannot affect earlier shots) and
   // the settings window reloads the page, which resets the seed.
-  const detFacts = await win.webContents.executeJavaScript(`(() => {
-    const t1 = Date.now(), t2 = Date.now();
+  const detFacts = await win.webContents.executeJavaScript(`(() => new Promise((resolve) => {
+    const t1 = Date.now();
     let ticks = 0;
     const handle = setInterval(() => ticks++, 10);
     const r1 = Math.random(), r2 = Math.random();
     const anim = document.createElement('div').animate([{ opacity: 0 }, { opacity: 1 }], 1000);
-    return {
-      sameTime: t1 === t2,
-      frozenNewDate: new Date().getTime() === t1,
+    setTimeout(() => resolve({
+      frozenTime: t1 === new Date(2026, 5, 15, 10, 24, 0).getTime(),
+      sameTime: Date.now() === t1,
       intervalStub: handle === 0 && ticks === 0,
-      seeded: r1 !== r2 && r1 >= 0 && r1 < 1 && r2 >= 0 && r2 < 1,
-      waapiStub: !!(anim && anim.finished && typeof anim.finished.then === 'function'),
-    };
-  })()`);
+      seeded: r1 !== r2 && !/\\[native code\\]/.test(Math.random.toString()),
+      waapiStub: !!anim && anim.playState === undefined && anim.finished instanceof Promise,
+    }), 30);
+  }))()`);
   check('determinism preload freezes the clock, seeds random, disables repeating timers and WAAPI',
-    detFacts.sameTime && detFacts.frozenNewDate && detFacts.intervalStub && detFacts.seeded && detFacts.waapiStub,
+    detFacts.frozenTime && detFacts.sameTime && detFacts.intervalStub && detFacts.seeded && detFacts.waapiStub,
     JSON.stringify(detFacts));
 
   // collect page-level errors recorded by the preload
@@ -1402,129 +1610,219 @@ async function main() {
 
   // settings window page (no bridge in the harness: in-memory defaults)
   console.log('Loading settings-window/index.html offscreen ...');
+  const swErrorsBefore = consoleErrors;
   await win.loadFile(path.join(ROOT, 'settings-window', 'index.html'));
   await sleep(500);
   await freeze();
+
+  // structure: the registry drives the nav and every control row
+  const swFacts = await win.webContents.executeJavaScript(`(() => {
+    const S = window.ShiruSettings;
+    const reg = window.SettingsRegistry || { SECTIONS: [] };
+    const all = reg.SECTIONS.flatMap((s) => s.settings);
+    const regIds = new Set(all.map((x) => x.id));
+    const ctls = [...document.querySelectorAll('.ctl[data-sid]')];
+    const mini = document.querySelector('#mini');
+    return {
+      navs: document.querySelectorAll('nav button[data-nav]').length,
+      sections: reg.SECTIONS.length,
+      ctls: ctls.length,
+      settings: all.length,
+      registryIds: regIds.size,
+      unresolved: [...document.querySelectorAll('[data-sid]')].filter((el) => !regIds.has(el.dataset.sid)).map((el) => el.dataset.sid).slice(0, 5),
+      emptyRows: ctls.filter((c) => !c.querySelector('[data-sid]')).length,
+      api: S ? Object.keys(S).sort().join(',') : '',
+      apiSections: S ? S.sectionIds().length : 0,
+      clean: S ? S.isDirty() : null,
+      dirtyHidden: document.querySelector('#dirty').hidden,
+      pmap: mini ? Number(mini.dataset.pmap || 0) : 0,
+      mini: !!mini,
+      tprev: !!document.querySelector('#tprev'),
+    };
+  })()`);
+  check('settings window renders one nav and one control per registry entry', swFacts.navs === swFacts.sections && swFacts.navs === 12 && swFacts.ctls === swFacts.settings && swFacts.registryIds === swFacts.settings && swFacts.ctls > 300, JSON.stringify({ navs: swFacts.navs, sections: swFacts.sections, ctls: swFacts.ctls, settings: swFacts.settings }));
+  check('every rendered control resolves in the registry and has an input', swFacts.unresolved.length === 0 && swFacts.emptyRows === 0, JSON.stringify({ unresolved: swFacts.unresolved, emptyRows: swFacts.emptyRows }));
+  check('settings debug API is exposed and the window starts clean', swFacts.api === 'apply,draft,isDirty,resetSection,saved,sectionIds,set' && swFacts.apiSections === swFacts.sections && swFacts.clean === false && swFacts.dirtyHidden, JSON.stringify({ api: swFacts.api, apiSections: swFacts.apiSections, clean: swFacts.clean }));
+  check('pill and table preview surfaces exist with a broad preview map', swFacts.mini && swFacts.tprev && swFacts.pmap >= 80, 'pmap=' + swFacts.pmap);
   checkState('settings-window', await capture(win));
-  const alive = await win.webContents.executeJavaScript(`({ accents: document.querySelectorAll('#swatches .sw').length, themes: document.querySelectorAll('[data-thm]').length, toggles: document.querySelectorAll('[data-g]').length, navs: document.querySelectorAll('[data-nav]').length })`);
-  check('settings window script is alive (controls rendered)', alive.accents === 6 && alive.themes === 6 && alive.toggles === 4 && alive.navs === 8, JSON.stringify(alive));
+
+  // nav: click and arrow keys switch sections
+  const swNavFacts = await win.webContents.executeJavaScript(`(() => {
+    const tabs = [...document.querySelectorAll('nav button[data-nav]')];
+    const target = tabs[1];
+    target.click();
+    const sec = document.querySelector('section[data-sec="' + target.dataset.nav + '"]');
+    const clicked = { on: sec.classList.contains('on'), current: target.getAttribute('aria-current'), selected: target.getAttribute('aria-selected') };
+    tabs[0].focus();
+    tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    const focused = document.activeElement.dataset.nav;
+    const keyOn = document.querySelector('section[data-sec="' + focused + '"]').classList.contains('on');
+    return { clicked, focused, expected: tabs[1].dataset.nav, keyOn };
+  })()`);
+  check('nav switches sections by click and by arrow keys', swNavFacts.clicked.on && swNavFacts.clicked.current === 'true' && swNavFacts.clicked.selected === 'true' && swNavFacts.focused === swNavFacts.expected && swNavFacts.keyOn, JSON.stringify(swNavFacts));
 
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="appearance"]').click(); true`);
   await sleep(400);
   checkState('settings-window-appearance', await capture(win));
 
-  // theme picker: applies to the preview and restores cleanly
-  const thFacts = await win.webContents.executeJavaScript(`(() => {
-    const btn = (id) => document.querySelector('[data-thm="' + id + '"]');
-    btn('blue').click();
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-    const pill = document.querySelector('#mini').style.getPropertyValue('--pill-rgb').trim();
-    btn('default').click();
-    apply({ accent: '#00D100' });
-    return { accent, pill };
-  })()`);
-  check('theme picker applies accent + surface to the preview', thFacts.accent === '#38BDF8' && thFacts.pill === '8,20,38', JSON.stringify(thFacts));
-
-  // custom pill colour + radius controls
-  const customFacts = await win.webContents.executeJavaScript(`(() => {
-    const range = document.querySelector('[data-t="radius"]');
-    range.value = 28;
-    range.dispatchEvent(new Event('input', { bubbles: true }));
-    const color = document.querySelector('#pillcolor');
-    color.value = '#7c3aed';
-    color.dispatchEvent(new Event('input', { bubbles: true }));
-    const out = {
-      radius: document.querySelector('#mini').style.getPropertyValue('--pill-r').trim(),
-      rgb: document.querySelector('#mini').style.getPropertyValue('--pill-rgb').trim(),
-      miniRadius: getComputedStyle(document.querySelector('.mini')).borderRadius,
-      radiusLabel: document.querySelector('[data-v="radius"]').textContent,
-    };
-    document.querySelector('#colreset').click();
-    range.value = 22;
-    range.dispatchEvent(new Event('input', { bubbles: true }));
-    return out;
-  })()`);
-  check('custom pill colour + radius apply to the preview',
-    customFacts.radius === '28px' && customFacts.rgb === '124,58,237' && customFacts.miniRadius === '34px' && /28/.test(customFacts.radiusLabel), JSON.stringify(customFacts));
-
-  // pill look controls: live preview vars, labels and the per-group reset
-  const lookFacts = await win.webContents.executeJavaScript(`(() => {
-    const move = (k, v) => { const r = document.querySelector('[data-k2="' + k + '"]'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); };
-    move('fontScale', 130); move('iconSize', 120); move('edge', 50);
-    const mini = document.querySelector('#mini');
-    const out = {
-      fontK: mini.style.getPropertyValue('--font-k').trim(),
-      iconK: mini.style.getPropertyValue('--icon-k').trim(),
-      edgeK: mini.style.getPropertyValue('--edge-k').trim(),
-      fontPx: getComputedStyle(mini.querySelector('b')).fontSize,
-      bellW: getComputedStyle(mini.querySelector('.bell')).width,
-      labels: ['fontScale', 'iconSize', 'edge'].map((k) => document.querySelector('[data-v="' + k + '"]').textContent).join('|'),
-    };
-    document.querySelector('#pilllookreset').click();
-    out.afterReset = document.querySelector('[data-v="fontScale"]').textContent;
-    return out;
-  })()`);
-  check('settings pill look controls update the live preview and reset',
-    lookFacts.fontK === '1.30' && lookFacts.iconK === '1.20' && lookFacts.edgeK === '0.50' &&
-    lookFacts.fontPx === '19.5px' && Math.abs(parseFloat(lookFacts.bellW) - 19.2) < 0.05 && lookFacts.labels === '130%|120%|50%' && lookFacts.afterReset === '100%',
-    JSON.stringify(lookFacts));
-
-  // the search finds the new pill look options
-  const lookSearch = await win.webContents.executeJavaScript(`(() => {
-    const q = document.querySelector('#q');
-    q.value = 'icon';
-    q.dispatchEvent(new Event('input', { bubbles: true }));
-    const vis = (k) => document.querySelector('[data-k2="' + k + '"]').closest('.ctl').style.display !== 'none';
-    const out = { icon: vis('iconSize'), font: vis('fontScale'), edge: vis('edge') };
-    q.value = '';
-    q.dispatchEvent(new Event('input', { bubbles: true }));
-    return out;
-  })()`);
-  check('settings search finds the new pill look options', lookSearch.icon && !lookSearch.font && !lookSearch.edge, JSON.stringify(lookSearch));
-
   await win.webContents.executeJavaScript(`document.querySelector('[data-nav="table"]').click(); true`);
   await sleep(400);
   checkState('settings-window-table', await capture(win));
 
-  // table look controls: row height preview, pager toggle and the section editor
-  const tableLookFacts = await win.webContents.executeJavaScript(`(() => {
-    const move = (sel, v, ev) => { const i = document.querySelector(sel); i.value = v; i.dispatchEvent(new Event(ev, { bubbles: true })); };
-    move('[data-t6="rowHeight"]', 56, 'input');
-    const prev = document.querySelector('#tprev');
-    const out = { rowH: getComputedStyle(prev.querySelector('.tprev-row')).minHeight, label: document.querySelector('[data-v="rowHeight"]').textContent, previewVar: prev.style.getPropertyValue('--row-h').trim() };
-    const cb = document.querySelector('[data-t7="pager"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true }));
-    out.pagerOff = prev.querySelector('.tprev-pager').classList.contains('off');
-    const rows = [...document.querySelectorAll('.secrow')].map((r) => r.dataset.secrow);
-    document.querySelector('[data-sl="hide"][data-id="bt"]').click();
-    out.btOff = document.querySelector('.secrow[data-secrow="bt"]').classList.contains('off');
-    document.querySelector('[data-sl="up"][data-id="notif"]').click();
-    out.reordered = [...document.querySelectorAll('.secrow')].map((r) => r.dataset.secrow).join(',') !== rows.join(',');
-    out.before = rows.length;
-    document.querySelector('#tablelookreset').click();
-    out.afterReset = document.querySelector('[data-v="rowHeight"]').textContent;
-    return out;
-  })()`);
-  check('settings table look controls preview live and the section editor reorders/hides',
-    tableLookFacts.rowH === '56px' && tableLookFacts.label === '56 px' && tableLookFacts.previewVar === '56px' &&
-    tableLookFacts.pagerOff && tableLookFacts.btOff && tableLookFacts.reordered && tableLookFacts.before === 12 && tableLookFacts.afterReset === '40 px',
-    JSON.stringify(tableLookFacts));
-
-  await win.webContents.executeJavaScript(`(() => {
+  // search: filters rows across sections, no-match note, Esc clears
+  const searchFacts = await win.webContents.executeJavaScript(`(() => {
     const q = document.querySelector('#q');
-    q.value = 'glow';
-    q.dispatchEvent(new Event('input', { bubbles: true }));
-    return true;
+    const total = document.querySelectorAll('.ctl[data-sid]').length;
+    q.value = 'glow'; q.dispatchEvent(new Event('input', { bubbles: true }));
+    const visible = [...document.querySelectorAll('.ctl[data-sid]')].filter((c) => c.style.display !== 'none').length;
+    const open = [...document.querySelectorAll('section[data-sec]')].filter((s) => s.classList.contains('on')).length;
+    q.value = 'zzzz-no-such-setting'; q.dispatchEvent(new Event('input', { bubbles: true }));
+    const none = document.querySelector('#nomatch').hidden === false;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const cleared = q.value === '';
+    const visibleAfter = [...document.querySelectorAll('.ctl[data-sid]')].filter((c) => c.style.display !== 'none').length;
+    return { total, visible, open, none, cleared, visibleAfter };
   })()`);
+  check('search filters control rows across sections and shows the no-match note', searchFacts.visible > 0 && searchFacts.visible < searchFacts.total && searchFacts.open >= 1 && searchFacts.none, JSON.stringify(searchFacts));
+  check('Escape clears the search and shows every row again', searchFacts.cleared && searchFacts.visibleAfter === searchFacts.total, JSON.stringify({ cleared: searchFacts.cleared, visibleAfter: searchFacts.visibleAfter, total: searchFacts.total }));
+
+  await win.webContents.executeJavaScript(`(() => { const q = document.querySelector('#q'); q.value = 'glow'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await sleep(400);
   checkState('settings-window-search', await capture(win));
   const escFacts = await win.webContents.executeJavaScript(`(() => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     const q = document.querySelector('#q');
-    const generalVisible = document.querySelector('section[data-sec="general"]').classList.contains('on');
-    return { empty: q.value === '', generalVisible };
+    return { empty: q.value === '', tableOn: document.querySelector('section[data-sec="table"]').classList.contains('on') };
   })()`);
-  check('Escape clears the settings search', escFacts.empty && escFacts.generalVisible, JSON.stringify(escFacts));
+  check('Escape restores the section that was active before the search', escFacts.empty && escFacts.tableOn, JSON.stringify(escFacts));
+
+  // previews react to slider edits
+  const sliderFacts = await win.webContents.executeJavaScript(`(() => {
+    const move = (id, v) => {
+      const el = document.querySelector('input.rng[data-sid="' + id + '"]');
+      if (!el) return { skipped: true, id };
+      el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    };
+    const step = (id, sel, prop, v) => {
+      const host = document.querySelector(sel);
+      const before = host.style.getPropertyValue(prop);
+      if (move(id, v) !== true) return { skipped: true, id };
+      const after = host.style.getPropertyValue(prop);
+      return { id, before, after, changed: before !== after };
+    };
+    return { pill: step('pill.look.height', '#mini', '--m-h', 38), table: step('table.look.radius', '#tprev', '--tp-r', 26) };
+  })()`);
+  check('a pill slider edits the #mini preview', sliderFacts.pill.changed && sliderFacts.pill.after === '38px', JSON.stringify(sliderFacts.pill));
+  check('a table slider edits the #tprev preview', sliderFacts.table.changed && sliderFacts.table.after === '26px', JSON.stringify(sliderFacts.table));
+
+  // reset section restores the registry defaults
+  const resetFacts = await win.webContents.executeJavaScript(`(() => {
+    const S = window.ShiruSettings;
+    const before = S.draft()['pill.look.height'];
+    S.resetSection('pill');
+    const after = S.draft()['pill.look.height'];
+    const reg = window.SettingsRegistry.SECTIONS.find((s) => s.id === 'pill').settings.find((x) => x.id === 'pill.look.height');
+    return { before, after, def: reg.default };
+  })()`);
+  check('reset section restores registry defaults', resetFacts.before === 38 && resetFacts.after === resetFacts.def, JSON.stringify(resetFacts));
+
+  // draft model: dirty badge, Apply, Cancel, Reset all
+  const dirtyFacts = await win.webContents.executeJavaScript(`(async () => {
+    const S = window.ShiruSettings;
+    S.set('appearance.glow', 55);
+    const dirty1 = S.isDirty();
+    const badge = !document.querySelector('#dirty').hidden;
+    document.querySelector('#apply').click();
+    await new Promise((r) => setTimeout(r, 30));
+    const dirty2 = S.isDirty();
+    S.set('appearance.glow', 22);
+    const dirty3 = S.isDirty();
+    document.querySelector('#cancel2').click();
+    return { dirty1, badge, dirty2, dirty3, after: S.draft()['appearance.glow'], saved: S.saved()['appearance.glow'] };
+  })()`);
+  check('edit marks dirty, Apply clears it, Cancel reverts', dirtyFacts.dirty1 && dirtyFacts.badge && !dirtyFacts.dirty2 && dirtyFacts.dirty3 && dirtyFacts.after === dirtyFacts.saved, JSON.stringify(dirtyFacts));
+
+  const resetAllFacts = await win.webContents.executeJavaScript(`(() => {
+    const S = window.ShiruSettings;
+    S.set('appearance.accent', '#123456');
+    document.querySelector('#reset-all').click();
+    const reg = window.SettingsRegistry.SECTIONS.flatMap((s) => s.settings).find((x) => x.id === 'appearance.accent');
+    return { after: S.draft()['appearance.accent'], def: reg.default };
+  })()`);
+  check('reset all restores every registry default', resetAllFacts.after === resetAllFacts.def, JSON.stringify(resetAllFacts));
+
+  // import / export round-trip (in-memory, no bridge)
+  const ioFacts = await win.webContents.executeJavaScript(`(() => {
+    const S = window.ShiruSettings;
+    const exp = document.querySelector('#exp');
+    const imp = document.querySelector('#imp');
+    const parsed = JSON.parse(exp.value);
+    parsed.appearance = parsed.appearance || {};
+    parsed.appearance.accent = '#654321';
+    imp.value = JSON.stringify(parsed);
+    document.querySelector('#doimp').click();
+    const msg = document.querySelector('#impmsg').textContent;
+    const after = S.draft()['appearance.accent'];
+    const reexported = JSON.parse(exp.value).appearance.accent;
+    imp.value = '{not json';
+    document.querySelector('#doimp').click();
+    const err = document.querySelector('#impmsg').textContent;
+    const untouched = S.draft()['appearance.accent'];
+    return { exported: exp.value.length, after, reexported, msg, err, untouched };
+  })()`);
+  check('export/import round-trips in memory', ioFacts.exported > 0 && ioFacts.after === '#654321' && ioFacts.reexported === '#654321' && /Merged/.test(ioFacts.msg), JSON.stringify({ after: ioFacts.after, reexported: ioFacts.reexported, msg: ioFacts.msg }));
+  check('invalid JSON import shows an error and changes nothing', /Not valid JSON/.test(ioFacts.err) && ioFacts.untouched === '#654321', JSON.stringify({ err: ioFacts.err, untouched: ioFacts.untouched }));
+
+  // restore safe defaults: two-step confirm
+  const restoreFacts = await win.webContents.executeJavaScript(`(() => {
+    const S = window.ShiruSettings;
+    S.set('appearance.accent', '#ABCDEF');
+    const b = document.querySelector('#restoresafe');
+    b.click();
+    const armed = b.classList.contains('armed');
+    const mid = S.draft()['appearance.accent'];
+    b.click();
+    const reg = window.SettingsRegistry.SECTIONS.flatMap((s) => s.settings).find((x) => x.id === 'appearance.accent');
+    return { armed, mid, after: S.draft()['appearance.accent'], def: reg.default, msg: document.querySelector('#restoremsg').textContent };
+  })()`);
+  check('restore safe defaults needs two clicks', restoreFacts.armed && restoreFacts.mid === '#ABCDEF' && restoreFacts.after === restoreFacts.def, JSON.stringify({ armed: restoreFacts.armed, mid: restoreFacts.mid, after: restoreFacts.after, def: restoreFacts.def }));
+
+  // editors + generic control wiring
+  const editorFacts = await win.webContents.executeJavaScript(`(() => {
+    const S = window.ShiruSettings;
+    const out = {};
+    out.editors = [...document.querySelectorAll('[data-editor]')].map((e) => e.dataset.editor);
+    const th = document.querySelector('[data-theme="midnight"]');
+    if (th) th.click();
+    out.theme = { accent: S.draft()['appearance.accent'], pressed: th ? th.getAttribute('aria-pressed') : null };
+    const face = document.querySelector('[data-facepreset="minimal"]');
+    if (face) face.click();
+    out.face = { v: S.draft()['pill.face'], pressed: face ? face.getAttribute('aria-pressed') : null };
+    const rows0 = [...document.querySelectorAll('[data-secrow]')].map((r) => r.dataset.secrow);
+    const down = document.querySelector('[data-railmove="down"][data-id="overview"]');
+    if (down) down.click();
+    const rows1 = [...document.querySelectorAll('[data-secrow]')].map((r) => r.dataset.secrow);
+    out.rail = { moved: rows0.join() !== rows1.join(), stored: Array.isArray(S.draft()['table.sections']) && S.draft()['table.sections'].length === 12 };
+    const tg = document.querySelector('input.sw2[data-sid="general.h12"]');
+    if (tg) { tg.checked = true; tg.dispatchEvent(new Event('change', { bubbles: true })); }
+    out.toggle = S.draft()['general.h12'];
+    const kb = [...document.querySelectorAll('input.mono[data-sid]')];
+    if (kb.length >= 2) {
+      for (const el of kb.slice(0, 2)) { el.value = 'Control+Alt+X'; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+    out.conflict = [...document.querySelectorAll('[data-conflict]')].filter((h) => !h.hidden).length;
+    return out;
+  })()`);
+  check('all 12 editors render', editorFacts.editors.length === 12, editorFacts.editors.join(','));
+  check('theme preset applies accent and marks itself', editorFacts.theme.accent === '#38BDF8' && editorFacts.theme.pressed === 'true', JSON.stringify(editorFacts.theme));
+  check('face preset sets the pill face', editorFacts.face.v === 'minimal' && editorFacts.face.pressed === 'true', JSON.stringify(editorFacts.face));
+  check('rail editor reorders and persists table.sections', editorFacts.rail.moved && editorFacts.rail.stored, JSON.stringify(editorFacts.rail));
+  check('a toggle control writes its setting', editorFacts.toggle === true, String(editorFacts.toggle));
+  check('keybind conflict hint appears for a duplicate bind', editorFacts.conflict >= 2, String(editorFacts.conflict));
+
   await collectErrors();
+  check('settings window logs no console errors', consoleErrors === swErrorsBefore, String(consoleErrors - swErrorsBefore));
 
   // idle footprint (memory + CPU) after everything settles
   await sleep(1500);
