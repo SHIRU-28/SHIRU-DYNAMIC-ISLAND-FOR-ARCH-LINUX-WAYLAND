@@ -844,7 +844,7 @@ function tableBody(){const ed=S.tedit;
    { id:'focus', icon:'timer', label:S.timer?'End focus':'Focus', act:'focusdock', on:!!S.timer },
    { id:'mute', icon:'moon', label:S.dnd?'Unmute':'Mute', act:'mutetoggle', on:S.dnd },
    { id:'set', icon:'sliders', label:'Settings', act:'tset', on:false }];
-  const dock=dockActs.map(d=>`<button class="tdockit ${d.on?'on':''}" data-a="${d.act}" data-id="${d.id}" aria-label="${d.label}"><span class="tdi">${ic(d.icon,16)}</span><span class="tdl">${d.label}</span></button>`).join('');
+  const dock=dockActs.map(d=>`<button class="tdockit ${d.on?'on':''}" data-a="${d.act}" data-id="${d.id}" aria-label="${d.label}"${d.act==='tset'?'':` aria-pressed="${d.on}"`}><span class="tdi">${ic(d.icon,16)}</span><span class="tdl">${d.label}</span></button>`).join('');
   return{b:`<div class="tbar2"><button class="tb" data-a="tset" aria-label="Open settings" title="Open settings">${GEAR}</button><button class="tb" data-a="tedit">Customize</button></div>
 <div class="tframe"><div class="trail" role="tablist" aria-orientation="vertical" aria-label="Sections">${rail}</div><div class="tact" role="tabpanel" aria-label="${t}" id="tact"><div class="tcard on" id="sec-${active}"><div class="th" data-a="tcol" data-id="${active}" role="button" tabindex="0" aria-expanded="${!co}" aria-label="${t}"><b><i class="tdot"></i>${t}</b><span>${sec.x||''}<i class="chevt ${co?'':'ex'}">${ic('chev',12)}</i></span></div>${co?'':`<div class="tcb">${sec.b||'<div class="empty">Nothing here.</div>'}</div>`}</div></div></div>
 <div class="tdock">${dock}</div>`}}
