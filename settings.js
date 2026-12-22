@@ -79,27 +79,27 @@ const DEFAULTS = Object.freeze({
     hideDelay: 1000, // 500..5000 ms before the pill auto-hides
     widgets: Object.freeze({ sysmon: false, clipboard: false }), // extra pill widgets / opt-in features
     look: Object.freeze({
-      height: 30, // pill box height
-      padX: 8, // horizontal padding inside the pill
-      iconGap: 6, // gap between indicator icons
-      clockSize: 13,
+      height: 44, // pill box height
+      padX: 12, // horizontal padding inside the pill
+      iconGap: 4, // gap between indicator icons
+      clockSize: 14,
       clockWeight: 600,
-      clockTracking: 0, // letter-spacing, step .1
-      dateSize: 11,
+      clockTracking: 0, // letter-spacing, step .1 (SCHEMA range [0, 2, 0.1])
+      dateSize: 12,
       dateWeight: 500,
-      mediaArt: 18,
-      mediaTitle: 12,
-      mediaSub: 11,
-      barHeight: 3, // media progress bar
-      barRadius: 2,
-      dotSize: 5, // unread/indicator dot
+      mediaArt: 24,
+      mediaTitle: 11.5,
+      mediaSub: 11.5,
+      barHeight: 2, // media progress bar
+      barRadius: 0,
+      dotSize: 6, // unread/indicator dot
       dotGap: 4,
       maxDots: 4, // indicator dots before the more-count
       dividerOpacity: 100,
       highlight: 100, // inner top highlight
-      shadowY: 8,
-      shadowBlur: 18,
-      shadowOpacity: 100,
+      shadowY: 0,
+      shadowBlur: 0,
+      shadowOpacity: 0,
       borderW: 1,
       borderOpacity: 100,
       glowBlur: 10,
@@ -110,13 +110,12 @@ const DEFAULTS = Object.freeze({
       hoverScale: 104,
       pressScale: 96,
       hoverLift: 0,
-      entryDur: 400,
-      exitDur: 320,
+      entryDur: 380,
+      exitDur: 260,
       marqueeSpeed: 8,
       breathe: true, // glow breathing animation
       pulseOnNotify: true, // one-shot pulse on a new notification
       mediaMarquee: false,
-      showAlbumArt: true,
       showMoreCount: true,
       showDate: true,
       seconds: false, // clock seconds
@@ -138,7 +137,7 @@ const DEFAULTS = Object.freeze({
     }),
     faces: Object.freeze({
       autoHold: 3,
-      transition: 340,
+      transition: 200,
       marqueeGap: 32,
       mediaPriority: 0,
       scrollCycle: true,
@@ -239,14 +238,12 @@ const DEFAULTS = Object.freeze({
       radius: 22,
       padX: 16,
       padY: 14,
-      headerH: 44,
       headerTitle: 15,
       headerSub: 11,
       navW: 112,
       navItemH: 32,
       navIcon: 16,
       navLabel: 11,
-      navGap: 4,
       cardRadius: 14,
       cardPad: 10,
       cardGap: 9,
@@ -292,7 +289,6 @@ const DEFAULTS = Object.freeze({
       zebra: false,
       dividers: true,
       accentRail: true,
-      dockPos: 'bottom',
       headerAlign: 'left',
       navSide: 'left',
     }),
@@ -504,7 +500,8 @@ const DEFAULTS = Object.freeze({
   }),
 });
 
-// Validation rules for the Part 1 customization groups: nums are [min, max],
+// Validation rules for the Part 1 customization groups: nums are [min, max] or
+// [min, max, step] ('int' = whole numbers, a number = slider step),
 // enums the allowed options and colors the extra named values a colour may
 // take (#RRGGBB and '' are always valid). Exported so tests can keep DEFAULTS,
 // SCHEMA and settings-registry.js in sync.
@@ -516,12 +513,12 @@ const SCHEMA = Object.freeze({
       iconGap: [2, 12], // gap between indicator icons
       clockSize: [10, 18],
       clockWeight: [300, 800],
-      clockTracking: [0, 2], // letter-spacing, step .1
+      clockTracking: [0, 2, 0.1], // letter-spacing, step .1
       dateSize: [9, 15],
       dateWeight: [300, 800],
       mediaArt: [12, 28],
-      mediaTitle: [10, 16],
-      mediaSub: [9, 14],
+      mediaTitle: [10, 16, 0.5],
+      mediaSub: [9, 14, 0.5],
       barHeight: [2, 8], // media progress bar
       barRadius: [0, 4],
       dotSize: [3, 10], // unread/indicator dot
@@ -546,7 +543,7 @@ const SCHEMA = Object.freeze({
       exitDur: [100, 800],
       marqueeSpeed: [4, 20],
     },
-    bools: ['breathe', 'pulseOnNotify', 'mediaMarquee', 'showAlbumArt', 'showMoreCount', 'showDate', 'seconds', 'dateUppercase', 'monoClock', 'monoIcons', 'accentIndicators', 'compactOnIdle', 'pinOnHover', 'hoverReveal'],
+    bools: ['breathe', 'pulseOnNotify', 'mediaMarquee', 'showMoreCount', 'showDate', 'seconds', 'dateUppercase', 'monoClock', 'monoIcons', 'accentIndicators', 'compactOnIdle', 'pinOnHover', 'hoverReveal'],
     enums: {
       shape: ['capsule', 'rounded', 'pill', 'square'],
       outline: ['solid', 'double', 'dashed', 'dotted'],
@@ -562,19 +559,17 @@ const SCHEMA = Object.freeze({
       radius: [10, 30],
       padX: [8, 32],
       padY: [6, 28],
-      headerH: [32, 72],
       headerTitle: [12, 22],
       headerSub: [9, 14],
       navW: [72, 160],
       navItemH: [24, 48],
       navIcon: [12, 22],
       navLabel: [9, 14],
-      navGap: [2, 12],
       cardRadius: [8, 24],
       cardPad: [6, 20],
       cardGap: [4, 24],
       sectionTitle: [14, 26],
-      kickerSize: [8, 13], // step .5
+      kickerSize: [8, 13, 0.5], // step .5
       bodySize: [10, 15],
       rowGap: [2, 16],
       chipH: [16, 32],
@@ -606,7 +601,6 @@ const SCHEMA = Object.freeze({
     },
     bools: ['blurBg', 'rememberScroll', 'escClose', 'outsideClose', 'hoverOpen', 'focusTrap', 'showKicker', 'showMeta', 'compactRows', 'zebra', 'dividers', 'accentRail'],
     enums: {
-      dockPos: ['bottom', 'top', 'left', 'right'],
       headerAlign: ['left', 'center'],
       navSide: ['left', 'right'],
     },
@@ -708,7 +702,7 @@ const SCHEMA = Object.freeze({
   }),
   notifMedia: Object.freeze({
     nums: {
-      bannerDur: [2, 12],
+      bannerDur: [2, 12, 0.5],
       bannerWidth: [280, 480],
       bannerRadius: [8, 24],
       bannerOpacity: [40, 100],
@@ -771,7 +765,7 @@ const SCHEMA = Object.freeze({
       focusOffset: [0, 6],
       textScale: [80, 160],
       contrast: [0, 100],
-      letterSpacing: [0, 2],
+      letterSpacing: [0, 2, 0.1],
       lineHeight: [100, 200],
       minTarget: [16, 48],
       cursorSize: [100, 200],
@@ -798,6 +792,19 @@ const SCHEMA = Object.freeze({
   }),
 });
 
+// Slider steps for the fractional numeric settings ('group.key' -> step),
+// derived from SCHEMA so a slider's step and normalize()'s rounding can never
+// drift apart (settings-registry.js mirrors these in its entries).
+const STEPS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(SCHEMA).flatMap(([groupPath, spec]) =>
+      Object.entries(spec.nums || {})
+        .filter(([, range]) => typeof range[2] === 'number')
+        .map(([key, range]) => [`${groupPath}.${key}`, range[2]]),
+    ),
+  ),
+);
+
 const ACCENT_RE = /^#[0-9a-f]{6}$/i;
 
 function clone(v) {
@@ -813,6 +820,16 @@ function at(obj, p) {
 function clamp(n, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
+// Round n to the nearest step anchored at lo: 11.7 on [10, 16] step .5 -> 11.5.
+// The value is scaled to integer units first so float noise (0.1 * 3 =
+// 0.30000000000000004) never leaks into the stored setting.
+function roundStep(n, lo, hi, step) {
+  const decimals = (String(step).split('.')[1] || '').length;
+  const scale = 10 ** decimals;
+  const units = Math.round(step * scale);
+  const v = lo + (Math.round(((n - lo) * scale) / units) * units) / scale;
+  return Number(clamp(v, lo, hi).toFixed(decimals));
+}
 // JSON.stringify throws on BigInt and circular values (possible over IPC)
 function show(v) {
   try {
@@ -824,12 +841,17 @@ function show(v) {
 // Free-form maps owned by the caller: set() replaces these wholesale so
 // deleting an entry (e.g. a saved table layout preset) actually persists.
 const REPLACE_PATHS = Object.freeze(['table.layouts']);
+// Keys that would walk into the prototype chain of a merged object: an
+// imported or IPC-supplied patch must never be able to set a prototype.
+const UNSAFE_KEYS = Object.freeze(['__proto__', 'constructor', 'prototype']);
 
 // Recursive merge used by SettingsStore.set(): objects merge key by key,
-// scalars and arrays replace, REPLACE_PATHS replace whole subtrees.
+// scalars and arrays replace, REPLACE_PATHS replace whole subtrees and
+// UNSAFE_KEYS are skipped.
 function deepMerge(base, patch, prefix = '') {
   const out = isObject(base) ? clone(base) : {};
   for (const key of Object.keys(patch)) {
+    if (UNSAFE_KEYS.includes(key)) continue;
     const p = prefix ? `${prefix}.${key}` : key;
     const merge = isObject(patch[key]) && isObject(out[key]) && !REPLACE_PATHS.includes(p);
     out[key] = merge ? deepMerge(out[key], patch[key], p) : patch[key];
@@ -843,7 +865,7 @@ function deepMerge(base, patch, prefix = '') {
 function normalize(raw) {
   const warnings = [];
   const value = clone(DEFAULTS);
-  if (raw === undefined || raw === null) return { value, warnings };
+  if (raw === undefined) return { value, warnings };
   if (!isObject(raw)) {
     warnings.push('settings is not an object; using defaults');
     return { value, warnings };
@@ -964,6 +986,7 @@ function normalize(raw) {
     const out = [];
     for (const x of v) {
       if (typeof x !== 'string' || !x || x.length > 40) warnings.push(`${name}: ignoring ${show(x)}`);
+      else if (!SECTION_IDS.includes(x)) warnings.push(`${name}: ignoring unknown section ${show(x)}`);
       else if (!out.includes(x)) out.push(x);
     }
     if (out.length > 40) warnings.push(`${name} has too many entries; keeping 40`);
@@ -986,11 +1009,16 @@ function normalize(raw) {
   if (tb.layouts !== undefined) {
     if (!isObject(tb.layouts)) warnings.push('table.layouts is not an object; using default');
     else {
-      const out = {};
+      /* built on a null-prototype map so a layout literally named
+         "__proto__" can never reach Object.prototype (such names are also
+         rejected up front), then copied to a plain object: the stored value
+         stays safe for consumers and normalize() stays idempotent */
+      const out = Object.create(null);
       let kept = 0;
       for (const [name, l] of Object.entries(tb.layouts)) {
         if (kept >= 12) { warnings.push('table.layouts has too many layouts; keeping 12'); break; }
         if (typeof name !== 'string' || !name || name.length > 24) { warnings.push(`table.layouts: ignoring layout name ${show(name)}`); continue; }
+        if (UNSAFE_KEYS.includes(name)) { warnings.push(`table.layouts: ignoring dangerous layout name ${show(name)}`); continue; }
         if (!isObject(l)) { warnings.push(`table.layouts.${name} is not an object; ignored`); continue; }
         const c = num(l.columns, 1, 2, `table.layouts.${name}.columns`);
         const g = num(l.gap, 4, 24, `table.layouts.${name}.gap`);
@@ -1002,7 +1030,7 @@ function normalize(raw) {
         };
         kept++;
       }
-      value.table.layouts = out;
+      value.table.layouts = Object.assign({}, out);
     }
   }
   if (tb.lastSection !== undefined) {
@@ -1149,9 +1177,14 @@ function normalize(raw) {
     for (const [key, range] of Object.entries(spec.nums || {})) {
       const [lo, hi, kind] = range;
       const n = num(rawGroup[key], lo, hi, `${groupPath}.${key}`);
-      // 'int' ranges round after clamping; 2-element ranges keep the old rule:
-      // integer defaults round, fractional ones (bannerDur 4.5, kickerSize 9.5) keep decimals
-      if (n !== undefined) target[key] = kind === 'int' || Number.isInteger(defaults[key]) ? Math.round(n) : n;
+      if (n === undefined) continue;
+      // a numeric third element is the slider step, rounded from lo so 11.7
+      // lands on 11.5 for a .5 step; 'int' ranges round after clamping;
+      // 2-element ranges keep the old rule: integer defaults round, fractional
+      // ones (bannerDur 4.5, kickerSize 9.5) keep their decimals
+      if (typeof kind === 'number') target[key] = roundStep(n, lo, hi, kind);
+      else if (kind === 'int' || Number.isInteger(defaults[key])) target[key] = Math.round(n);
+      else target[key] = n;
     }
     for (const key of spec.bools || []) {
       const b = bool(rawGroup[key], `${groupPath}.${key}`);
@@ -1198,6 +1231,16 @@ function atomicWrite(file, data) {
       fs.closeSync(fd);
     }
     fs.renameSync(tmp, file);
+    // best-effort directory fsync so the rename itself survives a crash;
+    // not every platform/filesystem allows fsync on a directory
+    try {
+      const dfd = fs.openSync(path.dirname(file), 'r');
+      try {
+        fs.fsyncSync(dfd);
+      } finally {
+        fs.closeSync(dfd);
+      }
+    } catch (_) {}
   } catch (err) {
     try {
       fs.unlinkSync(tmp);
@@ -1307,4 +1350,4 @@ class SettingsStore {
   }
 }
 
-module.exports = { VERSION, SECTION_IDS, DEFAULTS, SCHEMA, normalize, atomicWrite, defaultPath, SettingsStore };
+module.exports = { VERSION, SECTION_IDS, DEFAULTS, SCHEMA, STEPS, normalize, atomicWrite, defaultPath, SettingsStore };

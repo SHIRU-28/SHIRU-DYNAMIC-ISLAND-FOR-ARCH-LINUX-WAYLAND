@@ -153,3 +153,63 @@ Ambiguous choices in this project and why they went the way they did.
   replaces the hardcoded 30 min update check. Both were already user-facing
   settings that nothing read; no feature changed otherwise. Cost if wrong:
   slightly different refresh cadence than before.
+
+## Part 1 - pill customization defaults & shared-worktree verification (2026-12-23)
+- **The shipped CSS is the authority for defaults, not the contract.**
+  The first contract draft guessed pill values (height 30, clock 13px, an outer
+  shadow) that differed from the shipped look (44, 14px, inset only). Every
+  new option defaults to the current look, so the CSS literals won and the
+  contract was corrected. Cost if wrong: a pill that changes size/type on
+  first launch with default settings.
+- **The harness only proves defaults if it runs the engines.** It loads the
+  renderer without a settings bridge, so 0.000% baselines only validated the
+  CSS fallbacks. The fix added DOM checks that call the apply functions
+  directly with DEFAULTS and compare against the pre-probe snapshot.
+- **Verify in an isolated copy when the worktree is shared.** Concurrent
+  sessions rewrite renderer/index.html, settings.js and baselines mid-run, so
+  final harness runs execute in a /tmp snapshot of the tree (same files, no
+  interference) and the shared tree is only edited afterwards with targeted
+  anchors.
+- **One owner per concept.** pill.look duplicates of shell-owned table keys
+  (headerH, navGap, dockPos) and pill.look.showAlbumArt (vs
+  pill.faces.showMediaArt) were removed rather than kept as twin controls.
+  Cost if wrong: one of the twins had a subtle behaviour the survivor lacks.
+- **Null-prototype table.layouts is a security choice.** The idempotency test
+  compares serialised values instead of object prototypes, so a layout named
+  "__proto__" stays impossible without making normalize() non-idempotent.
+  Cost if wrong: prototype-level equality is not asserted.
+
+## Settings window (Part 5)
+- **The window renders from the registry, never per control.** One renderer per
+  control type (toggle/slider/select/color/text/keybind) and one card per
+  registry `group`; adding a setting is a registry entry, not window code.
+- **Draft model, not write-on-every-input.** Edits go to a draft that drives the
+  preview; Apply persists, Cancel reverts, Reset section/all restore registry
+  defaults. This makes multi-control edits atomic and gives Cancel meaning.
+  Cost if wrong: a user expecting instant persistence must click Apply.
+- **Step-aware rounding wins over the integer-default heuristic.** A SCHEMA
+  range may carry a third element (the slider step); normalize() then rounds to
+  that step anchored at the minimum (e.g. clockTracking 0.25 -> 0.3 on a .1
+  step), even when the default is an integer. Ruling made while the pill and
+  settings work ran concurrently; the alternative would have silently snapped
+  sub-pixel letter spacing to whole pixels.
+- **Two data leaves are not controls.** `version` and
+  `notifications.mutedUntil` are stored values, not user options (the mute
+  timestamp is epoch ms - a slider would clamp it to 2^31-1 and destroy the
+  real time). The registry coverage test keeps an explicit NON_CONTROL
+  allowlist with the reason, so coverage stays honest.
+- **Preview mapping is best effort and honest.** ~135 setting ids drive the
+  #mini/#tprev CSS variables; unmapped settings still persist, search and
+  reset, and the window never claims a preview that no CSS consumes.
+- **Import is pre-parsed in the window.** Invalid JSON shows the error before
+  anything is written; the store then normalizes field by field. Its warnings
+  go to the main-process log, because the preload bridge only returns the
+  normalized value (no bridge change in this part).
+- **The window owns settings-window* baselines only.** Harness baseline updates
+  are done with a backup/restore so other parts' screenshots are never
+  regenerated from an in-flight renderer.
+- **Shared-worktree coordination.** This part owns settings.js,
+  settings-registry.js and settings-window/index.html, but other autonomous
+  parts share the same worktree and may touch settings.js (table.edit) or the
+  harness. Conflicts are reconciled by keeping the union of their work and
+  re-running the full suite, never by reverting theirs.

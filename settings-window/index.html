@@ -5,50 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shiru Island Settings</title>
 <style>
-:root{--accent:#00D100;--glow-op:.35;--pill-alpha:1;--bg:#05080a;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--t1:#fff;--t2:rgba(255,255,255,.64);--t3:rgba(255,255,255,.42);
- /* motion tokens: same scale as the island renderer */
- --m-fast:140ms;--m-base:240ms;--m-slow:400ms;
- --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
- --sp:var(--e-emph);--ez:var(--e-enter)}
+:root{
+  /* palette + glass tokens, same language as the island renderer */
+  --accent:#00D100;--glow-op:.35;--pill-alpha:1;--pill-rgb:8,10,14;
+  --bg:#05080a;--card-alpha:1;--accent-strength:1;--dim-strength:.56;
+  --card:rgba(255,255,255,.045);--card2:rgba(255,255,255,.03);
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --t1:#fff;--t2:rgba(255,255,255,.64);--t3:rgba(255,255,255,.42);
+  /* motion tokens: same scale as the island renderer; --motion-scale previews motion.speedScale */
+  --motion-scale:1;
+  --m-fast:calc(140ms * var(--motion-scale));--m-base:calc(240ms * var(--motion-scale));--m-slow:calc(400ms * var(--motion-scale));
+  --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
+  --focus-ring:2px;--focus-offset:2px;--text-scale:1;--nav-w:196px;
+}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 500px at 50% -10%,rgba(255,255,255,.05),transparent 60%),var(--bg);color:var(--t1);overflow:hidden}
-#app{display:grid;grid-template-rows:auto 1fr;height:100%}
-header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line)}
-header h1{font-size:14px;margin:0;letter-spacing:.2px;white-space:nowrap}
+body.hc{--t2:rgba(255,255,255,.86);--t3:rgba(255,255,255,.72);--line:rgba(255,255,255,.16)}
+body.boldtext{font-weight:600}
+body.ulinks a{text-decoration:underline}
+body.bigtargets .btn,body.bigtargets nav button{min-height:36px}
+#app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+
+/* ===== header ===== */
+header{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--line);min-height:56px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
+header h1{font-size:14px;margin:0;letter-spacing:.2px;white-space:nowrap;font-weight:650}
 header h1 span{color:var(--accent)}
-#q{flex:1;max-width:360px;margin-left:auto;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--t1);font:inherit;outline:none;transition:border-color var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
+header .grow{flex:1}
+#q{width:min(360px,32vw);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:7px 12px;color:var(--t1);font:inherit;outline:none;transition:border-color var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
 #q:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 #q::placeholder{color:var(--t3)}
-#main{display:grid;grid-template-columns:190px 1fr;min-height:0}
-nav{padding:14px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;color:var(--t2);padding:9px 12px;border-radius:9px;font:inherit;cursor:pointer;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
-nav button:hover{background:rgba(255,255,255,.05);color:var(--t1)}
-nav button:active{transform:scale(.98)}
-nav button[aria-current=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--t1)}
-nav .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
-nav .foot{margin-top:auto;padding:10px 12px;color:var(--t3);font-size:11px}
-#content{overflow:auto;padding:18px 22px 30px;min-width:0}
-section[data-sec]{display:none;animation:fadein var(--m-base) var(--e-enter)}
-section[data-sec].on{display:block}
-@keyframes fadein{from{opacity:0;transform:translateY(6px)}}
-h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);margin:0 0 12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
-.ctl{padding:12px 0;border-bottom:1px solid var(--line)}
-.ctl:last-child{border-bottom:0;padding-bottom:2px}
-.ctl:first-child{padding-top:0}
-.ctl .lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
-.ctl .lbl b{font-weight:600;font-size:13px}
-.ctl .lbl span{color:var(--t2);font-variant-numeric:tabular-nums}
-.ctl .hint{color:var(--t3);font-size:11.5px;margin-top:6px}
-.sw-row{display:flex;gap:10px;flex-wrap:wrap}
-.sw{width:28px;height:28px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;transition:transform var(--m-fast) var(--e-emph)}
-.sw:hover{transform:scale(1.1)}
-.sw[aria-pressed=true]{box-shadow:0 0 0 2px #0b0f14,0 0 0 4px var(--c)}
-.sw[aria-pressed=true]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:rgba(0,0,0,.62)}
-.rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--v,0%),rgba(255,255,255,.14) var(--v,0%));outline:none;cursor:pointer}
-.rng::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14)}
-.btn{background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:7px 14px;font:inherit;cursor:pointer;transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
+#dirty{font-size:11.5px;color:var(--accent);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+#dirty[hidden]{display:none}
+#dirty::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+
+/* ===== shared controls ===== */
+.btn{background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:6px 13px;font:inherit;font-size:12.5px;cursor:pointer;transition:background var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph),border-color var(--m-fast) var(--e-enter)}
 .btn:hover{background:rgba(255,255,255,.14)}
 .btn:active{transform:scale(.97)}
 .btn.accent{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
@@ -56,613 +49,1533 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);m
 .btn.danger:hover{background:color-mix(in srgb,#EF4444 24%,transparent)}
 .btn.danger.armed{background:color-mix(in srgb,#EF4444 42%,transparent);border-color:#EF4444;color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,#EF4444 20%,transparent)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-textarea{width:100%;min-height:96px;resize:vertical;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--t1);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;outline:none}
+.btn.glow{border-color:color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:var(--focus-ring) solid color-mix(in srgb,var(--accent) 80%,#fff);outline-offset:var(--focus-offset)}
+.kin{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:7px 12px;font:inherit;outline:none;transition:border-color var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
+.kin:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.kin.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.kin.time{max-width:130px}
+.sel{width:100%;max-width:320px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:7px 10px;font:inherit;outline:none}
+.sel:focus{border-color:var(--accent)}
+textarea{width:100%;min-height:88px;resize:vertical;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--t1);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;outline:none;transition:border-color var(--m-fast) var(--e-enter)}
 textarea:focus{border-color:var(--accent)}
-.msg{min-height:18px;font-size:12px;color:var(--t2);margin-top:6px}
-.msg.err{color:#EF4444}
-.msg.ok{color:var(--accent)}
-.preview{display:flex;align-items:center;justify-content:center;padding:26px 10px 30px;position:relative}
-.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:calc(var(--pill-r,22px) + 6px);background:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha));box-shadow:inset 0 0 0 calc(1px * var(--edge-k,1)) var(--pill-edge,transparent),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
-.mini b{font-size:calc(15px * var(--font-k,1));letter-spacing:.3px;font-variant-numeric:tabular-nums}
-.mini .sub{color:var(--t2);font-size:calc(11px * var(--font-k,1))}
-.mini .bell{width:calc(16px * var(--icon-k,1));height:calc(16px * var(--icon-k,1));border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:var(--glow-op)}
-.mini::before{content:'';position:absolute;inset:-1px;border-radius:inherit;border:1.5px solid var(--accent);opacity:calc(var(--glow-op) * .9);pointer-events:none}
-.mini::after{content:'';position:absolute;inset:-14px;border-radius:36px;background:radial-gradient(closest-side,var(--accent),transparent 72%);opacity:calc(var(--glow-op) * .35);filter:blur(10px);z-index:-1;pointer-events:none;animation:breathe 3.4s ease-in-out infinite}
-@keyframes breathe{50%{opacity:calc(var(--glow-op) * .12)}}
-.mini.rm::after,.mini.rm *{animation:none!important}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;color:var(--t2)}
-.kv b{color:var(--t1);font-weight:500}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
-.empty{padding:30px 6px;color:var(--t3);text-align:center}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+
+/* ===== sidebar ===== */
+#main{display:grid;grid-template-columns:var(--nav-w) minmax(0,1fr);min-height:0}
+nav{padding:12px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0}
+nav button{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;background:none;border:0;color:var(--t2);padding:6px 9px;border-radius:9px;font:inherit;font-size:12px;line-height:1.2;cursor:pointer;position:relative;transition:background var(--m-fast) var(--e-enter),color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph)}
+nav button:hover{background:rgba(255,255,255,.05);color:var(--t1)}
+nav button:active{transform:scale(.985)}
+nav button[aria-current=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--t1)}
+nav button[aria-current=true]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2.5px;border-radius:2px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+nav button[aria-current=true] .ico{color:var(--accent)}
+nav button.dim{opacity:.38}
+nav .ico{display:inline-flex;width:16px;height:16px;flex:none;color:var(--t2);margin-top:1px}
+nav .ico svg{width:16px;height:16px}
+nav .nlbl{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+nav .foot{margin-top:auto;padding:10px 10px 2px;color:var(--t3);font-size:11px;line-height:1.5}
+
+/* ===== content ===== */
+#content{overflow:auto;min-width:0;min-height:0;scroll-behavior:smooth}
+section[data-sec]{display:none;padding:16px 20px 28px;animation:fadein var(--m-base) var(--e-enter)}
+section[data-sec].on{display:block}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}}
+.sechead h2{font-size:16px;margin:2px 0 4px;font-weight:650;letter-spacing:.1px}
+.sechead .secdesc{color:var(--t3);font-size:12px;margin:0 0 12px}
+.card{background:rgba(255,255,255,calc(.045 * var(--card-alpha,1)));border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;transition:border-color var(--m-base) var(--e-enter),background var(--m-base) var(--e-enter)}
+.card:hover{border-color:rgba(255,255,255,.14)}
+.ghead{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);margin:0 0 4px;font-weight:600}
+.ctl{padding:12px 0;border-bottom:1px solid var(--line)}
+.ctl:last-child{border-bottom:0;padding-bottom:2px}
+.ctl .lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.ctl .lbl label,.ctl .lbl b{font-weight:600;font-size:13px}
+.ctl .lbl .val{color:var(--t2);font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+.ctl .hint{color:rgba(255,255,255,var(--dim-strength,.56));font-size:11.5px;margin-top:6px}
+.ctl .lbl label,.ctl .lbl b,.tog .tt b{font-size:calc(13px * var(--text-scale,1))}
+.ctl .hint.warn{color:#F59E0B}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.tog .tt b{display:block;font-weight:600;font-size:13px}
+.tog .tt span{color:var(--t3);font-size:11.5px}
 .sw2{position:relative;width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.14);appearance:none;-webkit-appearance:none;cursor:pointer;transition:background var(--m-fast) var(--e-enter);outline:none;flex:none}
 .sw2::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform var(--m-fast) var(--e-emph)}
 .sw2:checked{background:color-mix(in srgb,var(--accent) 62%,transparent)}
 .sw2:checked::after{transform:translateX(16px)}
-.sw2:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
-.tog{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.tog .tt b{display:block;font-weight:600;font-size:13px}
-.tog .tt span{color:var(--t3);font-size:11.5px}
-.seg{display:flex;gap:8px}
-.seg .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
-.kin{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:8px 12px;font:inherit;outline:none}
-.kin:focus{border-color:var(--accent)}
-nav button{position:relative}
-nav button[aria-current=true]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2.5px;border-radius:2px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
-.card{transition:border-color var(--m-base) var(--e-enter),background var(--m-base) var(--e-enter)}
-.card:hover{border-color:rgba(255,255,255,.14)}
-#content{scroll-behavior:smooth}
-textarea,.kin{transition:border-color var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
-@media (prefers-reduced-motion: reduce){ #content{scroll-behavior:auto} *,*::before,*::after{animation:none!important;transition:none!important} }
-/* app reduced-motion setting (the toggle in General) mirrors the media query */
-body.rm *,body.rm *::before,body.rm *::after{animation:none!important;transition:none!important}
-body.rm #content{scroll-behavior:auto}
-/* sections editor + table preview (Table section) */
-.seclist{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.secrow{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)}
-.secrow b{flex:1;font-weight:500;font-size:12.5px}
+.rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--v,0%),rgba(255,255,255,.14) var(--v,0%));outline:none;cursor:pointer}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.segbtn{padding:5px 10px;font-size:12px;border-radius:8px}
+.segbtn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.sw-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sw{width:24px;height:24px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;transition:transform var(--m-fast) var(--e-emph)}
+.sw:hover{transform:scale(1.12)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #0b0f14,0 0 0 4px var(--c)}
+.sw[aria-pressed=true]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:700;color:rgba(0,0,0,.62)}
+.color-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=color]{width:38px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer}
+.hex{color:var(--t2);font-size:11px}
+.empty{padding:40px 6px;color:var(--t3);text-align:center}
+#nomatch[hidden]{display:none}
+
+/* ===== preview strip ===== */
+.pstrip{position:sticky;top:0;z-index:8;display:flex;align-items:flex-start;justify-content:center;gap:24px;flex-wrap:wrap;margin:0 -20px 14px;padding:10px 20px 8px;background-color:rgba(5,8,10,.92);background-image:radial-gradient(rgba(255,255,255,calc(var(--ap-noise,0) * .06)) 1px,transparent 1px),linear-gradient(180deg,rgba(5,8,10,.97),rgba(5,8,10,.86));background-size:3px 3px,auto;backdrop-filter:blur(var(--ap-blur,14px));filter:contrast(var(--a11y-contrast,1));border-bottom:1px solid var(--line)}
+.pcap{display:block;text-align:center;font-size:9.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--t3);margin-top:7px}
+.pmini-wrap,.ptable-wrap{display:flex;flex-direction:column;align-items:center;min-width:0}
+.mini{--m-h:30px;--m-px:14px;--m-gap:8px;--m-clock:13px;--m-clock-w:600;--m-clock-tr:0px;--m-date:11px;--m-date-w:500;--m-art:18px;--m-bar-h:3px;--m-bar-r:2px;--m-dot:5px;--m-dot-gap:4px;--m-div:1;--m-hi:1;--m-shy:8px;--m-sblur:18px;--m-sop:1;--m-bw:1px;--m-bop:1;--m-gblur:10px;--m-ginset:4px;--m-gspeed:4s;--m-gspread:35;--m-idle:1;--m-hover:1.04;--m-press:.96;--m-lift:0px;--m-enter:400ms;--m-maxdots:4;--m-mtitle:12px;--m-msub:11px;--m-pshadow:1;--m-surface:0;--m-tint:1;--m-ba:1;--m-inner:1;--m-text:'';
+  position:relative;display:inline-flex;align-items:center;gap:var(--m-gap);height:var(--m-h);padding:0 var(--m-px);border-radius:var(--pill-r,22px);background-color:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha,1));background-image:linear-gradient(180deg,rgba(255,255,255,calc(.06 * var(--m-tint,1) + .1 * var(--m-surface,0))),rgba(255,255,255,calc(.02 * var(--m-tint,1) + .04 * var(--m-surface,0))));border:var(--m-bw) solid var(--pill-edge,rgba(255,255,255,calc(.12 * var(--m-bop,1))));box-shadow:inset 0 1px 0 rgba(255,255,255,calc(.08 * var(--m-hi) * var(--m-inner,1))),0 var(--m-shy) var(--m-sblur) rgba(0,0,0,calc(.6 * var(--m-sop) * var(--m-pshadow,1)));scale:var(--m-idle,1);transition:transform var(--m-enter,400ms) var(--e-emph),translate var(--m-enter,400ms) var(--e-emph),border-radius var(--m-enter,400ms) var(--e-enter),background var(--m-enter,400ms) var(--e-enter),height var(--m-enter,400ms) var(--e-enter),padding var(--m-enter,400ms) var(--e-enter);transform-origin:center}
+.mini:hover{transform:scale(var(--m-hover));translate:0 calc(-1 * var(--m-lift,0px))}
+.mini:active{transform:scale(var(--m-press))}
+.mini b{font-size:calc(var(--m-clock) * var(--font-k,1));font-weight:var(--m-clock-w);letter-spacing:var(--m-clock-tr);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--m-text,#fff)}
+.mini .sub{font-size:calc(var(--m-date) * var(--font-k,1));font-weight:var(--m-date-w);color:var(--t2);white-space:nowrap;padding-left:calc(var(--m-gap) / 2);border-left:1px solid rgba(255,255,255,calc(.18 * var(--m-div,1)))}
+.mini .mt{display:none;font-size:calc(var(--m-mtitle) * var(--font-k,1));font-weight:600;white-space:nowrap}
+.mini .ms{display:none;font-size:calc(var(--m-msub) * var(--font-k,1));color:var(--t2);white-space:nowrap}
+.mini .bell{width:calc(15px * var(--icon-k,1));height:calc(15px * var(--icon-k,1));border-radius:50%;background:var(--accent);box-shadow:0 0 var(--m-gblur) var(--accent);opacity:calc(var(--glow-op) * var(--m-gspread) / 100);flex:none}
+.mini .art{width:var(--m-art);height:var(--m-art);border-radius:5px;background:linear-gradient(135deg,var(--accent),#222);flex:none;display:none}
+.mini .bar{width:40px;height:var(--m-bar-h);border-radius:var(--m-bar-r);background:rgba(255,255,255,.16);position:relative;overflow:hidden;display:none}
+.mini .bar i{position:absolute;inset:0 45% 0 0;background:var(--accent);border-radius:inherit}
+.mini .dots{display:flex;gap:var(--m-dot-gap);opacity:calc(.4 + var(--m-div,1) * .6)}
+.mini .dot{width:var(--m-dot);height:var(--m-dot);border-radius:50%;background:var(--accent)}
+.mini::before{content:'';position:absolute;inset:-1px;border-radius:inherit;border:1.5px solid var(--accent);opacity:calc(var(--glow-op) * .9 * var(--m-ba,1) * var(--accent-strength,1));pointer-events:none}
+.mini::after{content:'';position:absolute;inset:calc(-1 * var(--m-ginset) - 6px);border-radius:calc(var(--pill-r,22px) + 10px);background:radial-gradient(closest-side,var(--accent),transparent 72%);opacity:calc(var(--glow-op) * var(--m-gspread) / 100 * .35);filter:blur(var(--m-gblur));z-index:-1;pointer-events:none;animation:breathe var(--m-gspeed) ease-in-out infinite}
+@keyframes breathe{50%{opacity:calc(var(--glow-op) * var(--m-gspread) / 100 * .12)}}
+.mini.no-breathe::after{animation:none}
+.mini[data-face=minimal] .sub{display:none}
+.mini[data-face=media] .art{display:block}
+.mini[data-face=media] .bar{display:block}
+.mini[data-face=media] .sub{display:none}
+.mini[data-face=media] .mt,.mini[data-face=media] .ms{display:inline}
+.mini[data-shape=rounded]{border-radius:calc(var(--pill-r,22px) * 1.35)}
+.mini[data-shape=square]{border-radius:7px}
+.mini[data-shape=pill]{border-radius:999px}
+.mini[data-outline=double]{border-style:double;border-width:3px}
+.mini[data-outline=dashed]{border-style:dashed}
+.mini[data-outline=dotted]{border-style:dotted}
+.mini.mono b{font-family:ui-monospace,Menlo,Consolas,monospace}
+.mini.upper .sub{text-transform:uppercase}
+.mini.no-date .sub{display:none}
+.mini.no-accent .dot{background:rgba(255,255,255,.45)}
+.mini[data-clocktone=dim] b{opacity:.6}
+.mini[data-clocktone=accent] b{color:var(--accent)}
+.grad-accent .mini::before{background:linear-gradient(90deg,var(--accent),#A855F7)}
+
+#tprev{--tp-r:14px;--tp-padx:10px;--tp-pady:8px;--tp-hh:36px;--tp-title:17px;--tp-sub:11px;--tp-navh:32px;--tp-navicon:16px;--tp-navlabel:11px;--tp-navgap:4px;--tp-card-r:10px;--tp-card-pad:10px;--tp-card-gap:9px;--tp-kicker:9.5px;--tp-body:13px;--tp-rowgap:6px;--tp-chip-h:20px;--tp-chip-r:9px;--tp-meter-h:4px;--tp-scroll-w:8px;--tp-scroll-op:1;--tp-bblur:12px;--tp-bop:1;--tp-border-w:1px;--tp-border-op:1;--tp-shadow-blur:30px;--tp-shadow-op:1;--tp-open:240ms;--tp-press:.94;--tp-hover:8;--tp-maxh:220px;--tp-dot:6px;--tp-dotgap:4px;--tp-dim:.56;--tcols:1;--tp-gap:9px;--row-h:40px;
+  display:grid;grid-template-columns:repeat(var(--tcols,1),minmax(0,1fr));gap:var(--tp-gap,9px) var(--tp-card-gap);width:min(100%,380px);max-height:var(--tp-maxh);overflow:hidden;position:relative;padding:var(--tp-pady) var(--tp-padx);border-radius:var(--tp-r);background:linear-gradient(180deg,rgba(255,255,255,calc(.05 * var(--tp-bop))),rgba(255,255,255,calc(.015 * var(--tp-bop))));border:var(--tp-border-w) solid rgba(255,255,255,calc(.09 * var(--tp-border-op)));box-shadow:0 calc(var(--tp-shadow-blur) * .5) var(--tp-shadow-blur) rgba(0,0,0,calc(.55 * var(--tp-shadow-op)));backdrop-filter:blur(var(--tp-bblur));color:var(--t1);transition:border-radius var(--tp-open) var(--e-enter),padding var(--tp-open) var(--e-enter),max-height var(--tp-open) var(--e-enter)}
+#tprev:active{transform:scale(var(--tp-press,.94))}
+#tprev::after{content:'';position:absolute;top:10px;bottom:10px;right:3px;width:var(--tp-scroll-w,8px);border-radius:4px;background:rgba(255,255,255,calc(.08 * var(--tp-scroll-op,1)));pointer-events:none}
+#tprev .tp-nav{grid-column:1/-1;display:flex;gap:var(--tp-navgap);overflow:hidden;margin-bottom:2px}
+#tprev .tp-nav i{height:var(--tp-navh);padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:999px;background:rgba(255,255,255,.06);font-style:normal;font-size:var(--tp-navlabel);color:rgba(255,255,255,var(--tp-dim));white-space:nowrap}
+#tprev .tp-nav i:first-child{background:rgba(255,255,255,.14);color:#fff}
+#tprev .tp-nav i::before{content:'';width:var(--tp-navicon);height:var(--tp-navicon);border-radius:50%;background:var(--accent);opacity:.7;flex:none}
+.ptable-wrap .pcap{font-size:var(--tp-kicker,9.5px)}
+#tprev .tp-head{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:var(--tp-hh);font-size:var(--tp-title)}
+#tprev .tp-head b{font-size:var(--tp-title);font-weight:600}
+#tprev .tp-head .tp-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+#tprev .tp-head span{margin-left:auto;font-size:var(--tp-sub);color:rgba(255,255,255,var(--tp-dim));font-variant-numeric:tabular-nums}
+.tprev-row{display:flex;align-items:center;gap:var(--tp-rowgap,6px);min-height:calc(var(--row-h,40px) * .55);padding:0 var(--tp-card-pad);border:1px solid rgba(255,255,255,.07);border-radius:var(--tp-card-r);background:rgba(255,255,255,calc(.03 + var(--tp-hover)/1000));font-size:var(--tp-body);color:rgba(255,255,255,.72);overflow:hidden}
+.tprev-row i{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none}
+.tprev-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tprev-row em{margin-left:auto;width:calc(var(--tp-chip-h,20px) * 1.2);height:var(--tp-meter-h,4px);border-radius:var(--tp-chip-r,9px);background:rgba(255,255,255,.14);flex:none}
+#tprev.zebra .tprev-row:nth-child(even){background:rgba(255,255,255,.06)}
+#tprev.dividers .tprev-row{border-bottom-color:rgba(255,255,255,.16)}
+#tprev.accent-rail .tprev-row{border-left:2px solid var(--accent)}
+#tprev.compact .tprev-row{min-height:calc(var(--row-h,40px) * .72)}
+.tprev-pager{grid-column:1/-1;display:flex;gap:var(--tp-dotgap);justify-content:flex-end;align-items:center;min-height:10px}
+.tprev-pager i{width:var(--tp-dot);height:var(--tp-dot);border-radius:50%;background:rgba(255,255,255,.22)}
+.tprev-pager i.on{background:var(--accent)}
+.tprev-pager.off{visibility:hidden}
+#tprev.no-pager .tprev-pager{display:none}
+#tprev .tp-more{grid-column:1/-1;text-align:center;font-size:10.5px;color:var(--t3);padding:2px 0}
+
+/* ===== editors ===== */
+.editors{margin-top:4px}
+.editor{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;animation:fadein var(--m-base) var(--e-enter)}
+.editor h3{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--t2);margin:0 0 6px;font-weight:600}
+.editor h4{font-size:12px;margin:14px 0 8px;color:var(--t2)}
+.edesc{color:var(--t3);font-size:11.5px;margin:0 0 10px}
+.themegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.themecard{display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;color:var(--t1);padding:10px;cursor:pointer;font:inherit;transition:border-color var(--m-fast) var(--e-enter),transform var(--m-fast) var(--e-emph),box-shadow var(--m-fast) var(--e-enter)}
+.themecard:hover{border-color:var(--line2);transform:translateY(-1px)}
+.themecard[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.themecard b{font-size:12.5px}
+.themecard span{font-size:11px;color:var(--t3)}
+.tdots{display:flex;gap:4px}
+.tdots i{width:18px;height:18px;border-radius:50%;background:var(--c1)}
+.tdots i+i{background:var(--c2)}
+.tfields{display:flex;gap:14px;flex-wrap:wrap}
+.tfield{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.chips,.chiprow{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;color:var(--t1);padding:5px 12px;font:inherit;font-size:12px;cursor:pointer;transition:background var(--m-fast) var(--e-enter),border-color var(--m-fast) var(--e-enter)}
+.chip:hover{background:rgba(255,255,255,.12)}
+.chip[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.seclist{display:flex;flex-direction:column;gap:5px}
+.secrow{display:flex;align-items:center;gap:6px;padding:4px 7px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.03)}
+.secrow b{flex:1;font-weight:500;font-size:12px}
 .secrow.off b{opacity:.4;text-decoration:line-through}
-.sbtn{width:24px;height:24px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--t1);cursor:pointer;display:grid;place-items:center;font-size:11px;padding:0;transition:background var(--m-fast) var(--e-enter)}
+.sbtn{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--t1);cursor:pointer;display:grid;place-items:center;font-size:10px;padding:0;transition:background var(--m-fast) var(--e-enter)}
 .sbtn:hover{background:rgba(255,255,255,.14)}
 .sbtn:disabled{opacity:.3;cursor:default}
-.tprev{display:grid;grid-template-columns:repeat(var(--tcols,1),minmax(0,1fr));gap:var(--tgap,9px);margin-top:4px}
-.tprev-row{display:flex;align-items:center;gap:8px;min-height:var(--row-h,40px);padding:calc(var(--row-h,40px) * .2) 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);font-size:12px;color:var(--t2);overflow:hidden}
-.tprev-row i{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
-.tprev-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tprev-row em{margin-left:auto;width:22px;height:6px;border-radius:3px;background:rgba(255,255,255,.14);flex:none}
-.tprev-pager{display:flex;gap:5px;justify-content:flex-end;grid-column:1/-1}
-.tprev-pager i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22)}
-.tprev-pager i:first-child{background:var(--accent)}
-.tprev-pager.off{display:none}
+.modlist{display:flex;flex-direction:column;gap:4px}
+.modrow{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px;background:rgba(255,255,255,.02)}
+.modrow.off{opacity:.5}
+.modrow b{flex:1;font-weight:500}
+.modstate{color:var(--t3);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px}
+.modhandle{color:var(--t3);font-size:10px;letter-spacing:-2px}
+.minimap{position:relative;height:110px;border:1px solid var(--line);border-radius:12px;background:radial-gradient(600px 200px at 50% -20%,rgba(255,255,255,.05),transparent),#070b0e;margin-top:6px;overflow:hidden}
+.mm-dot{position:absolute;top:calc(10px + var(--my,0px));width:40px;height:12px;border-radius:7px;border:0;background:var(--accent);opacity:.32;cursor:pointer;transition:opacity var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter)}
+.mm-dot[aria-pressed=true]{opacity:1;box-shadow:0 0 14px var(--accent)}
+.mm-dot[data-islandpos=top-left]{left:12px}
+.mm-dot[data-islandpos=top-center]{left:calc(50% - 20px + var(--mx,0px))}
+.mm-dot[data-islandpos=top-right]{right:12px}
+.qbar{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:22px;margin:4px 0 6px}
+.qbar i{background:rgba(255,255,255,.07);border-radius:3px}
+.qbar i.on{background:var(--accent);opacity:.8}
+.qlegend{display:flex;justify-content:space-between;font-size:10px;color:var(--t3)}
+.meterrow{display:grid;grid-template-columns:88px 1fr 48px;gap:8px;align-items:center;font-size:12px;color:var(--t2);margin:6px 0}
+.meter{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+.meter i{display:block;height:100%;width:var(--w);background:linear-gradient(90deg,var(--accent),#F59E0B);border-radius:inherit}
+.meterrow b{text-align:right;font-weight:500;color:var(--t1);font-variant-numeric:tabular-nums}
+.dockprev{display:flex;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:999px;width:max-content;background:rgba(255,255,255,.03)}
+.dockbtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--t1);cursor:pointer;font-size:13px}
+.dockbtn.off{opacity:.25;text-decoration:line-through}
+.dockbtn[aria-pressed=true]{color:var(--accent)}
+.a11ybox{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.a11ybox .kin{max-width:260px}
+.kbdhints{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--t3)}
+kbd{font-family:inherit;font-size:10.5px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--t1)}
+.erow{padding:12px 0;border-bottom:1px solid var(--line)}
+.erow:last-child{border-bottom:0;padding-bottom:2px}
+.erow h4{margin:0 0 8px;font-size:12.5px;color:var(--t1)}
+.btnrow{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 16px;color:var(--t2);margin:6px 0 4px}
+.kv dd{margin:0;color:var(--t1)}
+.msg{min-height:16px;font-size:12px;color:var(--t2)}
+.msg.err{color:#EF4444}
+.msg.ok{color:var(--accent)}
+.msg.warn{color:#F59E0B}
+
+/* ===== footer ===== */
+footer{display:flex;align-items:center;gap:8px;padding:10px 18px;border-top:1px solid var(--line);min-height:56px;background:linear-gradient(0deg,rgba(255,255,255,.03),transparent)}
+footer #status{flex:1;min-width:0;font-size:12px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer #status.ok{color:var(--accent)}
+footer #status.err{color:#EF4444}
+footer #status.warn{color:#F59E0B}
+
+/* ===== reduced motion ===== */
+@media (prefers-reduced-motion: reduce){
+  #content{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+body.rm *,body.rm *::before,body.rm *::after{animation:none!important;transition:none!important}
+body.rm #content{scroll-behavior:auto}
+body.rt .pstrip,body.rt .card,body.rt .editor{backdrop-filter:none}
+/* dark, quiet scrollbars */
+#content::-webkit-scrollbar,nav::-webkit-scrollbar,textarea::-webkit-scrollbar{width:10px;height:10px}
+#content::-webkit-scrollbar-thumb,nav::-webkit-scrollbar-thumb,textarea::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:6px;border:2px solid transparent;background-clip:content-box}
+#content::-webkit-scrollbar-thumb:hover,nav::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.24);background-clip:content-box}
+#content::-webkit-scrollbar-track,nav::-webkit-scrollbar-track{background:transparent}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <h1>Shiru Island <span>Settings</span></h1>
-    <input id="q" type="search" placeholder="Search settings…" aria-label="Search settings">
+    <span class="grow"></span>
+    <input id="q" type="search" placeholder="Search settings…" aria-label="Search settings" autocomplete="off" spellcheck="false">
+    <span id="dirty" hidden>Unsaved changes</span>
+    <button class="btn accent" id="apply" type="button">Apply</button>
+    <button class="btn" id="cancel" type="button">Cancel</button>
   </header>
   <div id="main">
-    <nav aria-label="Settings sections">
-      <button data-nav="general" aria-current="true"><span class="dot"></span>General</button>
-      <button data-nav="notif"><span class="dot"></span>Notifications</button>
-      <button data-nav="appearance"><span class="dot"></span>Appearance</button>
-      <button data-nav="pill"><span class="dot"></span>Pill</button>
-      <button data-nav="keys"><span class="dot"></span>Shortcuts</button>
-      <button data-nav="table"><span class="dot"></span>Table</button>
-      <button data-nav="backup"><span class="dot"></span>Backup</button>
-      <button data-nav="about"><span class="dot"></span>About</button>
-      <div class="foot">Changes apply live.</div>
-    </nav>
-    <div id="content">
-      <div class="preview" aria-hidden="true">
-        <div class="mini" id="mini"><span class="bell"></span><b id="mp-time">10:24</b><span class="sub" id="mp-date">Mon, Jun 15</span></div>
-      </div>
-
-      <section data-sec="general" class="on">
-        <h2>General</h2>
-        <div class="card">
-          <div class="ctl" data-search="12-hour clock time format h12">
-            <div class="tog"><div class="tt"><b>12-hour clock</b><span>Show 10:24 PM instead of 22:24</span></div><input class="sw2" type="checkbox" data-g="h12" aria-label="12-hour clock"></div>
-          </div>
-          <div class="ctl" data-search="long date weekday month">
-            <div class="tog"><div class="tt"><b>Long date</b><span>Monday, June 15 instead of Mon, Jun 15</span></div><input class="sw2" type="checkbox" data-g="longDate" aria-label="Long date"></div>
-          </div>
-          <div class="ctl" data-search="reduced motion animation accessibility">
-            <div class="tog"><div class="tt"><b>Reduced motion</b><span>Turn off animations and transitions</span></div><input class="sw2" type="checkbox" data-g="reducedMotion" aria-label="Reduced motion"></div>
-          </div>
-          <div class="ctl" data-search="high contrast accessibility readable">
-            <div class="tog"><div class="tt"><b>High contrast</b><span>Brighter secondary text and clearer card edges</span></div><input class="sw2" type="checkbox" data-g="highContrast" aria-label="High contrast"></div>
-          </div>
-        </div>
-      </section>
-
-      <section data-sec="notif">
-        <h2>Notifications</h2>
-        <div class="card">
-          <div class="ctl" data-search="calendar agenda ics file path">
-            <div class="lbl"><b>Calendar file (.ics)</b></div>
-            <input class="kin" type="text" id="icspath" placeholder="/home/you/calendar.ics" aria-label="Calendar file path">
-          </div>
-          <div class="ctl" data-search="quiet hours silence schedule night do not disturb">
-            <div class="tog"><div class="tt"><b>Quiet hours</b><span>No notification banners during a daily range - the history still fills</span></div><input class="sw2" type="checkbox" data-q="enabled" aria-label="Quiet hours"></div>
-            <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
-              <label class="dim" for="qfrom">From</label><input id="qfrom" type="time" data-q="from" style="background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:6px 10px;font:inherit">
-              <label class="dim" for="qto">To</label><input id="qto" type="time" data-q="to" style="background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:var(--t1);padding:6px 10px;font:inherit">
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section data-sec="appearance">
-        <h2>Appearance</h2>
-        <div class="card" id="appearance-controls"></div>
-      </section>
-
-      <section data-sec="pill">
-        <h2>Pill</h2>
-        <div class="card" id="pill-controls"></div>
-      </section>
-
-      <section data-sec="keys">
-        <h2>Shortcuts</h2>
-        <div class="card">
-          <div class="ctl" data-search="shortcuts keys global hotkey enable">
-            <div class="tog"><div class="tt"><b>Global shortcuts</b><span>Work anywhere on the desktop</span></div><input class="sw2" type="checkbox" data-sc="enabled" aria-label="Global shortcuts"></div>
-          </div>
-          <div class="ctl" data-search="mute shortcut key do not disturb">
-            <div class="lbl"><b>Mute notifications</b></div>
-            <input class="kin" type="text" data-sc="mute" aria-label="Mute shortcut" placeholder="Control+Alt+M">
-          </div>
-          <div class="ctl" data-search="table shortcut key open">
-            <div class="lbl"><b>Open the table</b></div>
-            <input class="kin" type="text" data-sc="table" aria-label="Table shortcut" placeholder="Control+Alt+I">
-          </div>
-          <div class="ctl" data-search="focus shortcut key timer">
-            <div class="lbl"><b>Start/stop focus</b></div>
-            <input class="kin" type="text" data-sc="focus" aria-label="Focus shortcut" placeholder="Control+Alt+F">
-          </div>
-          <div class="hint">Electron accelerator syntax, e.g. Control+Alt+M. A shortcut the desktop already uses will not register (check the island log).</div>
-        </div>
-      </section>
-
-      <section data-sec="table">
-        <h2>Table</h2>
-        <div class="card">
-          <div class="ctl" data-search="columns layout grid">
-            <div class="lbl"><b>Columns</b></div>
-            <div class="seg" role="group" aria-label="Columns">
-              <button class="btn" data-col="1" aria-pressed="true">1 column</button>
-              <button class="btn" data-col="2" aria-pressed="false">2 columns</button>
-            </div>
-          </div>
-          <div class="ctl" data-search="pages paging sections per page">
-            <div class="lbl"><b>Sections per page</b><span data-v="perPage"></span></div>
-            <input class="rng" type="range" min="0" max="6" data-t4="perPage" aria-label="Sections per page">
-          </div>
-          <div class="ctl" data-search="width size panel wide">
-            <div class="lbl"><b>Table width</b><span data-v="twidth"></span></div>
-            <input class="rng" type="range" min="400" max="860" step="10" data-t2="width" aria-label="Table width">
-          </div>
-          <div class="ctl" data-search="spacing gap between cards">
-            <div class="lbl"><b>Card spacing</b><span data-v="gap"></span></div>
-            <input class="rng" type="range" min="4" max="24" data-t="gap" aria-label="Card spacing">
-          </div>
-          <div class="ctl" data-search="keep open dropdown settings window">
-            <div class="tog"><div class="tt"><b>Keep dropdown open while using Settings</b><span>The table stays visible behind the settings window</span></div><input class="sw2" type="checkbox" data-t5="keepOpen" aria-label="Keep dropdown open while using Settings"></div>
-          </div>
-          <div class="ctl" data-search="row height density compact spacing">
-            <div class="lbl"><b>Row height</b><span data-v="rowHeight"></span></div>
-            <input class="rng" type="range" min="28" max="56" step="1" data-t6="rowHeight" aria-label="Row height">
-          </div>
-          <div class="ctl" data-search="page dots pager pagination">
-            <div class="tog"><div class="tt"><b>Show page dots</b><span>The pager when sections are split over pages</span></div><input class="sw2" type="checkbox" data-t7="pager" aria-label="Show page dots"></div>
-          </div>
-          <div class="ctl" data-search="sections rail reorder hide move customize order">
-            <div class="lbl"><b>Sections in the rail</b></div>
-            <div id="seclist" class="seclist" aria-label="Dropdown sections"></div>
-            <div class="hint">Arrow buttons reorder; the dot button hides or shows a section. New sections are added automatically.</div>
-          </div>
-          <div class="ctl" data-search="preview table look">
-            <div class="lbl"><b>Preview</b></div>
-            <div class="tprev" id="tprev" aria-hidden="true">
-              <div class="tprev-row"><i></i><span>Notification row</span><em></em></div>
-              <div class="tprev-row"><i></i><span>Another row</span><em></em></div>
-              <div class="tprev-row"><i></i><span>Third row</span><em></em></div>
-              <div class="tprev-pager"><i></i><i></i><i></i></div>
-            </div>
-          </div>
-          <div class="ctl" data-search="reset table look defaults">
-            <button class="btn" id="tablelookreset">Reset table look</button>
-          </div>
-        </div>
-      </section>
-
-      <section data-sec="backup">
-        <h2>Backup</h2>
-        <div class="card" data-search="export copy json backup" data-nosearch>
-          <div class="ctl">
-            <div class="lbl"><b>Export settings</b></div>
-            <textarea id="exp" readonly aria-label="Exported settings"></textarea>
-            <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="copy">Copy</button><span class="msg" id="expmsg"></span></div>
-          </div>
-          <div class="ctl" data-search="import paste json restore">
-            <div class="lbl"><b>Import settings</b></div>
-            <textarea id="imp" placeholder='Paste exported JSON here, e.g. {"version":1,"appearance":{…}}' aria-label="Settings JSON to import"></textarea>
-            <div style="display:flex;gap:8px;margin-top:8px"><button class="btn accent" id="doimp">Import</button><span class="msg" id="impmsg"></span></div>
-          </div>
-          <div class="ctl" data-search="reset defaults restore">
-            <div class="lbl"><b>Reset to defaults</b></div>
-            <button class="btn" id="doreset">Reset</button>
-            <div class="hint">Neon green accent, glow 35, pill opacity 100.</div>
-          </div>
-        </div>
-      </section>
-
-      <section data-sec="about">
-        <h2>About</h2>
-        <div class="card">
-          <div class="kv">
-            <b>App</b><span>Shiru Dynamic Island</span>
-            <b>Version</b><span>0.1.0</span>
-            <b>Settings file</b><span>~/.config/shiru-island/settings.json</span>
-            <b>Source</b><a href="https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND" target="_blank" rel="noreferrer">GitHub</a>
-            <b>License</b><span>MIT</span>
-          </div>
-          <div class="ctl" data-search="open config folder settings json directory">
-            <div class="lbl"><b>Open config folder</b></div>
-            <button class="btn" id="openconfig">Open config folder</button>
-          </div>
-          <div class="ctl" data-search="restart island relaunch service">
-            <div class="lbl"><b>Restart Island</b></div>
-            <button class="btn" id="restartisland">Restart Island</button>
-          </div>
-          <div class="ctl" data-search="restore safe defaults reset every setting appearance pill table notifications shortcuts calendar">
-            <div class="lbl"><b>Restore safe defaults</b></div>
-            <button class="btn danger" id="restoresafe">Restore safe defaults</button>
-            <div class="hint">Resets every setting: appearance, pill, table, notifications, shortcuts, calendar.</div>
-            <span class="msg" id="restoremsg" role="status"></span>
-          </div>
-        </div>
-      </section>
-      <div class="empty" id="nomatch" hidden>No settings match your search.</div>
+    <nav id="sections" role="tablist" aria-label="Settings sections" aria-orientation="vertical"></nav>
+    <div id="content" tabindex="-1">
+      <div id="nomatch" class="empty" hidden>No settings match your search.</div>
     </div>
   </div>
+  <footer>
+    <button class="btn" id="reset-section" type="button">Reset section</button>
+    <button class="btn" id="reset-all" type="button">Reset all</button>
+    <span id="status" role="status" aria-live="polite"></span>
+    <button class="btn" id="cancel2" type="button">Cancel</button>
+    <button class="btn accent" id="apply2" type="button">Apply</button>
+  </footer>
 </div>
 <script src="../settings-registry.js"></script>
 <script>
-const ACCENTS=[['#00D100','Neon Green'],['#38BDF8','Sky'],['#A855F7','Violet'],['#EC4899','Pink'],['#F97316','Orange'],['#EF4444','Red']];
-const DEFAULTS={accent:'#00D100',glow:35,pillOpacity:100,theme:'default',pillColor:'',radius:22,edge:100,iconSize:100,fontScale:100};
-const THEMES={
- default:{n:'Default',v:{}},
- blue:{n:'Deep blue',accent:'#38BDF8',v:{'--pill-rgb':'8,20,38','--pill-edge':'rgba(56,189,248,.22)'}},
- forest:{n:'Green',accent:'#00D100',v:{'--pill-rgb':'10,28,18','--pill-edge':'rgba(0,209,0,.2)'}},
- black:{n:'Pure black',v:{'--pill-rgb':'0,0,0'}},
- glass:{n:'Liquid glass',v:{'--pill-rgb':'32,38,50','--pill-edge':'rgba(255,255,255,.22)'}},
- light:{n:'Light',accent:'#0E7490',v:{'--pill-rgb':'243,245,249','--pill-edge':'rgba(0,0,0,.14)','--t1':'#0B0F14','--t2':'rgba(11,15,20,.72)','--t3':'rgba(11,15,20,.55)'}}};
-const GDEFAULTS={h12:false,longDate:false,reducedMotion:false,highContrast:false};
-const bridge=window.shiru;
-let cur={...DEFAULTS};
-let gen={...GDEFAULTS};
-const TDEFAULTS={columns:1,gap:9,rowHeight:40,pager:true};
-let tbl={...TDEFAULTS};
-let twidth=860;
-let tperpage=0;
-let tkeepopen=false;
-let seclist=[];
-let face='full';
-let popts={offsetY:0,hideDelay:1000};
-let pwidgets={sysmon:false,clipboard:false};
-let qstate={enabled:false,from:'22:00',to:'08:00'};
-let scstate={enabled:true,mute:'Control+Alt+M',table:'Control+Alt+I',focus:'Control+Alt+F'};
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+'use strict';
+(() => {
+/* ---------------------------------------------------------------------------
+ * Shiru Island Settings - one registry-driven window.
+ * settings-registry.js describes every stored setting; this file only knows
+ * how to render a control per type, keeps a saved/draft pair and repaints a
+ * live preview. No section ids are hardcoded: editors attach themselves to
+ * whichever registry section owns the setting they need, so a partial
+ * registry still renders (and never throws).
+ * ------------------------------------------------------------------------- */
+const APP_VERSION = '0.1.0';
+const SETTINGS_PATH = '~/.config/shiru-island/settings.json';
+const GITHUB_URL = 'https://github.com/SHIRU-28/SHIRU-DYNAMIC-ISLAND-FOR-ARCH-LINUX-WAYLAND';
+/* Dropdown rail sections (renderer table), unrelated to the settings sections. */
+const RAIL_META = [['overview', 'Overview'], ['notif', 'Notifications'], ['media', 'Media'], ['agenda', 'Agenda'], ['sto', 'Storage'], ['sys', 'System'], ['bt', 'Bluetooth'], ['priv', 'Privacy'], ['xf', 'Transfers'], ['focus', 'Focus'], ['clip', 'Clipboard'], ['set', 'Appearance']];
 
-/* ===== REGISTRY-DRIVEN CONTROLS (Appearance + Pill) =====
-   settings-registry.js describes every setting; this window only knows how to
-   draw each control type. Rows whose content paint() re-renders (swatches,
-   themes, colour input) are listed in DYNAMIC_CONTROLS instead. */
-const REG=(window.SettingsRegistry&&window.SettingsRegistry.SECTIONS)||[];
-const DYNAMIC_CONTROLS={
-  'appearance.accent':()=>'<div class="sw-row" id="swatches"></div>',
-  'appearance.theme':()=>'<div class="sw-row" id="themes"></div>',
-  'appearance.pillColor':()=>'<div style="display:flex;gap:8px;align-items:center"><input type="color" id="pillcolor" aria-label="Custom pill colour"><button class="btn" id="colreset">Use theme colour</button></div>',
-};
-const hookAttr=s=>s.hook?` ${s.hook.attr}${s.hook.key!==undefined?`="${s.hook.key}"`:''}`:'';
-function controlHTML(s){
-  const kw=s.keywords||'',dyn=DYNAMIC_CONTROLS[s.id];
-  if(dyn)return `<div class="ctl" data-search="${kw}"><div class="lbl"><b>${s.label}</b></div>${dyn()}</div>`;
-  if(s.type==='toggle')return `<div class="ctl" data-search="${kw}"><div class="tog"><div class="tt"><b>${s.label}</b><span>${s.description}</span></div><input class="sw2" type="checkbox"${hookAttr(s)} aria-label="${s.label}"></div></div>`;
-  if(s.type==='slider')return `<div class="ctl" data-search="${kw}"><div class="lbl"><b>${s.label}</b><span data-v="${s.hook?s.hook.key:''}"></span></div><input class="rng" type="range" min="${s.min}" max="${s.max}"${s.step!==undefined?` step="${s.step}"`:''}${hookAttr(s)} aria-label="${s.label}"></div>`;
-  if(s.type==='select')return `<div class="ctl" data-search="${kw}"><div class="lbl"><b>${s.label}</b></div><div class="seg" role="group" aria-label="${s.label}">${s.options.map(o=>`<button class="btn" ${s.hook.attr}="${o.value}" aria-pressed="${String(o.value)===String(s.default)}">${o.label}</button>`).join('')}</div>${s.hint?`<div class="hint">${s.hint}</div>`:''}</div>`;
-  return '';
-}
-function renderControls(id,mount){
-  const sec=REG.find(x=>x.id===id);
-  if(!sec||!mount)return;
-  mount.innerHTML=sec.settings.map(controlHTML).join('');
-}
-renderControls('appearance',document.querySelector('#appearance-controls'));
-renderControls('pill',document.querySelector('#pill-controls'));
-/* pill look extras rendered by this window itself (the shared registry stays
-   the source for the core settings): edge visibility, icon size, font scale */
-const PILL_LOOK=[['edge','Edge visibility',0,100,'edge border outline visibility pill'],['iconSize','Icon size',60,140,'icon size glyph pill'],['fontScale','Font scale',80,130,'font scale text size pill']];
-document.querySelector('#appearance-controls').insertAdjacentHTML('beforeend',
-  PILL_LOOK.map(([k,label,min,max,kw])=>`<div class="ctl" data-search="${kw}"><div class="lbl"><b>${label}</b><span data-v="${k}"></span></div><input class="rng" type="range" min="${min}" max="${max}" step="1" data-k2="${k}" aria-label="${label}"></div>`).join('')
-  +'<div class="ctl" data-search="reset pill look defaults appearance"><button class="btn" id="pilllookreset">Reset pill look</button></div>');
+const bridge = window.shiru || null;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
 
-function apply(v,{write=false}={}){
-  if(!v||typeof v!=='object')return;
-  const hit=ACCENTS.find(a=>a[0].toLowerCase()===String(v.accent||'').toLowerCase());if(hit)cur.accent=hit[0];
-  if(typeof v.theme==='string'&&THEMES[v.theme])cur.theme=v.theme;
-  cur.pillColor=typeof v.pillColor==='string'&&/^#[0-9a-f]{6}$/i.test(v.pillColor)?v.pillColor.toUpperCase():'';
-  if(Number.isFinite(+v.radius))cur.radius=Math.max(14,Math.min(30,+v.radius));
-  const g=+v.glow,p=+v.pillOpacity;
-  if(Number.isFinite(g))cur.glow=Math.max(0,Math.min(100,g));
-  if(Number.isFinite(p))cur.pillOpacity=Math.max(60,Math.min(100,p));
-  const eg=+v.edge,isz=+v.iconSize,fsc=+v.fontScale;
-  if(Number.isFinite(eg))cur.edge=Math.max(0,Math.min(100,eg));
-  if(Number.isFinite(isz))cur.iconSize=Math.max(60,Math.min(140,isz));
-  if(Number.isFinite(fsc))cur.fontScale=Math.max(80,Math.min(130,fsc));
-  paint();
-  if(write)push();
-}
-function push(){
-  if(bridge&&bridge.setSettings)bridge.setSettings({appearance:{...cur}});
-}
-function pickTheme(id){
-  const t=THEMES[id];
-  if(!t)return;
-  apply({theme:id,...(t.accent?{accent:t.accent}:{})},{write:true});
-}
-function applyGeneral(g,{write=false}={}){
-  if(!g||typeof g!=='object')return;
-  for(const k of Object.keys(GDEFAULTS))if(typeof g[k]==='boolean')gen[k]=g[k];
-  paintGeneral();
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({general:{...gen}});
-}
-function applyFace(f,{write=false}={}){
-  if(typeof f==='string'&&['full','minimal','media','auto'].includes(f))face=f;
-  paintFace();
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{face}});
-}
-function applyPillOpts(o,{write=false}={}){
-  if(!o||typeof o!=='object')return;
-  if(Number.isFinite(+o.offsetY))popts.offsetY=Math.max(-20,Math.min(40,Math.round(+o.offsetY)));
-  if(Number.isFinite(+o.hideDelay))popts.hideDelay=Math.max(500,Math.min(5000,Math.round(+o.hideDelay)));
-  paintPillOpts();
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{...popts}});
-}
-function applyPillWidgets(w,{write=false}={}){
-  if(!w||typeof w!=='object')return;
-  for(const k of Object.keys(pwidgets))if(typeof w[k]==='boolean')pwidgets[k]=w[k];
-  document.querySelectorAll('[data-w]').forEach(cb=>{cb.checked=!!pwidgets[cb.dataset.w]});
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({pill:{widgets:{...pwidgets}}});
-}
-function applyQuiet(q,{write=false}={}){
-  if(!q||typeof q!=='object')return;
-  const tre=/^([01]\d|2[0-3]):[0-5]\d$/;
-  if(typeof q.enabled==='boolean')qstate.enabled=q.enabled;
-  for(const k of ['from','to'])if(typeof q[k]==='string'&&tre.test(q[k]))qstate[k]=q[k];
-  paintQuiet();
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({notifications:{quiet:{...qstate}}});
-}
-function applyShortcuts(sc,{write=false}={}){
-  if(!sc||typeof sc!=='object')return;
-  if(typeof sc.enabled==='boolean')scstate.enabled=sc.enabled;
-  for(const k of ['mute','table','focus'])if(typeof sc[k]==='string'&&sc[k])scstate[k]=sc[k];
-  paintShortcuts();
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({shortcuts:{...scstate}});
-}
-function paintShortcuts(){
-  document.querySelectorAll('[data-sc]').forEach(i=>{const k=i.dataset.sc;if(k==='enabled')i.checked=!!scstate.enabled;else i.value=scstate[k]});
-}
-function paintQuiet(){
-  document.querySelectorAll('[data-q]').forEach(i=>{const k=i.dataset.q;if(k==='enabled')i.checked=!!qstate.enabled;else i.value=qstate[k]});
-}
-function paintPillOpts(){
-  document.querySelectorAll('[data-p]').forEach(i=>{
-    const k=i.dataset.p,v=popts[k],min=+i.min,max=+i.max;
-    i.value=v;i.style.setProperty('--v',(v-min)/(max-min)*100+'%');
-    const l=document.querySelector(`[data-v="${k}"]`);
-    if(l)l.textContent=k==='hideDelay'?(v/1000).toFixed(1)+' s':v+' px';
-  });
-}
-function paintFace(){
-  document.querySelectorAll('[data-face]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.face===face)));
-  const d=document.querySelector('#mp-date');
-  if(d)d.style.display=face==='full'?'':'none';
-}
-function applyPerPage(v,{write=false}={}){
-  if(Number.isFinite(+v))tperpage=Math.max(0,Math.min(6,Math.round(+v)))===1?0:Math.max(0,Math.min(6,Math.round(+v)));
-  const i=document.querySelector('[data-t4="perPage"]');
-  if(i){i.value=tperpage;i.style.setProperty('--v',tperpage/6*100+'%')}
-  const l=document.querySelector('[data-v="perPage"]');if(l)l.textContent=tperpage?tperpage+' per page':'All on one page';
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{perPage:tperpage}});
-}
-function applyTableWidth(w,{write=false}={}){
-  if(Number.isFinite(+w))twidth=Math.max(400,Math.min(860,Math.round(+w)));
-  const i=document.querySelector('[data-t2="width"]');
-  if(i){i.value=twidth;i.style.setProperty('--v',(twidth-400)/460*100+'%')}
-  const l=document.querySelector('[data-v="twidth"]');if(l)l.textContent=twidth+' px';
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{width:twidth}});
-}
-/* rail section list: same ids as the renderer's TABLE_SECS. The store's
-   table.sections is the ordered [{ id, hidden }] list this editor writes. */
-const SEC_META=[['overview','Overview'],['notif','Notifications'],['media','Media'],['agenda','Agenda'],['sto','Storage'],['sys','System'],['bt','Bluetooth'],['priv','Privacy'],['xf','Transfers'],['focus','Focus'],['clip','Clipboard'],['set','Appearance']];
-function sectionsFromTable(t){
-  const known=SEC_META.map(x=>x[0]);
-  if(!t||typeof t!=='object')return SEC_META.map(([id])=>({id,hidden:false}));
-  if(Array.isArray(t.sections)&&t.sections.length){
-    const out=[];
-    for(const x of t.sections){const id=typeof x==='string'?x:x&&x.id;if(!known.includes(id)||out.some(s=>s.id===id))continue;out.push({id,hidden:!!(x&&x.hidden)})}
-    for(const id of known)if(!out.some(s=>s.id===id))out.push({id,hidden:false});
-    return out;
+/* ===== registry ========================================================== */
+const REG = window.SettingsRegistry && Array.isArray(window.SettingsRegistry.SECTIONS) ? window.SettingsRegistry.SECTIONS : [];
+const SECTIONS = [];
+const ALL = [];
+const BY_ID = new Map();
+REG.forEach((raw, i) => {
+  if (!raw || typeof raw !== 'object') return;
+  const sec = {
+    id: String(raw.id || 'section-' + (i + 1)),
+    label: String(raw.label || raw.id || 'Section'),
+    icon: String(raw.icon || 'dot'),
+    description: String(raw.description || ''),
+    groups: Array.isArray(raw.groups) ? raw.groups : [],
+    settings: Array.isArray(raw.settings) ? raw.settings.filter((s) => s && s.id) : [],
+    editors: [],
+  };
+  SECTIONS.push(sec);
+  for (const s of sec.settings) {
+    if (!s || typeof s !== 'object' || !s.id) continue;
+    const st = Object.assign({}, s, { section: String(s.section || sec.id), group: s.group || '', _sec: sec });
+    ALL.push(st);
+    if (!BY_ID.has(st.id)) BY_ID.set(st.id, st);
   }
-  const order=[],rawOrder=Array.isArray(t.order)?t.order:[],hidden=Array.isArray(t.hidden)?t.hidden:[];
-  for(const id of rawOrder)if(known.includes(id)&&!order.includes(id))order.push(id);
-  for(const id of known)if(!order.includes(id))order.push(id);
-  return order.map(id=>({id,hidden:hidden.includes(id)}));
-}
-function applySections(t){seclist=sectionsFromTable(t);paintSections()}
-function paintSections(){
-  const host=document.querySelector('#seclist');if(!host)return;
-  host.innerHTML=seclist.map((s,i)=>{const m=SEC_META.find(x=>x[0]===s.id)||[s.id,s.id];
-    return `<div class="secrow ${s.hidden?'off':''}" data-secrow="${s.id}"><b>${m[1]}</b><button class="sbtn" data-sl="up" data-id="${s.id}" aria-label="Move ${m[1]} up" ${i===0?'disabled':''}>↑</button><button class="sbtn" data-sl="down" data-id="${s.id}" aria-label="Move ${m[1]} down" ${i===seclist.length-1?'disabled':''}>↓</button><button class="sbtn" data-sl="hide" data-id="${s.id}" aria-pressed="${!s.hidden}" aria-label="${s.hidden?'Show':'Hide'} ${m[1]}">${s.hidden?'○':'●'}</button></div>`}).join('');
-}
-function saveSections(){if(bridge&&bridge.setSettings)bridge.setSettings({table:{sections:seclist.map(s=>({id:s.id,hidden:s.hidden}))}})}
-function applyTableCfg(t,{write=false}={}){
-  if(!t||typeof t!=='object')return;
-  if(Number.isFinite(+t.columns))tbl.columns=Math.max(1,Math.min(2,Math.round(+t.columns)));
-  if(Number.isFinite(+t.gap))tbl.gap=Math.max(4,Math.min(24,Math.round(+t.gap)));
-  if(Number.isFinite(+t.rowHeight))tbl.rowHeight=Math.max(28,Math.min(56,Math.round(+t.rowHeight)));
-  if(typeof t.pager==='boolean')tbl.pager=t.pager;
-  paintTable();
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{columns:tbl.columns,gap:tbl.gap,rowHeight:tbl.rowHeight,pager:tbl.pager}});
-}
-function applyKeepOpen(v,{write=false}={}){
-  if(typeof v==='boolean')tkeepopen=v;
-  const cb=document.querySelector('[data-t5="keepOpen"]');
-  if(cb)cb.checked=tkeepopen;
-  if(write&&bridge&&bridge.setSettings)bridge.setSettings({table:{keepOpen:tkeepopen}});
-}
-function paintTable(){
-  document.querySelectorAll('[data-col]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.col===tbl.columns)));
-  const g=document.querySelector('[data-t="gap"]');
-  if(g){g.value=tbl.gap;g.style.setProperty('--v',(tbl.gap-4)/20*100+'%')}
-  const l=document.querySelector('[data-v="gap"]');if(l)l.textContent=tbl.gap+' px';
-  const ko=document.querySelector('[data-t5="keepOpen"]');if(ko)ko.checked=tkeepopen;
-  const rh=document.querySelector('[data-t6="rowHeight"]');
-  if(rh){rh.value=tbl.rowHeight;rh.style.setProperty('--v',(tbl.rowHeight-28)/28*100+'%')}
-  const rl=document.querySelector('[data-v="rowHeight"]');if(rl)rl.textContent=tbl.rowHeight+' px';
-  const pg=document.querySelector('[data-t7="pager"]');if(pg)pg.checked=tbl.pager;
-  const prev=document.querySelector('#tprev');
-  if(prev){prev.style.setProperty('--row-h',tbl.rowHeight+'px');prev.style.setProperty('--tcols',tbl.columns);prev.style.setProperty('--tgap',tbl.gap+'px');
-    const dots=prev.querySelector('.tprev-pager');if(dots)dots.classList.toggle('off',!tbl.pager)}
-}
-function paintKnobs(){
-  $$('[data-k2]').forEach(i=>{const k=i.dataset.k2,v=cur[k],min=+i.min,max=+i.max;
-    i.value=v;i.style.setProperty('--v',(v-min)/(max-min)*100+'%');
-    const l=document.querySelector(`[data-v="${k}"]`);if(l)l.textContent=v+'%'});
-}
-function paintGeneral(){
-  document.querySelectorAll('[data-g]').forEach(i=>{i.checked=!!gen[i.dataset.g]});
-  document.querySelector('#mp-time').textContent=gen.h12?'10:24 AM':'10:24';
-  document.querySelector('#mp-date').textContent=gen.longDate?'Monday, June 15':'Mon, Jun 15';
-  document.querySelector('#mini').classList.toggle('rm',gen.reducedMotion);
-  document.body.classList.toggle('rm',gen.reducedMotion);
-}
-function paint(){
-  const r=document.documentElement.style;
-  r.setProperty('--accent',cur.accent);
-  r.setProperty('--glow-op',(cur.glow/100).toFixed(3));
-  r.setProperty('--pill-alpha',(cur.pillOpacity/100).toFixed(3));
-  $('#swatches').innerHTML=ACCENTS.map(([c,n])=>`<button class="sw" data-c="${c}" aria-label="${n}" aria-pressed="${cur.accent===c}" style="--c:${c}"></button>`).join('');
-  $('#themes').innerHTML=Object.entries(THEMES).map(([id,t])=>`<button class="btn" data-thm="${id}" aria-pressed="${cur.theme===id}" style="${t.v['--pill-rgb']?`--pc:rgb(${t.v['--pill-rgb']})`:''}">${t.n}</button>`).join('');
-  const th=THEMES[cur.theme]||THEMES.default,mini=document.querySelector('#mini'),mr=mini.style;
-  ['--pill-rgb','--pill-edge','--t1','--t2','--t3'].forEach(k=>mr.removeProperty(k));
-  for(const[k,v]of Object.entries(th.v))mr.setProperty(k,v);
-  if(/^#[0-9a-f]{6}$/i.test(cur.pillColor||'')){const n=parseInt(cur.pillColor.slice(1),16);mr.setProperty('--pill-rgb',[(n>>16)&255,(n>>8)&255,n&255].join(','))}
-  mr.setProperty('--pill-r',cur.radius+'px');
-  mr.setProperty('--edge-k',(cur.edge/100).toFixed(2));
-  mr.setProperty('--icon-k',(cur.iconSize/100).toFixed(2));
-  mr.setProperty('--font-k',(cur.fontScale/100).toFixed(2));
-  paintKnobs();
-  const pc=document.querySelector('#pillcolor');if(pc)pc.value=cur.pillColor||'#111827';
-  const rr=document.querySelector('[data-t="radius"]');if(rr){rr.value=cur.radius;rr.style.setProperty('--v',(cur.radius-14)/16*100+'%')}
-  const rl=document.querySelector('[data-v="radius"]');if(rl)rl.textContent=cur.radius+' px';
-  $$('.rng').forEach(i=>{const k=i.dataset.k;if(!k)return;const val=k==='glow'?cur.glow:k==='radius'?cur.radius:cur.pillOpacity,min=k==='pill'?60:k==='radius'?14:0;
-    i.value=val;i.style.setProperty('--v',(val-min)/(+i.max-min)*100+'%');
-    const l=$(`[data-v="${k}"]`);if(l)l.textContent=val+(k==='pill'?'%':'')});
-  if(bridge&&bridge.exportSettings)bridge.exportSettings().then(t=>{$('#exp').value=t}).catch(()=>{});
-  else $('#exp').value=JSON.stringify({version:1,appearance:{...cur},general:{...gen}},null,2)+'\n';
-}
-function applyAll(s){
-  if(!s||typeof s!=='object')return;
-  apply(s.appearance);
-  applyGeneral(s.general);
-  applyTableCfg(s.table);
-  applySections(s.table);
-  applyFace(s.pill&&s.pill.face);
-  applyPillOpts(s.pill);
-  applyPillWidgets(s.pill&&s.pill.widgets);
-  applyQuiet(s.notifications&&s.notifications.quiet);
-  applyShortcuts(s.shortcuts);
-  applyPerPage(s.table&&s.table.perPage);
-  applyKeepOpen(s.table&&s.table.keepOpen);
-}
-
-/* controls */
-$('#swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;apply({...cur,accent:b.dataset.c},{write:true})});
-$('#themes').addEventListener('click',e=>{const b=e.target.closest('[data-thm]');if(b)pickTheme(b.dataset.thm)});
-$('#pillcolor').addEventListener('input',e=>apply({pillColor:e.target.value},{write:true}));
-$('#colreset').addEventListener('click',()=>apply({pillColor:''},{write:true}));
-document.querySelector('[data-t="radius"]').addEventListener('input',e=>apply({radius:+e.target.value},{write:true}));
-$$('.rng[data-k]').forEach(i=>i.addEventListener('input',()=>{const k=i.dataset.k;apply({...cur,[k==='glow'?'glow':'pillOpacity']:+i.value},{write:true})}));
-$$('[data-k2]').forEach(i=>i.addEventListener('input',()=>apply({[i.dataset.k2]:+i.value},{write:true})));
-$('#pilllookreset').addEventListener('click',()=>apply({edge:DEFAULTS.edge,iconSize:DEFAULTS.iconSize,fontScale:DEFAULTS.fontScale},{write:true}));
-document.querySelector('[data-t6="rowHeight"]').addEventListener('input',e=>applyTableCfg({rowHeight:+e.target.value},{write:true}));
-document.querySelector('[data-t7="pager"]').addEventListener('change',e=>applyTableCfg({pager:e.target.checked},{write:true}));
-$('#seclist').addEventListener('click',e=>{
-  const b=e.target.closest('[data-sl]');if(!b)return;
-  const i=seclist.findIndex(s=>s.id===b.dataset.id);if(i<0)return;
-  if(b.dataset.sl==='hide')seclist[i]={...seclist[i],hidden:!seclist[i].hidden};
-  else{const j=b.dataset.sl==='up'?i-1:i+1;if(j<0||j>=seclist.length)return;[seclist[i],seclist[j]]=[seclist[j],seclist[i]]}
-  paintSections();saveSections();
-});
-$('#tablelookreset').addEventListener('click',()=>{
-  tbl={...TDEFAULTS};seclist=SEC_META.map(([id])=>({id,hidden:false}));
-  paintTable();paintSections();
-  if(bridge&&bridge.setSettings)bridge.setSettings({table:{columns:tbl.columns,gap:tbl.gap,rowHeight:tbl.rowHeight,pager:tbl.pager,sections:seclist}});
-});
-$('#copy').addEventListener('click',async()=>{const t=$('#exp').value;try{await navigator.clipboard.writeText(t);$('#expmsg').className='msg ok';$('#expmsg').textContent='Copied.'}catch(_){$('#expmsg').className='msg err';$('#expmsg').textContent='Clipboard unavailable - select and copy manually.'}});
-$('#doimp').addEventListener('click',async()=>{
-  const t=$('#imp').value.trim();if(!t){$('#impmsg').className='msg err';$('#impmsg').textContent='Paste JSON first.';return}
-  try{
-    if(bridge&&bridge.importSettings){const s=await bridge.importSettings(t);applyAll(s);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
-    else{const v=JSON.parse(t);applyAll(v);$('#impmsg').className='msg ok';$('#impmsg').textContent='Imported.'}
-  }catch(err){$('#impmsg').className='msg err';$('#impmsg').textContent=String(err&&err.message||'Import failed.').replace(/^Error invoking remote method '[^']+': /,'')}
-});
-$('#doreset').addEventListener('click',async()=>{
-  if(bridge&&bridge.resetSettings){const s=await bridge.resetSettings();applyAll(s)}
-  else{applyAll({appearance:{...DEFAULTS},general:{...GDEFAULTS},table:{columns:1,gap:9,width:860,rowHeight:40,pager:true,perPage:0,keepOpen:false,sections:[]}})}
-  $('#impmsg').className='msg ok';$('#impmsg').textContent='Reset to defaults.';
 });
 
-/* About actions: only available in the app (bridge); disabled in a plain browser */
-[['#openconfig','openConfigFolder'],['#restartisland','restartIsland']].forEach(([sel,fn])=>{
-  const b=$(sel);
-  if(!bridge||!bridge[fn]){b.disabled=true;b.title='Only works in the app.';return}
-  b.addEventListener('click',()=>bridge[fn]());
+/* ===== state ============================================================= */
+/* Non-scalar settings stay custom editors (their defaults live here). */
+const EXTRA_DEFAULTS = { 'table.layouts': {}, 'table.sections': [], 'table.order': [], 'table.hidden': [], 'table.collapsed': [] };
+const DEFAULTS = {};
+for (const s of ALL) if (!(s.id in DEFAULTS)) DEFAULTS[s.id] = clone(s.default);
+for (const k of Object.keys(EXTRA_DEFAULTS)) if (!(k in DEFAULTS)) DEFAULTS[k] = clone(EXTRA_DEFAULTS[k]);
+
+let saved = clone(DEFAULTS);
+let draft = clone(DEFAULTS);
+let activeSection = '';
+let applying = false;
+let pendingIncoming = null;
+
+/* Map-valued settings hold user data (a saved layout may be called
+   "My.Preset"): they are opaque, never flattened or nested inside. */
+const OPAQUE_PATHS = new Set(['table.layouts', 'table.sections', 'table.order', 'table.hidden', 'table.collapsed']);
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const unsafePath = (id) => String(id).split('.').some((p) => UNSAFE_KEYS.has(p));
+
+function flatten(obj, prefix = '', out = Object.create(null)) {
+  if (obj === undefined) return out;
+  if (prefix && OPAQUE_PATHS.has(prefix)) { out[prefix] = clone(obj); return out; }
+  if (!isObj(obj)) { if (prefix) out[prefix] = clone(obj); return out; }
+  for (const [k, v] of Object.entries(obj)) {
+    if (UNSAFE_KEYS.has(k)) continue;
+    flatten(v, prefix ? prefix + '.' + k : k, out);
+  }
+  return out;
+}
+function nest(flat) {
+  const out = Object.create(null);
+  for (const [id, v] of Object.entries(flat)) {
+    if (v === undefined || unsafePath(id)) continue;
+    const parts = id.split('.');
+    let o = out;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (!isObj(o[parts[i]])) o[parts[i]] = Object.create(null);
+      o = o[parts[i]];
+    }
+    o[parts[parts.length - 1]] = clone(v);
+  }
+  return out;
+}
+function withDefaults(flat) { return Object.assign({}, clone(DEFAULTS), flat || {}); }
+function isDirty() {
+  const keys = new Set([...Object.keys(saved), ...Object.keys(draft)]);
+  for (const k of keys) if (JSON.stringify(saved[k]) !== JSON.stringify(draft[k])) return true;
+  return false;
+}
+
+/* ===== live preview map ==================================================
+ * setting id -> [element, target, transform?]
+ * target: a CSS custom property ('--x'), 'class:name' or 'attr:name'.
+ * Entries whose setting is not in the registry are simply skipped, so the
+ * map can cover the full look surface while the registry is still filling. */
+const px = (v) => (v === '' || v === null || v === undefined ? '' : Number.isFinite(+v) ? +v + 'px' : '');
+const frac = (v) => (v === '' || v == null ? '' : String(num(v, 0) / 100));
+const hexToRgb = (v) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).join(',') : '');
+const bool = (v) => !!v;
+const str = (v) => (v == null ? '' : String(v));
+/* Representative colour for a named value ('accent') so the picker is not a
+   lie - the draft keeps the name until the user picks a real colour. */
+const namedColor = (v) => {
+  if (String(v) === 'accent') {
+    const a = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    if (/^#[0-9a-f]{6}$/i.test(a)) return a;
+    return '#00D100';
+  }
+  return '#111827';
+};
+
+const PREVIEW_MAP = {
+  /* appearance + surface */
+  'appearance.accent': ['#root', '--accent', (v) => v || '#00D100'],
+  'appearance.glow': ['#root', '--glow-op', frac],
+  'appearance.pillOpacity': ['#root', '--pill-alpha', frac],
+  'appearance.radius': ['#mini', '--pill-r', px],
+  'appearance.edge': ['#mini', '--m-bop', frac],
+  'appearance.iconSize': ['#mini', '--icon-k', (v) => String(num(v, 100) / 100)],
+  'appearance.fontScale': ['#mini', '--font-k', (v) => String(num(v, 100) / 100)],
+  'appearance.theme': ['#mini', 'attr:data-theme', str],
+  'appearance.pillColor': ['#mini', '--pill-rgb', hexToRgb],
+
+  /* pill geometry */
+  'pill.look.height': ['#mini', '--m-h', px],
+  'pill.look.padX': ['#mini', '--m-px', px],
+  'pill.look.iconGap': ['#mini', '--m-gap', px],
+  'pill.look.clockSize': ['#mini', '--m-clock', px],
+  'pill.look.clockWeight': ['#mini', '--m-clock-w', str],
+  'pill.look.clockTracking': ['#mini', '--m-clock-tr', px],
+  'pill.look.dateSize': ['#mini', '--m-date', px],
+  'pill.look.dateWeight': ['#mini', '--m-date-w', str],
+  'pill.look.mediaArt': ['#mini', '--m-art', px],
+  'pill.look.mediaTitle': ['#mini', '--m-mtitle', px],
+  'pill.look.mediaSub': ['#mini', '--m-msub', px],
+  'pill.look.barHeight': ['#mini', '--m-bar-h', px],
+  'pill.look.barRadius': ['#mini', '--m-bar-r', px],
+  'pill.look.dotSize': ['#mini', '--m-dot', px],
+  'pill.look.dotGap': ['#mini', '--m-dot-gap', px],
+  'pill.look.dividerOpacity': ['#mini', '--m-div', frac],
+  'pill.look.highlight': ['#mini', '--m-hi', frac],
+  'pill.look.shadowY': ['#mini', '--m-shy', px],
+  'pill.look.shadowBlur': ['#mini', '--m-sblur', px],
+  'pill.look.shadowOpacity': ['#mini', '--m-sop', frac],
+  'pill.look.borderW': ['#mini', '--m-bw', px],
+  'pill.look.borderOpacity': ['#mini', '--m-bop', frac],
+  'pill.look.glowBlur': ['#mini', '--m-gblur', px],
+  'pill.look.glowInset': ['#mini', '--m-ginset', px],
+  'pill.look.glowSpeed': ['#mini', '--m-gspeed', (v) => (num(v, 4) || 4) + 's'],
+  'pill.look.glowSpread': ['#mini', '--m-gspread', str],
+  'pill.look.idleScale': ['#mini', '--m-idle', (v) => String(num(v, 100) / 100)],
+  'pill.look.hoverScale': ['#mini', '--m-hover', (v) => String(num(v, 104) / 100)],
+  'pill.look.pressScale': ['#mini', '--m-press', (v) => String(num(v, 96) / 100)],
+  'pill.look.hoverLift': ['#mini', '--m-lift', px],
+  'pill.look.entryDur': ['#mini', '--m-enter', (v) => num(v, 400) + 'ms'],
+  'pill.look.breathe': ['#mini', 'class:no-breathe', (v) => !v],
+  'pill.look.showDate': ['#mini', 'class:no-date', (v) => !v],
+  'pill.look.seconds': ['#mini', 'class:show-secs', bool],
+  'pill.look.dateUppercase': ['#mini', 'class:upper', bool],
+  'pill.look.monoClock': ['#mini', 'class:mono', bool],
+  'pill.look.monoIcons': ['#mini', 'class:mono-icons', bool],
+  'pill.look.accentIndicators': ['#mini', 'class:no-accent', (v) => !v],
+  'pill.look.shape': ['#mini', 'attr:data-shape', (v) => v || 'capsule'],
+  'pill.look.outline': ['#mini', 'attr:data-outline', (v) => v || 'solid'],
+  'pill.look.clockTone': ['#mini', 'attr:data-clocktone', (v) => v || 'default'],
+  'pill.look.indicatorStyle': ['#mini', 'attr:data-ind', (v) => v || 'dot'],
+  'pill.look.textTint': ['#mini', '--m-text', str],
+  'pill.face': ['#mini', 'attr:data-face', (v) => v || 'full'],
+
+  /* appearance look */
+  'appearance.look.blur': ['#pstrip', '--ap-blur', px],
+  'appearance.look.tintOpacity': ['#mini', '--m-tint', frac],
+  'appearance.look.borderAlpha': ['#mini', '--m-ba', frac],
+  'appearance.look.innerGlow': ['#mini', '--m-inner', frac],
+  'appearance.look.glassNoise': ['#pstrip', '--ap-noise', frac],
+  'appearance.look.cardAlpha': ['#root', '--card-alpha', frac],
+  'appearance.look.accentStrength': ['#root', '--accent-strength', frac],
+  'appearance.look.dimStrength': ['#root', '--dim-strength', frac],
+  'appearance.look.pillShadow': ['#mini', '--m-pshadow', frac],
+  'appearance.look.surfaceTint': ['#mini', '--m-surface', frac],
+  'appearance.look.followAccent': ['#mini', 'class:follow-accent', bool],
+  'appearance.look.autoContrast': ['#mini', 'class:auto-contrast', bool],
+  'appearance.look.frostPanels': ['#root', 'class:frost', bool],
+  'appearance.look.animateTheme': ['#root', 'class:animate-theme', bool],
+  'appearance.look.gradientAccent': ['#root', 'class:grad-accent', bool],
+  'appearance.look.glowOnHover': ['#mini', 'class:glow-hover', bool],
+  'appearance.look.accentMode': ['#root', 'attr:data-accent-mode', (v) => v || 'solid'],
+  'appearance.look.themeTransition': ['#root', 'attr:data-theme-transition', (v) => v || 'fade'],
+
+  /* table shell + look */
+  'table.columns': ['#tprev', '--tcols', str],
+  'table.gap': ['#tprev', '--tp-gap', px],
+  'table.rowHeight': ['#tprev', '--row-h', px],
+  'table.pager': ['#tprev', 'class:no-pager', (v) => !v],
+  'table.look.radius': ['#tprev', '--tp-r', px],
+  'table.look.padX': ['#tprev', '--tp-padx', px],
+  'table.look.padY': ['#tprev', '--tp-pady', px],
+  'table.look.headerH': ['#tprev', '--tp-hh', px],
+  'table.look.headerTitle': ['#tprev', '--tp-title', px],
+  'table.look.headerSub': ['#tprev', '--tp-sub', px],
+  'table.look.navItemH': ['#tprev', '--tp-navh', px],
+  'table.look.navIcon': ['#tprev', '--tp-navicon', px],
+  'table.look.navLabel': ['#tprev', '--tp-navlabel', px],
+  'table.look.navGap': ['#tprev', '--tp-navgap', px],
+  'table.look.cardRadius': ['#tprev', '--tp-card-r', px],
+  'table.look.cardPad': ['#tprev', '--tp-card-pad', px],
+  'table.look.cardGap': ['#tprev', '--tp-card-gap', px],
+  'table.look.kickerSize': ['#tprev', '--tp-kicker', px],
+  'table.look.bodySize': ['#tprev', '--tp-body', px],
+  'table.look.rowGap': ['#tprev', '--tp-rowgap', px],
+  'table.look.chipH': ['#tprev', '--tp-chip-h', px],
+  'table.look.chipRadius': ['#tprev', '--tp-chip-r', px],
+  'table.look.meterH': ['#tprev', '--tp-meter-h', px],
+  'table.look.scrollW': ['#tprev', '--tp-scroll-w', px],
+  'table.look.scrollOpacity': ['#tprev', '--tp-scroll-op', frac],
+  'table.look.backdropBlur': ['#tprev', '--tp-bblur', px],
+  'table.look.backdropOpacity': ['#tprev', '--tp-bop', frac],
+  'table.look.borderW': ['#tprev', '--tp-border-w', px],
+  'table.look.borderOpacity': ['#tprev', '--tp-border-op', frac],
+  'table.look.shadowBlur': ['#tprev', '--tp-shadow-blur', px],
+  'table.look.shadowOpacity': ['#tprev', '--tp-shadow-op', frac],
+  'table.look.openDur': ['#tprev', '--tp-open', (v) => num(v, 240) + 'ms'],
+  'table.look.pressScale': ['#tprev', '--tp-press', (v) => String(num(v, 94) / 100)],
+  'table.look.hoverAlpha': ['#tprev', '--tp-hover', str],
+  'table.look.maxH': ['#tprev', '--tp-maxh', (v) => Math.max(120, Math.min(280, num(v, 560) * 0.36)) + 'px'],
+  'table.look.dotSize': ['#tprev', '--tp-dot', px],
+  'table.look.dotGap': ['#tprev', '--tp-dotgap', px],
+  'table.look.dimOpacity': ['#tprev', '--tp-dim', frac],
+  'table.look.zebra': ['#tprev', 'class:zebra', bool],
+  'table.look.dividers': ['#tprev', 'class:dividers', bool],
+  'table.look.accentRail': ['#tprev', 'class:accent-rail', bool],
+  'table.look.compactRows': ['#tprev', 'class:compact', bool],
+
+  /* a11y / motion / general */
+  'general.reducedMotion': ['body', 'class:rm', bool],
+  'general.highContrast': ['body', 'class:hc', bool],
+  'a11y.focusRing': ['#root', '--focus-ring', px],
+  'a11y.focusOffset': ['#root', '--focus-offset', px],
+  'a11y.textScale': ['#root', '--text-scale', (v) => String(num(v, 100) / 100)],
+  'a11y.contrast': ['#root', '--a11y-contrast', (v) => String(1 + (num(v, 50) - 50) / 250)],
+  'a11y.reduceTransparency': ['body', 'class:rt', bool],
+  'a11y.forceHighContrast': ['body', 'class:hc', bool],
+  'a11y.bigTargets': ['body', 'class:bigtargets', bool],
+  'a11y.boldText': ['body', 'class:boldtext', bool],
+  'a11y.underlineLinks': ['body', 'class:ulinks', bool],
+  'motion.speedScale': ['#root', '--motion-scale', (v) => String(num(v, 100) / 100)],
+};
+/* ===== inline icon set (registry icon names, unknown -> dot) ============ */
+const ICONS = {
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
+  timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
+  pill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="9" width="18" height="7" rx="3.5"/><path d="M9 9v7M15 9v7"/></svg>',
+  face: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14c1.2 1.6 2.5 2.3 4 2.3s2.8-.7 4-2.3"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>',
+  island: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><rect x="8" y="9" width="8" height="4" rx="2" fill="currentColor"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  table: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>',
+  dock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="14" width="18" height="6" rx="3"/><circle cx="8" cy="17" r="1" fill="currentColor"/><circle cx="12" cy="17" r="1" fill="currentColor"/><circle cx="16" cy="17" r="1" fill="currentColor"/></svg>',
+  cpu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
+  zap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>',
+  a11y: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="4.5" r="1.5"/><path d="M4 8h16M12 8v6M12 14l-4 7M12 14l4 7"/></svg>',
+  wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.1-2.1 2.6-2.6z"/></svg>',
+  palette: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 100 18h1.5a2.5 2.5 0 000-5H12a2 2 0 010-4h3.5A4.5 4.5 0 0020 7.5C20 5 16.4 3 12 3z"/><circle cx="7.5" cy="10" r="1" fill="currentColor"/><circle cx="10" cy="6.5" r="1" fill="currentColor"/></svg>',
+  dot: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4"/></svg>',
+};
+function iconSvg(name) { return ICONS[name] || ICONS.dot; }
+
+/* ===== presets ========================================================== */
+const THEMES = [
+  { id: 'default', name: 'Default', desc: 'Neon green on black', theme: 'default', accent: '#00D100', ink: '#0A140C', look: { blur: 12, tintOpacity: 100, borderAlpha: 12, innerGlow: 60, gradientAccent: false, accentMode: 'solid' }, pill: { breathe: true } },
+  { id: 'midnight', name: 'Midnight', desc: 'Deep blue glass', theme: 'blue', accent: '#38BDF8', ink: '#0A1B2E', look: { blur: 18, tintOpacity: 90, borderAlpha: 22, innerGlow: 40, accentMode: 'solid' }, pill: { breathe: true } },
+  { id: 'forest', name: 'Forest', desc: 'Mossy green', theme: 'forest', accent: '#22C55E', ink: '#0B1A10', look: { blur: 10, tintOpacity: 96, borderAlpha: 14, innerGlow: 55 }, pill: {} },
+  { id: 'ember', name: 'Ember', desc: 'Warm orange', accent: '#F97316', ink: '#241008', look: { blur: 8, tintOpacity: 100, borderAlpha: 18, innerGlow: 70, gradientAccent: true }, pill: {} },
+  { id: 'glass', name: 'Glass', desc: 'Frosted violet', theme: 'glass', accent: '#A855F7', ink: '#1C1030', look: { blur: 26, tintOpacity: 80, borderAlpha: 26, innerGlow: 30, frostPanels: true }, pill: {} },
+  { id: 'light', name: 'Light', desc: 'Daylight contrast', theme: 'light', accent: '#0E7490', ink: '#E8EEF2', look: { blur: 8, tintOpacity: 100, borderAlpha: 10, innerGlow: 20, autoContrast: true }, pill: {} },
+  { id: 'ocean', name: 'Ocean', desc: 'Cool teal depths', accent: '#0EA5E9', ink: '#08202E', look: { blur: 20, tintOpacity: 92, borderAlpha: 22, innerGlow: 45 }, pill: {} },
+  { id: 'mono', name: 'Mono', desc: 'Graphite + white', theme: 'black', accent: '#E5E7EB', ink: '#101014', look: { blur: 6, tintOpacity: 100, borderAlpha: 8, innerGlow: 18, accentMode: 'solid' }, pill: {} },
+];
+const FACE_PRESETS = [
+  { id: 'full', name: 'Full', values: { 'pill.face': 'full', 'pill.faces.showDateFull': true, 'pill.faces.showMediaTitle': true, 'pill.faces.showMediaArtist': true, 'pill.faces.showMediaProgress': true, 'pill.faces.showMediaArt': true } },
+  { id: 'minimal', name: 'Minimal', values: { 'pill.face': 'minimal', 'pill.faces.showDateMinimal': true } },
+  { id: 'media', name: 'Media', values: { 'pill.face': 'media', 'pill.faces.showMediaTitle': true, 'pill.faces.showMediaArtist': true, 'pill.faces.showMediaProgress': true, 'pill.faces.showMediaArt': true } },
+  { id: 'focus', name: 'Focus', values: { 'pill.faces.focusFace': true } },
+  { id: 'privacy', name: 'Privacy', values: { 'pill.faces.privacyFace': true } },
+  { id: 'clock', name: 'Clock', values: { 'pill.face': 'full', 'pill.look.showDate': true, 'pill.faces.showMediaTitle': false, 'pill.faces.showMediaArtist': false } },
+];
+const PILL_PRESETS = {
+  compact: { 'pill.look.height': 26, 'pill.look.padX': 6, 'pill.look.iconGap': 4, 'pill.look.clockSize': 12, 'pill.look.dateSize': 10 },
+  default: { 'pill.look.height': 30, 'pill.look.padX': 8, 'pill.look.iconGap': 6, 'pill.look.clockSize': 13, 'pill.look.dateSize': 11 },
+  tall: { 'pill.look.height': 36, 'pill.look.padX': 10, 'pill.look.iconGap': 8, 'pill.look.clockSize': 14, 'pill.look.dateSize': 12 },
+};
+const DOCK_ITEMS = [['dock.showFocus', 'Focus', '◎'], ['dock.showMute', 'Mute', '♪'], ['dock.showSettings', 'Settings', '⚙'], ['dock.showTable', 'Table', '▦']];
+
+function setMany(map) {
+  let n = 0;
+  for (const [k, v] of Object.entries(map || {})) if (k in DEFAULTS) { draft[k] = clone(v); n++; }
+  return n;
+}
+function applyTheme(id) {
+  const t = THEMES.find((x) => x.id === id);
+  if (!t) return;
+  if ('appearance.accent' in DEFAULTS && t.accent) draft['appearance.accent'] = t.accent;
+  if ('appearance.theme' in DEFAULTS && t.theme) {
+    const ctl = BY_ID.get('appearance.theme');
+    const allowed = ((ctl && ctl.options) || []).map((o) => String(o.value));
+    if (allowed.includes(t.theme)) draft['appearance.theme'] = t.theme;
+  }
+  for (const [k, v] of Object.entries(t.look || {})) if ('appearance.look.' + k in DEFAULTS) draft['appearance.look.' + k] = v;
+  for (const [k, v] of Object.entries(t.pill || {})) if ('pill.look.' + k in DEFAULTS) draft['pill.look.' + k] = v;
+  paint();
+  status('Theme "' + t.name + '" applied to the draft.', 'ok');
+}
+function applyFacePreset(id) {
+  const f = FACE_PRESETS.find((x) => x.id === id);
+  if (!f) return;
+  const n = setMany(f.values);
+  paint();
+  status(n ? 'Face preset "' + f.name + '" applied to the draft.' : 'This registry does not expose face settings yet.', n ? 'ok' : '');
+}
+function applyPillPreset(id) {
+  const p = PILL_PRESETS[id];
+  if (!p) return;
+  const n = setMany(p);
+  paint();
+  status(n ? 'Pill preset "' + id + '" applied to the draft.' : 'This registry does not expose pill geometry yet.', n ? 'ok' : '');
+}
+
+/* ===== status + draft operations ======================================== */
+function status(text, kind) {
+  const el = $('#status');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = kind || '';
+}
+const cleanErr = (e) => String((e && e.message) || e || 'Unknown error').replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+function setSetting(id, value) {
+  draft[id] = value;
+  paint();
+}
+/* After an Apply, keep edits made while the write was in flight: a key that
+   still equals what we sent takes the bridge's (normalized) value, a key the
+   user changed during the wait keeps the user's value. */
+function reconcile(sent, base, current) {
+  const out = clone(base);
+  const keys = new Set([...Object.keys(sent), ...Object.keys(current)]);
+  for (const k of keys) {
+    if (JSON.stringify(current[k]) !== JSON.stringify(sent[k])) out[k] = clone(current[k]);
+    else if (!(k in out)) out[k] = clone(sent[k]);
+  }
+  return out;
+}
+async function applyDraft() {
+  const sent = clone(draft);
+  const payload = nest(sent);
+  if (bridge && typeof bridge.setSettings === 'function') {
+    applying = true;
+    pendingIncoming = null;
+    let ok = false;
+    try {
+      const returned = await bridge.setSettings(payload);
+      const base = returned !== undefined && returned !== null
+        ? withDefaults(flatten(returned))
+        : pendingIncoming || withDefaults(flatten(sent));
+      saved = base;
+      draft = reconcile(sent, base, draft);
+      ok = true;
+      status('Settings applied.', 'ok');
+    } catch (err) {
+      status('Apply failed: ' + cleanErr(err), 'err');
+    } finally {
+      applying = false;
+      pendingIncoming = null;
+    }
+    if (!ok) { paint(); return; }
+  } else {
+    saved = clone(draft);
+    status('Applied in memory (no app bridge in this window).', 'ok');
+  }
+  paint();
+  refreshExport();
+}
+function cancelDraft() {
+  draft = clone(saved);
+  paint();
+  status('Changes reverted.', '');
+}
+function resetSection(secId) {
+  const sec = RENDER_SECTIONS.find((s) => s.id === secId);
+  if (!sec) return;
+  const ids = new Set((sec.settings || []).map((s) => s.id));
+  const prefixes = new Set([...ids].map((id) => id.split('.')[0]));
+  for (const id of ids) if (id in DEFAULTS) draft[id] = clone(DEFAULTS[id]);
+  for (const id of Object.keys(EXTRA_DEFAULTS)) if (prefixes.has(id.split('.')[0]) && id in DEFAULTS) draft[id] = clone(DEFAULTS[id]);
+  paint();
+  status('Reset "' + sec.label + '" to its defaults.', '');
+}
+function resetAll() {
+  draft = clone(DEFAULTS);
+  paint();
+  status('Every setting is back to its default (draft - Apply to keep).', '');
+}
+function adopt(flatIncoming) {
+  saved = withDefaults(flatIncoming);
+  draft = clone(saved);
+  paint();
+  refreshExport();
+}
+
+/* ===== control rendering ================================================ */
+function searchBlob(s, sec) {
+  return [s.id, s.keywords, s.label, s.description, s.hint, sec && sec.label, s.group, s.type].filter(Boolean).join(' ').toLowerCase();
+}
+function fmtValue(s, v) {
+  if (!s) return v == null ? '' : String(v);
+  if (s.type === 'slider') {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return String(v);
+    const unit = s.unit || '';
+    const shown = n % 1 ? n.toFixed(1) : String(n);
+    if (unit === 's' && num(s.max, 0) >= 100) return (n / 1000).toFixed(1) + ' s';
+    if (!unit) return shown;
+    if (unit === '%') return shown + '%';
+    return shown + ' ' + unit;
+  }
+  if (s.type === 'color') return v === '' ? 'theme colour' : String(v);
+  if (s.type === 'select') {
+    const o = (s.options || []).find((x) => String(x.value) === String(v));
+    return o ? String(o.label === undefined ? o.value : o.label) : String(v);
+  }
+  return v == null ? '' : String(v);
+}
+function controlHTML(s, sec) {
+  const id = esc(s.id);
+  const label = esc(s.label || s.id);
+  const desc = esc(s.description || '');
+  const hint = s.hint ? `<div class="hint">${esc(s.hint)}</div>` : '';
+  const search = esc(searchBlob(s, sec));
+  const type = String(s.type || 'text');
+  let body = '';
+  if (type === 'toggle') {
+    body = `<div class="tog"><div class="tt"><label for="c-${id}"><b>${label}</b></label><span>${desc}</span></div><input class="sw2" id="c-${id}" type="checkbox" data-sid="${id}" aria-label="${label}"></div>`;
+  } else if (type === 'slider') {
+    body = `<div class="lbl"><label for="c-${id}">${label}</label><span class="val" data-vlabel="${id}"></span></div>`
+      + `<input class="rng" id="c-${id}" type="range" min="${num(s.min, 0)}" max="${num(s.max, 100)}" step="${num(s.step, 1)}" data-sid="${id}" aria-label="${label}">`
+      + (desc ? `<div class="hint">${desc}</div>` : '') + hint;
+  } else if (type === 'select') {
+    const opts = Array.isArray(s.options) ? s.options : [];
+    if (opts.length && opts.length <= 4) {
+      body = `<div class="lbl"><b id="lb-${id}">${label}</b></div><div class="seg" role="group" aria-labelledby="lb-${id}">`
+        + opts.map((o) => `<button type="button" class="btn segbtn" data-sid="${id}" data-val="${esc(o.value)}" aria-pressed="false">${esc(o.label === undefined ? o.value : o.label)}</button>`).join('')
+        + `</div>` + (desc ? `<div class="hint">${desc}</div>` : '') + hint;
+    } else {
+      body = `<div class="lbl"><label for="c-${id}">${label}</label></div><select class="sel" id="c-${id}" data-sid="${id}" aria-label="${label}">`
+        + opts.map((o) => `<option value="${esc(o.value)}">${esc(o.label === undefined ? o.value : o.label)}</option>`).join('')
+        + `</select>` + (desc ? `<div class="hint">${desc}</div>` : '') + hint;
+    }
+  } else if (type === 'color') {
+    const opts = Array.isArray(s.options) ? s.options : [];
+    const sw = opts.length ? `<div class="sw-row">` + opts.map((o) => `<button type="button" class="sw" data-swatch="${id}" data-val="${esc(o.value)}" aria-label="${esc(o.label || o.value)}" aria-pressed="false" style="--c:${esc(o.value)}"></button>`).join('') + `</div>` : '';
+    body = `<div class="lbl"><label for="c-${id}">${label}</label></div>${sw}<div class="color-row"><input type="color" id="c-${id}" data-sid="${id}" aria-label="${label}"><code class="hex" data-vlabel="${id}"></code>${s.default === '' ? `<button type="button" class="btn" data-clear="${id}">Use theme colour</button>` : ''}</div>` + (desc ? `<div class="hint">${desc}</div>` : '') + hint;
+  } else if (type === 'keybind') {
+    body = `<div class="lbl"><label for="c-${id}">${label}</label></div><input class="kin mono" id="c-${id}" type="text" data-sid="${id}" aria-label="${label}" placeholder="${esc(s.default)}" spellcheck="false" autocomplete="off">`
+      + (desc ? `<div class="hint">${desc}</div>` : '') + `<div class="hint warn" data-conflict="${id}" hidden></div>` + hint;
+  } else {
+    const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s.default || ''));
+    body = `<div class="lbl"><label for="c-${id}">${label}</label></div><input class="kin${time ? ' time' : ''}" id="c-${id}" type="${time ? 'time' : 'text'}" data-sid="${id}" aria-label="${label}" placeholder="${esc(s.default)}" autocomplete="off">`
+      + (desc ? `<div class="hint">${desc}</div>` : '') + hint;
+  }
+  return `<div class="ctl" data-sid="${id}" data-search="${search}">${body}</div>`;
+}
+
+/* ===== sections, nav, editors =========================================== */
+const EDITORS = [];
+function editor(def) { EDITORS.push(def); }
+function groupsOf(sec) {
+  const byId = new Map();
+  for (const s of sec.settings) {
+    const id = s.group || 'general';
+    if (!byId.has(id)) byId.set(id, { id, label: id === 'general' ? 'General' : id });
+  }
+  const order = [];
+  for (const g of sec.groups || []) {
+    const id = typeof g === 'string' ? g : (g && (g.id || g.label)) || '';
+    if (!byId.has(id)) continue;
+    if (typeof g === 'object' && g.label) byId.get(id).label = String(g.label);
+    if (!order.includes(id)) order.push(id);
+  }
+  for (const id of byId.keys()) if (!order.includes(id)) order.push(id);
+  return order.map((id) => byId.get(id));
+}
+function sectionHTML(sec) {
+  const cards = groupsOf(sec).map((g) => {
+    const items = sec.settings.filter((s) => (s.group || 'general') === g.id);
+    return `<div class="card" data-group="${esc(g.id)}"><h3 class="ghead">${esc(g.label)}</h3>${items.map((s) => controlHTML(s, sec)).join('')}</div>`;
+  }).join('');
+  const eds = (sec.editors || []).map((ed) => `<div class="editor" data-editor="${esc(ed.id)}" data-search="${esc(((ed.title || '') + ' ' + (ed.search || '')).toLowerCase())}">${ed.html()}</div>`).join('');
+  return `<div class="pstrip-slot"></div><div class="sechead"><h2>${esc(sec.label)}</h2>${sec.description ? `<p class="secdesc">${esc(sec.description)}</p>` : ''}</div><div class="cards">${cards}</div>${eds ? `<div class="editors">${eds}</div>` : ''}`;
+}
+function placeEditors() {
+  const homes = new Map();
+  const leftovers = [];
+  for (const ed of EDITORS) {
+    let home = null;
+    for (const id of ed.needs || []) { const s = BY_ID.get(id); if (s) { home = s._sec; break; } }
+    if (home) { if (!homes.has(home.id)) homes.set(home.id, []); homes.get(home.id).push(ed); }
+    else leftovers.push(ed);
+  }
+  const out = SECTIONS.map((sec) => Object.assign({}, sec, { editors: homes.get(sec.id) || [] }));
+  if (leftovers.length) out.push({ id: 'more', label: 'More', icon: 'wrench', description: 'Backup, import and about', groups: [], settings: [], editors: leftovers, synthetic: true });
+  return out;
+}
+function renderNav() {
+  const nav = $('#sections');
+  if (!nav) return;
+  nav.innerHTML = RENDER_SECTIONS.map((sec) => `<button type="button" role="tab" id="nav-${esc(sec.id)}" data-nav="${esc(sec.id)}" aria-controls="sec-${esc(sec.id)}" aria-selected="false" tabindex="-1"><span class="ico" aria-hidden="true">${iconSvg(sec.icon)}</span><span class="nlbl">${esc(sec.label)}</span></button>`).join('')
+    + `<div class="foot">Shiru Island v${esc(APP_VERSION)}<br>MIT license</div>`;
+}
+function renderSections() {
+  const content = $('#content');
+  const nomatch = $('#nomatch');
+  for (const sec of RENDER_SECTIONS) {
+    const el = document.createElement('section');
+    el.dataset.sec = sec.id;
+    el.id = 'sec-' + sec.id;
+    el.setAttribute('role', 'tabpanel');
+    el.setAttribute('aria-labelledby', 'nav-' + sec.id);
+    el.innerHTML = sectionHTML(sec);
+    content.insertBefore(el, nomatch);
+  }
+}
+function show(id) {
+  if (!RENDER_SECTIONS.some((s) => s.id === id)) id = RENDER_SECTIONS.length ? RENDER_SECTIONS[0].id : '';
+  activeSection = id;
+  for (const b of $$('#sections [data-nav]')) {
+    const on = b.dataset.nav === id;
+    b.setAttribute('aria-current', on ? 'true' : 'false');
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  for (const sec of $$('#content section[data-sec]')) sec.classList.toggle('on', sec.dataset.sec === id);
+  moveStrip(id);
+  const sec = RENDER_SECTIONS.find((s) => s.id === id);
+  const rb = $('#reset-section');
+  if (rb) rb.title = sec ? 'Reset "' + sec.label + '" to its defaults' : 'Reset the active section';
+  const q = $('#q');
+  if (q && q.value) { q.value = ''; runSearch(); }
+}
+function moveStrip(id) {
+  const secEl = $('#content section[data-sec="' + id + '"]');
+  const slot = secEl && secEl.querySelector('.pstrip-slot');
+  const strip = $('#pstrip');
+  if (slot && strip && strip.parentElement !== slot) slot.appendChild(strip);
+}
+/* ===== editors ========================================================== */
+function edHead(title, desc) {
+  return `<h3>${esc(title)}</h3>${desc ? `<p class="edesc">${esc(desc)}</p>` : ''}`;
+}
+function colorField(id, label) {
+  if (!BY_ID.has(id)) return '';
+  return `<label class="tfield"><span>${esc(label)}</span><input type="color" data-sid="${esc(id)}" aria-label="${esc(label)}"><code class="hex" data-vlabel="${esc(id)}"></code></label>`;
+}
+function matchesBundle(map) {
+  let any = false;
+  for (const [k, v] of Object.entries(map || {})) {
+    if (!(k in DEFAULTS)) continue;
+    any = true;
+    if (JSON.stringify(draft[k]) !== JSON.stringify(v)) return false;
+  }
+  return any;
+}
+
+editor({
+  id: 'themes', title: 'Theme presets', needs: ['appearance.accent'],
+  search: 'theme presets gallery appearance accent surface colors',
+  html: () => edHead('Theme presets', 'Apply a bundle of accent and surface values to the draft.')
+    + `<div class="themegrid">${THEMES.map((t) => `<button type="button" class="themecard" data-theme="${t.id}" aria-pressed="false"><span class="tdots" style="--c1:${t.accent};--c2:${t.ink || '#111'}"><i></i><i></i></span><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`
+    + `<div class="themeedit"><h4>Theme editor</h4><div class="tfields">${colorField('appearance.accent', 'Accent')}${colorField('appearance.pillColor', 'Pill colour')}</div></div>`,
+});
+editor({
+  id: 'pillpresets', title: 'Quick presets', needs: ['pill.look.height'],
+  search: 'pill presets compact default tall height geometry',
+  html: () => edHead('Quick presets', 'One-click geometry bundles; the pill preview above follows.')
+    + `<div class="chips">${Object.keys(PILL_PRESETS).map((k) => `<button type="button" class="chip" data-pillpreset="${k}" aria-pressed="false">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>`,
+});
+editor({
+  id: 'faces', title: 'Face presets', needs: ['pill.faces.showMediaTitle', 'pill.face'],
+  search: 'face presets full minimal media focus privacy clock builder preview',
+  html: () => edHead('Face presets', 'Each preset sets the face and its show flags in the draft.')
+    + `<div class="chips">${FACE_PRESETS.map((f) => `<button type="button" class="chip" data-facepreset="${f.id}" aria-pressed="false">${esc(f.name)}</button>`).join('')}</div>`
+    + `<p class="edesc" style="margin-top:10px">Face builder toggles live in the controls above; the pill preview at the top mirrors the chosen face.</p>`,
+});
+editor({
+  id: 'islandmap', title: 'Position preview', needs: ['island.position'],
+  search: 'island position preview top left center right minimap margins',
+  html: () => edHead('Position', 'Click a spot on the screen; the island margins shift the pill.')
+    + `<div class="minimap" data-minimap><button type="button" class="mm-dot" data-islandpos="top-left" aria-label="Top left" aria-pressed="false"></button><button type="button" class="mm-dot" data-islandpos="top-center" aria-label="Top center" aria-pressed="false"></button><button type="button" class="mm-dot" data-islandpos="top-right" aria-label="Top right" aria-pressed="false"></button></div>`,
+});
+editor({
+  id: 'modules', title: 'Module order', needs: ['modules.order', 'modules.media'],
+  search: 'modules order preview reorder list live activities',
+  html: () => edHead('Module order', '') + `<p class="edesc" data-modnote></p><div class="modlist" data-modlist></div>`,
+});
+editor({
+  id: 'rail', title: 'Dropdown sections', needs: ['table.look.radius', 'table.columns'],
+  search: 'table sections rail reorder hide order dropdown page dots',
+  html: () => edHead('Dropdown sections', 'Arrow buttons reorder; the dot hides or shows a section. Saved as table.sections.')
+    + `<div class="seclist" data-rail></div>`,
+});
+editor({
+  id: 'dock', title: 'Dock preview', needs: ['dock.position', 'dock.height'],
+  search: 'dock preview items order buttons focus mute settings table',
+  html: () => edHead('Dock preview', 'Click a dock button to toggle that action.')
+    + `<div class="dockprev" data-dockprev></div>`,
+});
+editor({
+  id: 'quiet', title: 'Quiet window', needs: ['notifications.quiet.enabled'],
+  search: 'quiet hours window timeline night do not disturb',
+  html: () => edHead('Quiet window', 'The silent range on a 24-hour clock.')
+    + `<div class="qbar" data-qbar>${'<i></i>'.repeat(24)}</div><div class="qlegend"><span>00:00</span><span>12:00</span><span>24:00</span></div><p class="edesc" data-qtext></p>`,
+});
+editor({
+  id: 'systemmeters', title: 'Warning thresholds', needs: ['system.pollInterval'],
+  search: 'system thresholds battery cpu memory disk temperature meters',
+  html: () => edHead('Warning thresholds', 'Where the meters turn amber on the island.') + `<div data-meters></div>`,
+});
+editor({
+  id: 'perf', title: 'Performance', needs: ['motion.speedScale'],
+  search: 'performance mode reduced motion animation bundle low power glow blur',
+  html: () => edHead('Performance', '')
+    + `<div class="tog"><div class="tt"><label for="perfmode"><b>Performance mode</b></label><span>Reduced motion, no animations, no glow or blur.</span></div><input type="checkbox" class="sw2" id="perfmode"></div><p class="edesc" data-perfnote></p>`,
+});
+editor({
+  id: 'a11y', title: 'Accessibility check', needs: ['a11y.focusRing'],
+  search: 'accessibility focus ring test keyboard hints contrast reduced motion',
+  html: () => edHead('Accessibility check', 'Tab through the sample controls to see the focus ring.')
+    + `<div class="a11ybox"><button type="button" class="btn" id="focustest">Focus ring test</button><input class="kin" id="focussample" placeholder="Tab into me to see the ring" aria-label="Focus ring sample"></div>`
+    + `<div class="kbdhints"><span><kbd>Tab</kbd> move focus</span><span><kbd>↑</kbd><kbd>↓</kbd> switch sections</span><span><kbd>/</kbd> search</span><span><kbd>Esc</kbd> clear search</span></div>`,
+});
+function advancedHTML() {
+  return edHead('Backup & restore', '')
+    + `<div class="erow"><h4>Export</h4><textarea id="exp" readonly aria-label="Exported settings"></textarea><div class="btnrow"><button type="button" class="btn" id="copy">Copy</button><span class="msg" id="expmsg" role="status"></span></div></div>`
+    + `<div class="erow"><h4>Import</h4><textarea id="imp" placeholder='Paste exported JSON here, e.g. {"version":1,"appearance":{…}}' aria-label="Settings JSON to import"></textarea><div class="btnrow"><button type="button" class="btn accent" id="doimp">Import</button><span class="msg" id="impmsg" role="status"></span></div></div>`
+    + `<div class="erow"><h4>Danger zone</h4><div class="btnrow"><button type="button" class="btn" data-act="resetall">Reset all to defaults</button><button type="button" class="btn danger" id="restoresafe">Restore safe defaults</button></div><span class="msg" id="restoremsg" role="status"></span></div>`
+    + `<div class="erow"><h4>About</h4><dl class="kv"><dt>Version</dt><dd>${esc(APP_VERSION)}</dd><dt>Settings file</dt><dd><code>${esc(SETTINGS_PATH)}</code></dd><dt>Source</dt><dd><a href="${GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a></dd><dt>License</dt><dd>MIT</dd></dl><div class="btnrow"><button type="button" class="btn" id="openconfig">Open config folder</button><button type="button" class="btn" id="restartisland">Restart island</button></div></div>`;
+}
+editor({
+  id: 'advanced', title: 'Backup, import and about', needs: ['advanced.logLevel'], fallback: true,
+  search: 'export import backup reset config folder restart about version github license danger',
+  html: advancedHTML,
 });
 
-/* Restore safe defaults: two-step confirm (3 s), then reset everything and re-apply */
-(()=>{
-  const b=$('#restoresafe'),m=$('#restoremsg');
-  if(!bridge||!bridge.resetSettings){b.disabled=true;b.title='Only works in the app.';return}
-  let timer=0;
-  const normal=()=>{clearTimeout(timer);timer=0;b.classList.remove('armed');b.textContent='Restore safe defaults'};
-  b.addEventListener('click',async()=>{
-    if(!timer){b.classList.add('armed');b.textContent='Click again to reset everything';timer=setTimeout(normal,3000);return}
-    normal();b.disabled=true;
-    try{applyAll(await bridge.resetSettings());m.className='msg ok';m.textContent='Settings restored'}
-    catch(_){m.className='msg err';m.textContent='Restore failed.'}
-    b.disabled=false;
+/* ===== editor paints ==================================================== */
+/* Replaces innerHTML only when the markup changed, and keeps focus on the
+   same data-* control across the swap. */
+function setHTML(host, html) {
+  if (!host || host.dataset.sig === html) return false;
+  const act = document.activeElement;
+  const key = act && host.contains(act) ? focusKey(act) : null;
+  host.dataset.sig = html;
+  host.innerHTML = html;
+  if (key) { const n = host.querySelector(key); if (n) n.focus(); }
+  return true;
+}
+function focusKey(el) {
+  const pairs = [['data-facepreset'], ['data-theme'], ['data-railmove', 'data-id'], ['data-railtoggle'], ['data-dockitem'], ['data-pillpreset'], ['data-islandpos']];
+  for (const [a, b] of pairs) {
+    if (!el.hasAttribute(a)) continue;
+    let sel = `[${a}="${el.getAttribute(a)}"]`;
+    if (b) sel += `[${b}="${el.getAttribute(b)}"]`;
+    return sel;
+  }
+  return null;
+}
+function paintThemes() {
+  for (const c of $$('[data-theme]')) {
+    const t = THEMES.find((x) => x.id === c.dataset.theme);
+    c.setAttribute('aria-pressed', String(!!t && themeMatches(t)));
+  }
+}
+function themeMatches(t) {
+  let any = false;
+  if ('appearance.accent' in DEFAULTS) {
+    any = true;
+    if (t.accent && draft['appearance.accent'] !== t.accent) return false;
+  }
+  for (const [k, v] of Object.entries(t.look || {})) {
+    const id = 'appearance.look.' + k;
+    if (id in DEFAULTS) { any = true; if (draft[id] !== v) return false; }
+  }
+  for (const [k, v] of Object.entries(t.pill || {})) {
+    const id = 'pill.look.' + k;
+    if (id in DEFAULTS) { any = true; if (draft[id] !== v) return false; }
+  }
+  return any;
+}
+function paintFaces() {
+  for (const chip of $$('[data-facepreset]')) {
+    const f = FACE_PRESETS.find((x) => x.id === chip.dataset.facepreset);
+    chip.setAttribute('aria-pressed', String(!!f && matchesBundle(f.values)));
+  }
+}
+function paintPillPresets() {
+  for (const chip of $$('[data-pillpreset]')) chip.setAttribute('aria-pressed', String(matchesBundle(PILL_PRESETS[chip.dataset.pillpreset])));
+}
+function paintMinimap() {
+  const map = $('[data-minimap]');
+  if (!map) return;
+  const pos = draft['island.position'] || 'top-center';
+  for (const d of $$('.mm-dot', map)) d.setAttribute('aria-pressed', String(d.dataset.islandpos === pos));
+  map.style.setProperty('--mx', num(draft['island.marginX'], 0) + 'px');
+  map.style.setProperty('--my', num(draft['island.marginTop'], 0) * 0.6 + 'px');
+}
+function moduleIds() {
+  return ALL.filter((s) => s.id.startsWith('modules.') && !['modules.order', 'modules.emptyStyle', 'modules.maxVisible'].includes(s.id)).map((s) => s.id);
+}
+function paintModules() {
+  const host = $('[data-modlist]');
+  if (!host) return;
+  const list = moduleIds();
+  const html = list.map((id) => {
+    const s = BY_ID.get(id);
+    const on = !!draft[id];
+    return `<div class="modrow ${on ? '' : 'off'}"><span class="modhandle" aria-hidden="true">⋮⋮</span><b>${esc(s.label || id)}</b><span class="modstate">${on ? 'On' : 'Off'}</span></div>`;
+  }).join('');
+  setHTML(host, html);
+  const note = $('[data-modnote]');
+  if (note) note.textContent = 'Module order is stored as an enum - use the module order control above. This list is a read-only preview in registry order.';
+}
+function railList() {
+  const stored = Array.isArray(draft['table.sections']) ? draft['table.sections'] : [];
+  const known = RAIL_META.map((x) => x[0]);
+  const out = [];
+  for (const x of stored) {
+    const id = typeof x === 'string' ? x : x && x.id;
+    if (!known.includes(id) || out.some((s) => s.id === id)) continue;
+    out.push({ id, hidden: !!(x && x.hidden) });
+  }
+  for (const id of known) if (!out.some((s) => s.id === id)) out.push({ id, hidden: false });
+  return out;
+}
+function railLabel(id) { const m = RAIL_META.find((x) => x[0] === id); return m ? m[1] : id; }
+function paintRail() {
+  const host = $('[data-rail]');
+  if (!host) return;
+  const list = railList();
+  const html = list.map((s, i) => {
+    const label = esc(railLabel(s.id));
+    return `<div class="secrow ${s.hidden ? 'off' : ''}" data-secrow="${s.id}"><b>${label}</b><button type="button" class="sbtn" data-railmove="up" data-id="${s.id}" aria-label="Move ${label} up" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="sbtn" data-railmove="down" data-id="${s.id}" aria-label="Move ${label} down" ${i === list.length - 1 ? 'disabled' : ''}>↓</button><button type="button" class="sbtn" data-railtoggle="${s.id}" aria-pressed="${!s.hidden}" aria-label="${s.hidden ? 'Show' : 'Hide'} ${label}">${s.hidden ? '○' : '●'}</button></div>`;
+  }).join('');
+  setHTML(host, html);
+}
+function railMove(id, dir) {
+  const list = railList();
+  const i = list.findIndex((s) => s.id === id);
+  if (i < 0) return;
+  const j = dir === 'up' ? i - 1 : i + 1;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  draft['table.sections'] = list;
+  paint();
+}
+function railToggle(id) {
+  const list = railList();
+  const s = list.find((x) => x.id === id);
+  if (!s) return;
+  s.hidden = !s.hidden;
+  draft['table.sections'] = list;
+  paint();
+}
+function paintDock() {
+  const host = $('[data-dockprev]');
+  if (!host) return;
+  const html = DOCK_ITEMS.map(([id, label, glyph]) => {
+    const has = id in DEFAULTS;
+    const on = has ? !!draft[id] : true;
+    return `<button type="button" class="dockbtn ${on ? '' : 'off'}" data-dockitem="${id}" aria-pressed="${on}" title="${esc(label)} (${on ? 'on' : 'off'})" ${has ? '' : 'disabled'}>${glyph}</button>`;
+  }).join('');
+  setHTML(host, html);
+}
+const toMin = (v) => { const m = /^(\d{2}):(\d{2})$/.exec(String(v || '')); return m ? +m[1] * 60 + +m[2] : null; };
+function paintQuiet() {
+  const host = $('[data-qbar]');
+  if (!host) return;
+  const from = toMin(draft['notifications.quiet.from']);
+  const to = toMin(draft['notifications.quiet.to']);
+  const en = !!draft['notifications.quiet.enabled'];
+  [...host.children].forEach((cell, i) => {
+    let on = false;
+    if (en && from !== null && to !== null) on = from <= to ? i >= from / 60 && i < to / 60 : i >= from / 60 || i < to / 60;
+    cell.classList.toggle('on', on);
   });
+  const txt = $('[data-qtext]');
+  if (txt) txt.textContent = !en ? 'Quiet hours are off.' : from === null || to === null ? 'Set both times as HH:MM.' : `Silent from ${draft['notifications.quiet.from']} to ${draft['notifications.quiet.to']}${from > to ? ' (crosses midnight)' : ''}.`;
+}
+const METER_IDS = [['system.batteryWarn', 'Battery'], ['system.cpuWarn', 'CPU'], ['system.memWarn', 'Memory'], ['system.diskWarn', 'Disk'], ['system.tempWarn', 'Temperature']];
+function paintMeters() {
+  const host = $('[data-meters]');
+  if (!host) return;
+  const html = METER_IDS.filter(([id]) => id in DEFAULTS).map(([id, label]) => {
+    const v = Math.max(0, Math.min(100, num(draft[id], 0)));
+    return `<div class="meterrow"><span>${label}</span><div class="meter" style="--w:${v}%"><i></i></div><b>${esc(draft[id])}${id === 'system.tempWarn' ? '°' : ''}</b></div>`;
+  }).join('');
+  setHTML(host, html);
+}
+function paintConflicts() {
+  const binds = ALL.filter((s) => s.type === 'keybind');
+  const seen = new Map();
+  for (const s of binds) {
+    const v = String(draft[s.id] || '').trim().toLowerCase();
+    if (!v) continue;
+    if (!seen.has(v)) seen.set(v, []);
+    seen.get(v).push(s);
+  }
+  for (const s of binds) {
+    const el = document.querySelector(`[data-conflict="${s.id}"]`);
+    if (!el) continue;
+    const v = String(draft[s.id] || '').trim().toLowerCase();
+    const others = (seen.get(v) || []).filter((x) => x.id !== s.id);
+    if (others.length) { el.hidden = false; el.textContent = 'Conflicts with ' + others.map((x) => x.label || x.id).join(', ') + '.'; }
+    else { el.hidden = true; el.textContent = ''; }
+  }
+}
+function paintPerfNote() {
+  const cb = $('#perfmode');
+  if (cb) cb.checked = !!draft['general.reducedMotion'];
+  const note = $('[data-perfnote]');
+  if (!note) return;
+  note.textContent = draft['general.reducedMotion'] ? 'Reduced motion is on - it always wins over the motion settings.' : 'Motion settings apply normally.';
+}
+function paintExport() {
+  const exp = $('#exp');
+  if (!exp || (bridge && bridge.exportSettings)) return;
+  if (document.activeElement === exp) return;
+  const text = JSON.stringify(nest(draft), null, 2) + '\n';
+  if (exp.value !== text) exp.value = text;
+}
+function paintEditors() {
+  paintThemes();
+  paintFaces();
+  paintPillPresets();
+  paintMinimap();
+  paintModules();
+  paintRail();
+  paintDock();
+  paintQuiet();
+  paintMeters();
+  paintConflicts();
+  paintPerfNote();
+  paintExport();
+}
+
+/* ===== preview + controls paint ========================================= */
+function paintPreview() {
+  for (const [id, [sel, prop, fn]] of Object.entries(PREVIEW_MAP)) {
+    if (!(id in draft)) continue;
+    const el = sel === '#root' ? document.documentElement : document.querySelector(sel);
+    if (!el) continue;
+    const raw = draft[id];
+    if (raw === undefined) continue;
+    let val;
+    try { val = fn ? fn(raw) : raw; } catch (_) { continue; }
+    if (prop.startsWith('--')) {
+      if (val === '' || val === null || val === undefined) el.style.removeProperty(prop);
+      else el.style.setProperty(prop, String(val));
+    } else if (prop.startsWith('class:')) {
+      el.classList.toggle(prop.slice(6), !!val);
+    } else if (prop.startsWith('attr:')) {
+      const name = prop.slice(5);
+      if (val === null || val === undefined || val === '' || val === false) el.removeAttribute(name);
+      else el.setAttribute(name, String(val));
+    }
+  }
+  paintMiniText();
+  paintTablePreview();
+}
+function paintMiniText() {
+  const h12 = !!draft['general.h12'];
+  const long = !!draft['general.longDate'];
+  const secs = !!draft['pill.look.seconds'];
+  const t = $('#mp-time');
+  if (t) t.textContent = h12 ? '10:24 AM' : secs ? '22:24:05' : '22:24';
+  const d = $('#mp-date');
+  if (d) d.textContent = long ? 'Monday, June 15' : 'Mon, Jun 15';
+  const mt = $('#mp-media');
+  if (mt) mt.textContent = 'Now playing';
+  const ms = $('#mp-artist');
+  if (ms) ms.textContent = 'Shiru Island';
+  const mini = $('#mini');
+  if (mini) mini.dataset.face = draft['pill.face'] || 'full';
+  const dots = $$('#mini .dot');
+  const maxDots = Math.max(1, Math.round(num(draft['pill.look.maxDots'], 4)));
+  dots.forEach((dot, i) => { dot.style.display = i < Math.min(dots.length, maxDots) ? '' : 'none'; });
+}
+function paintTablePreview() {
+  const host = $('#tprev');
+  if (!host) return;
+  const visible = railList().filter((s) => !s.hidden);
+  const perPage = Math.max(0, Math.round(num(draft['table.perPage'], 0)));
+  const pages = perPage > 0 ? Math.max(1, Math.ceil(visible.length / perPage)) : 1;
+  const rows = visible.slice(0, Math.min(visible.length, 3));
+  const head = `<div class="tp-head"><span class="tp-dot"></span><b>${esc(draft['table.headerTitle'] === false ? '' : 'Overview')}</b><span>10:24</span></div>`;
+  const rowHTML = rows.map((s, i) => `<div class="tprev-row"><i style="opacity:${(1 - i * 0.08).toFixed(2)}"></i><span>${esc(railLabel(s.id))}</span><em></em></div>`).join('');
+  const dots = `<div class="tprev-pager ${pages > 1 ? '' : 'off'}" aria-hidden="true">${Array.from({ length: pages }, (_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>`;
+  const more = visible.length > rows.length ? `<div class="tp-more">+${visible.length - rows.length} more</div>` : '';
+  setHTML(host, head + rowHTML + dots + more);
+}
+function paintControls() {
+  for (const el of $$('[data-sid]')) {
+    const id = el.dataset.sid;
+    if (!(id in draft)) continue;
+    const v = draft[id];
+    if (el.tagName === 'BUTTON') {
+      if (el.dataset.val !== undefined) el.setAttribute('aria-pressed', String(el.dataset.val) === String(v));
+      continue;
+    }
+    if (el.type === 'checkbox') { el.checked = !!v; continue; }
+    if (el.type === 'range') {
+      const n = Number(v);
+      if (el.value !== String(n)) el.value = n;
+      const min = +el.min || 0;
+      const max = +el.max || 100;
+      el.style.setProperty('--v', (max > min ? ((n - min) / (max - min)) * 100 : 0).toFixed(1) + '%');
+      continue;
+    }
+    if (el.type === 'color') {
+      const named = typeof v === 'string' && v !== '' && !/^#[0-9a-f]{6}$/i.test(v);
+      const hex = /^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : named ? namedColor(v) : '#111827';
+      el.dataset.named = named ? '1' : '';
+      el.dataset.shown = hex;
+      el.title = named ? `Current value: ${v} (named) - pick a colour to replace it` : '';
+      if (el.value.toLowerCase() !== hex.toLowerCase()) el.value = hex;
+      continue;
+    }
+    if (el.tagName === 'SELECT') { if (el.value !== String(v)) el.value = String(v); continue; }
+    const str = v == null ? '' : String(v);
+    if (el.value !== str) el.value = str;
+  }
+  for (const el of $$('[data-vlabel]')) {
+    const id = el.dataset.vlabel;
+    if (id in draft) el.textContent = fmtValue(BY_ID.get(id), draft[id]);
+  }
+  for (const el of $$('[data-swatch]')) el.setAttribute('aria-pressed', String(el.dataset.val) === String(draft[el.dataset.swatch]));
+}
+function paintDirty() {
+  const d = isDirty();
+  const el = $('#dirty');
+  if (el) el.hidden = !d;
+  for (const b of $$('#apply,#apply2')) b.classList.toggle('glow', d);
+  document.title = (d ? '● ' : '') + 'Shiru Island Settings';
+}
+function paint() {
+  paintControls();
+  paintPreview();
+  paintEditors();
+  paintDirty();
+}
+
+/* ===== events ========================================================== */
+function coerceOption(s, value) {
+  if (!s) return value;
+  if (typeof s.default === 'number') { const n = Number(value); return Number.isFinite(n) ? n : value; }
+  if (typeof s.default === 'boolean') return value === 'true';
+  return value;
+}
+function onField(el) {
+  if (!el || !el.dataset || el.dataset.sid === undefined) return;
+  const id = el.dataset.sid;
+  if (!(id in draft) && !BY_ID.has(id)) return;
+  let v;
+  if (el.type === 'checkbox') v = el.checked;
+  else if (el.type === 'range') v = Number(el.value);
+  else if (el.type === 'color') {
+    /* A named colour ('accent') is only a placeholder in the picker: ignore
+       events that still carry the placeholder, replace on a real pick. */
+    if (el.dataset.named && String(el.value).toLowerCase() === String(el.dataset.shown || '').toLowerCase()) return;
+    v = String(el.value).toUpperCase();
+  }
+  else if (el.tagName === 'SELECT') v = coerceOption(BY_ID.get(id), el.value);
+  else if (el.type === 'time') {
+    /* Clearing a time input goes back to the registry default. */
+    if (!el.value) {
+      const s = BY_ID.get(id);
+      const def = s ? s.default : '';
+      if (JSON.stringify(draft[id]) !== JSON.stringify(def)) {
+        draft[id] = def;
+        paint();
+        status('Cleared - restored the default' + (s ? ' (' + fmtValue(s, def) + ')' : '') + '.', '');
+      }
+      return;
+    }
+    v = el.value;
+  }
+  else v = el.value;
+  if (JSON.stringify(draft[id]) === JSON.stringify(v)) return;
+  setSetting(id, v);
+}
+function onClick(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const ds = b.dataset;
+  if (ds.sid !== undefined && ds.val !== undefined) { setSetting(ds.sid, coerceOption(BY_ID.get(ds.sid), ds.val)); return; }
+  if (ds.swatch) { setSetting(ds.swatch, ds.val); return; }
+  if (ds.clear) { setSetting(ds.clear, ''); return; }
+  if (ds.theme) { applyTheme(ds.theme); return; }
+  if (ds.facepreset) { applyFacePreset(ds.facepreset); return; }
+  if (ds.pillpreset) { applyPillPreset(ds.pillpreset); return; }
+  if (ds.islandpos && 'island.position' in DEFAULTS) { setSetting('island.position', ds.islandpos); return; }
+  if (ds.railmove) { railMove(ds.id, ds.railmove); return; }
+  if (ds.railtoggle) { railToggle(ds.railtoggle); return; }
+  if (ds.dockitem && ds.dockitem in DEFAULTS) { setSetting(ds.dockitem, !draft[ds.dockitem]); return; }
+  if (ds.act === 'resetall') { resetAll(); return; }
+}
+function onKeydown(e) {
+  if (e.key === 'Escape') {
+    const q = $('#q');
+    if (q && q.value) { q.value = ''; runSearch(); q.focus(); }
+    else if (isDirty()) status('Unsaved changes - Apply or Cancel.', 'warn');
+    else { try { window.close(); } catch (_) {} }
+  } else if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement && document.activeElement.tagName) || '')) {
+    e.preventDefault();
+    const q = $('#q');
+    if (q) q.focus();
+  }
+}
+function runSearch() {
+  const q = (($('#q') && $('#q').value) || '').trim().toLowerCase();
+  const searching = !!q;
+  let any = false;
+  for (const secEl of $$('#content section[data-sec]')) {
+    let secHit = false;
+    for (const ctl of $$('.ctl', secEl)) {
+      const hit = !searching || (ctl.dataset.search || '').includes(q);
+      ctl.style.display = hit ? '' : 'none';
+      if (hit) { any = true; secHit = true; }
+    }
+    for (const ed of $$('.editor', secEl)) {
+      const hit = !searching || (ed.dataset.search || '').includes(q);
+      ed.style.display = hit ? '' : 'none';
+      if (hit) { any = true; secHit = true; }
+    }
+    for (const card of $$('.card', secEl)) {
+      const has = [...card.querySelectorAll('.ctl')].some((el) => el.style.display !== 'none');
+      card.style.display = has ? '' : 'none';
+    }
+    secEl.classList.toggle('on', searching ? secHit : secEl.dataset.sec === activeSection);
+  }
+  for (const b of $$('#sections [data-nav]')) {
+    const secEl = $('#content section[data-sec="' + b.dataset.nav + '"]');
+    const match = !searching || (secEl && secEl.classList.contains('on'));
+    b.classList.toggle('dim', searching && !match);
+  }
+  const nomatch = $('#nomatch');
+  if (nomatch) nomatch.hidden = !searching || any;
+  if (searching) {
+    const first = $$('#content section[data-sec]').find((s) => s.classList.contains('on'));
+    if (first) moveStrip(first.dataset.sec);
+  } else moveStrip(activeSection);
+}
+function wireChrome() {
+  /* Guard unsaved edits: a dirty draft blocks the window from closing, but
+     only once the user has actually interacted (Chromium refuses the
+     confirmation panel - and logs an error - without a user gesture, and the
+     test harness drives the window programmatically). */
+  let hadGesture = false;
+  const attachUnloadGuard = (e) => {
+    if (hadGesture || !e || e.isTrusted === false) return;
+    hadGesture = true;
+    document.removeEventListener('pointerdown', attachUnloadGuard, true);
+    document.removeEventListener('keydown', attachUnloadGuard, true);
+    window.addEventListener('beforeunload', (e) => {
+      if (!isDirty()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+  };
+  document.addEventListener('pointerdown', attachUnloadGuard, true);
+  document.addEventListener('keydown', attachUnloadGuard, true);
+  const q = $('#q');
+  if (q) q.addEventListener('input', runSearch);
+  const nav = $('#sections');
+  if (nav) {
+    nav.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) show(b.dataset.nav); });
+    nav.addEventListener('keydown', (e) => {
+      const keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (!keys.includes(e.key)) return;
+      const tabs = $$('#sections [data-nav]');
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx < 0) return;
+      e.preventDefault();
+      let next = idx;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      tabs[next].focus();
+      show(tabs[next].dataset.nav);
+    });
+  }
+  const bind = (sel, fn) => { const el = $(sel); if (el) el.addEventListener('click', fn); };
+  bind('#apply', applyDraft);
+  bind('#apply2', applyDraft);
+  bind('#cancel', cancelDraft);
+  bind('#cancel2', cancelDraft);
+  bind('#reset-section', () => resetSection(activeSection));
+  bind('#reset-all', resetAll);
+  document.addEventListener('keydown', onKeydown);
+  const content = $('#content');
+  content.addEventListener('input', (e) => onField(e.target));
+  content.addEventListener('change', (e) => onField(e.target));
+  content.addEventListener('click', onClick);
+}
+function msgEl(id, text, kind) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'msg' + (kind ? ' ' + kind : '');
+}
+async function doImport() {
+  const imp = $('#imp');
+  if (!imp) return;
+  const text = imp.value.trim();
+  if (!text) { msgEl('impmsg', 'Paste JSON first.', 'err'); return; }
+  let parsed;
+  try { parsed = JSON.parse(text); } catch (err) { msgEl('impmsg', 'Not valid JSON: ' + err.message, 'err'); return; }
+  if (!isObj(parsed)) { msgEl('impmsg', 'Expected a settings object.', 'err'); return; }
+  if (bridge && typeof bridge.importSettings === 'function') {
+    try {
+      const returned = await bridge.importSettings(parsed);
+      adopt(flatten(returned));
+      msgEl('impmsg', 'Imported.', 'ok');
+    } catch (err) { msgEl('impmsg', cleanErr(err), 'err'); }
+  } else {
+    const flat = flatten(parsed);
+    for (const [k, v] of Object.entries(flat)) draft[k] = v;
+    paint();
+    msgEl('impmsg', 'Merged into the draft (in-memory). Apply to keep.', 'ok');
+  }
+}
+let restoreTimer = 0;
+function restoreSafeClick() {
+  const b = document.getElementById('restoresafe');
+  if (!b) return;
+  const normal = () => { clearTimeout(restoreTimer); restoreTimer = 0; b.classList.remove('armed'); b.textContent = 'Restore safe defaults'; };
+  if (!restoreTimer) {
+    b.classList.add('armed');
+    b.textContent = 'Click again to reset everything';
+    restoreTimer = setTimeout(normal, 3000);
+    return;
+  }
+  normal();
+  b.disabled = true;
+  const done = (text, kind) => { msgEl('restoremsg', text, kind); b.disabled = false; };
+  if (bridge && typeof bridge.resetSettings === 'function') {
+    bridge.resetSettings().then((s) => { adopt(flatten(s)); done('Settings restored.', 'ok'); }).catch(() => done('Restore failed.', 'err'));
+  } else {
+    draft = clone(DEFAULTS);
+    paint();
+    done('Settings restored (in-memory).', 'ok');
+  }
+}
+async function refreshExport() {
+  const exp = $('#exp');
+  if (!exp) return;
+  if (bridge && typeof bridge.exportSettings === 'function') {
+    try { exp.value = await bridge.exportSettings(); return; } catch (_) {}
+  }
+  exp.value = JSON.stringify(nest(draft), null, 2) + '\n';
+}
+function wireAdvanced() {
+  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+  on('copy', 'click', async () => {
+    const exp = $('#exp');
+    if (!exp) return;
+    try { await navigator.clipboard.writeText(exp.value); msgEl('expmsg', 'Copied.', 'ok'); }
+    catch (_) {
+      exp.select();
+      try { document.execCommand('copy'); msgEl('expmsg', 'Copied.', 'ok'); }
+      catch (__) { msgEl('expmsg', 'Clipboard unavailable - select and copy manually.', 'err'); }
+    }
+  });
+  on('doimp', 'click', doImport);
+  on('restoresafe', 'click', restoreSafeClick);
+  on('focustest', 'click', () => { const s = $('#focussample'); if (s) s.focus(); });
+  const oc = document.getElementById('openconfig');
+  if (oc) {
+    if (bridge && typeof bridge.openConfigFolder === 'function') oc.addEventListener('click', () => bridge.openConfigFolder());
+    else { oc.disabled = true; oc.title = 'Only works in the app.'; }
+  }
+  const ri = document.getElementById('restartisland');
+  if (ri) {
+    if (bridge && typeof bridge.restartIsland === 'function') ri.addEventListener('click', () => bridge.restartIsland());
+    else { ri.disabled = true; ri.title = 'Only works in the app.'; }
+  }
+  on('perfmode', 'change', (e) => {
+    if (e.target.checked) setMany({ 'general.reducedMotion': true, 'motion.lowPower': true, 'motion.disableGlow': true, 'motion.disableBlur': true, 'table.sectionAnim': false, 'pill.look.breathe': false, 'motion.speedScale': 50 });
+    else setMany({ 'general.reducedMotion': false, 'motion.lowPower': false });
+    paint();
+  });
+}
+
+/* ===== bridge ========================================================== */
+function onSettingsChanged(s) {
+  const incoming = withDefaults(flatten(s));
+  /* During an in-flight Apply, remember the pushed value: applyDraft()
+     reconciles it with any edits made while waiting instead of dropping them. */
+  if (applying) { pendingIncoming = incoming; return; }
+  const dirty = isDirty();
+  saved = incoming;
+  if (!dirty) draft = clone(incoming);
+  paint();
+  if (dirty) status('Settings changed elsewhere - Apply or Cancel.', 'warn');
+}
+async function loadBridge() {
+  if (!bridge || typeof bridge.getSettings !== 'function') return;
+  try {
+    const s = await bridge.getSettings();
+    saved = withDefaults(flatten(s));
+    draft = clone(saved);
+    paint();
+    refreshExport();
+  } catch (err) { status('Could not load settings: ' + cleanErr(err), 'err'); }
+  if (typeof bridge.onSettingsChanged === 'function') bridge.onSettingsChanged(onSettingsChanged);
+}
+
+/* ===== boot ============================================================ */
+let RENDER_SECTIONS = [];
+function ensureStrip() {
+  if ($('#pstrip')) return;
+  const div = document.createElement('div');
+  div.className = 'pstrip';
+  div.id = 'pstrip';
+  div.setAttribute('aria-hidden', 'true');
+  div.innerHTML = `<div class="pmini-wrap"><div class="mini" id="mini" data-face="full" data-shape="capsule" data-outline="solid"><span class="art"></span><span class="bell"></span><b id="mp-time">22:24</b><span class="sub" id="mp-date">Mon, Jun 15</span><span class="mt" id="mp-media">Now playing</span><span class="ms" id="mp-artist">Shiru Island</span><span class="dots"><i class="dot"></i><i class="dot"></i></span><span class="bar"><i></i></span></div><span class="pcap">Pill preview</span></div><div class="ptable-wrap"><div class="tprev" id="tprev"></div><span class="pcap">Table preview</span></div>`;
+  const content = $('#content');
+  content.insertBefore(div, content.firstChild);
+  const mini = $('#mini');
+  if (mini) mini.dataset.pmap = String(Object.keys(PREVIEW_MAP).length);
+}
+function init() {
+  RENDER_SECTIONS = placeEditors();
+  renderNav();
+  renderSections();
+  ensureStrip();
+  show(RENDER_SECTIONS.length ? RENDER_SECTIONS[0].id : '');
+  wireChrome();
+  wireAdvanced();
+  paint();
+  refreshExport();
+  loadBridge();
+}
+/* Test/debug API: the harness drives the window through this. */
+window.ShiruSettings = {
+  draft: () => clone(draft),
+  saved: () => clone(saved),
+  isDirty,
+  set: (id, value) => setSetting(id, value),
+  apply: applyDraft,
+  resetSection,
+  sectionIds: () => RENDER_SECTIONS.map((s) => s.id),
+};
+init();
 })();
-
-/* sidebar + search */
-function show(name){$$('nav button[data-nav]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav===name)));$$('section[data-sec]').forEach(s=>s.classList.toggle('on',s.dataset.sec===name));$('#nomatch').hidden=true}
-$$('nav button[data-nav]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.nav)));
-document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape')return;
-  const q=document.querySelector('#q');
-  if(q&&q.value){q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));q.focus()}
-  else window.close();
-});
-$('#q').addEventListener('input',()=>{
-  const q=$('#q').value.trim().toLowerCase();
-  let any=false;
-  $$('section[data-sec]').forEach(sec=>{sec.classList.add('on')});
-  $$('[data-search]').forEach(el=>{const hit=!q||el.dataset.search.includes(q)||(!el.hasAttribute('data-nosearch')&&el.textContent.toLowerCase().includes(q));el.style.display=hit?'':'none';if(hit)any=true});
-  if(q){$$('section[data-sec]').forEach(sec=>{const vis=[...sec.querySelectorAll('[data-search]')].some(el=>el.style.display!=='none');sec.classList.toggle('on',vis)});}
-  $('#nomatch').hidden=any||!q;
-});
-
-/* live settings: bridge in the real app, in-memory defaults in the browser/test */
-document.querySelectorAll('[data-g]').forEach(i=>i.addEventListener('change',()=>applyGeneral({[i.dataset.g]:i.checked},{write:true})));
-document.querySelectorAll('[data-col]').forEach(b=>b.addEventListener('click',()=>applyTableCfg({columns:+b.dataset.col},{write:true})));
-document.querySelectorAll('[data-face]').forEach(b=>b.addEventListener('click',()=>applyFace(b.dataset.face,{write:true})));
-document.querySelectorAll('[data-p]').forEach(i=>i.addEventListener('input',()=>applyPillOpts({[i.dataset.p]:+i.value},{write:true})));
-document.querySelector('[data-t2="width"]').addEventListener('input',e=>applyTableWidth(+e.target.value,{write:true}));
-document.querySelector('[data-t4="perPage"]').addEventListener('input',e=>applyPerPage(+e.target.value,{write:true}));
-document.querySelectorAll('[data-w]').forEach(i=>i.addEventListener('change',()=>applyPillWidgets({[i.dataset.w]:i.checked},{write:true})));
-document.querySelectorAll('[data-q]').forEach(i=>i.addEventListener('change',()=>applyQuiet({[i.dataset.q]:i.dataset.q==='enabled'?i.checked:i.value},{write:true})));
-document.querySelector('#icspath').addEventListener('change',e=>{const v=e.target.value.trim();if(bridge&&bridge.setSettings)bridge.setSettings({calendar:{icsPath:v}})});
-document.querySelectorAll('[data-sc]').forEach(i=>i.addEventListener('change',()=>applyShortcuts({[i.dataset.sc]:i.dataset.sc==='enabled'?i.checked:i.value.trim()},{write:true})));
-document.querySelector('[data-t="gap"]').addEventListener('input',e=>applyTableCfg({gap:+e.target.value},{write:true}));
-document.querySelector('[data-t5="keepOpen"]').addEventListener('change',e=>applyKeepOpen(e.target.checked,{write:true}));
-if(bridge&&bridge.getSettings){bridge.getSettings().then(s=>applyAll(s)).catch(()=>paint());if(bridge.onSettingsChanged)bridge.onSettingsChanged(s=>{applyAll(s);const ip=document.querySelector('#icspath');if(ip&&s&&s.calendar)ip.value=s.calendar.icsPath||''});}
-else{paint();paintGeneral();paintTable();applySections(undefined);paintFace();paintPillOpts();paintQuiet();paintShortcuts();}
 </script>
 </body>
 </html>

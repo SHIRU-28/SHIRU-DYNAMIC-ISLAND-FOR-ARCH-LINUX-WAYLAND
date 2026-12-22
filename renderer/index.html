@@ -775,9 +775,9 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
    on #isl. Each declaration keeps the pre-setting literal as its fallback, so an
    unset look (or no settings bridge) renders exactly as before. */
 /* box + spacing */
-#pill{min-height:max(34px,calc(var(--pl-height,44) * 1px))}
-#bot{height:max(34px,calc(var(--pl-height,44) * 1px))}
-#clock{height:max(34px,calc(var(--pl-height,44) * 1px));max-width:calc(100% - var(--pl-pad-x,12) * 2px - 176px)}
+#pill{min-height:calc(var(--pl-height,44) * 1px)}
+#bot{height:calc(var(--pl-height,44) * 1px)}
+#clock{height:calc(var(--pl-height,44) * 1px);max-width:calc(100% - var(--pl-pad-x,12) * 2px - 176px)}
 #bell{left:calc(var(--pl-pad-x,12) * 1px)}
 #btw{right:calc(var(--pl-pad-x,12) * 1px)}
 #stw{left:calc(var(--pl-pad-x,12) * 1px + 34px)}
@@ -795,12 +795,11 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 /* media transient */
 #top .pl .art{width:calc(var(--pl-media-art,24) * 1px);height:calc(var(--pl-media-art,24) * 1px)}
 #top .pl .bar{height:calc(var(--pl-bar-height,2) * 1px);border-radius:calc(var(--pl-bar-radius,0) * 1px)}
-.tbar{height:calc(var(--pl-bar-height,3) * 1px);border-radius:calc(var(--pl-bar-radius,2) * 1px)}
 /* indicator dots */
 .dot{width:calc(var(--pl-dot-size,6) * 1px);height:calc(var(--pl-dot-size,6) * 1px)}
-.ud{width:calc(var(--pl-dot-size,7) * 1px);height:calc(var(--pl-dot-size,7) * 1px);right:calc(var(--pl-dot-gap,4) * -.5px)}
 /* surface: highlight, glass tint, border weight/alpha and the (opt-in) drop shadow */
-#pill::after{background:radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,calc(.09 * var(--pl-highlight,100) / 100)),transparent 55%);scale:calc(var(--pl-idle-scale,100) / 100)}
+#pill{scale:calc(var(--pl-idle-scale,100) / 100)}
+#pill::after{background:radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,calc(.09 * var(--pl-highlight,100) / 100)),transparent 55%)}
 #pill::before{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--pl-glass-tint,transparent);pointer-events:none;z-index:0}
 #pill{box-shadow:inset 0 0 0 calc(var(--pl-border-w,1) * 1px * var(--pill-edge-k,1)) color-mix(in srgb,var(--pill-edge,transparent) calc(var(--pl-border-opacity,100) * 1%),transparent),0 calc(var(--pl-shadow-y,0) * 1px) calc(var(--pl-shadow-blur,0) * 1px) rgba(0,0,0,calc(var(--pl-shadow-opacity,0) / 100 * .55 * var(--al-pill-shadow,100) / 100 * var(--mo-shadow-k,1)))}
 /* glow */
@@ -815,7 +814,6 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 /* booleans */
 #isl[data-pl-breathe="false"] .glow,#isl[data-pl-breathe="false"] .ring,#isl[data-pl-breathe="false"] #pill::after{animation:none}
 #isl[data-pl-pulse-on-notify="false"] .pulse{animation:none}
-#isl[data-pl-show-album-art="false"] #top .pl .art{display:none}
 #isl[data-pl-show-more-count="false"] #more.on{display:none}
 #isl[data-pl-show-date="false"] #clock i{display:none}
 html:not([data-face="media"]) #isl[data-pl-show-date="false"] #clock span{display:none}
@@ -870,8 +868,8 @@ html[data-md-empty-style="dot"] #top.pl-empty,html[data-md-empty-style="placehol
 html[data-md-empty-style="dot"] #top.pl-empty::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.7;margin:auto}
 html[data-md-empty-style="placeholder"] #top.pl-empty::before{content:'no indicators';margin:auto;font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}
 /* ---- motion: fps cap, entry style, easing, switches, reduced-motion merge ---- */
-html[data-mo-fps="30"] .glow,html[data-mo-fps="30"] .ring,html[data-mo-fps="30"] #pill::after,html[data-mo-fps="30"] .dot{animation:none!important}
-html[data-mo-fps="30"] #isl[data-pl-media-marquee="true"] #top .pl[data-k="media"] .tx{animation:none}
+html[data-mo-fps-cap="30"] .glow,html[data-mo-fps-cap="30"] .ring,html[data-mo-fps-cap="30"] #pill::after,html[data-mo-fps-cap="30"] .dot{animation:none!important}
+html[data-mo-fps-cap="30"] #isl[data-pl-media-marquee="true"] #top .pl[data-k="media"] .tx{animation:none}
 html[data-mo-entry="fade"] .pl{animation-name:pinfade}
 html[data-mo-entry="slide"] .pl{animation-name:pinslide}
 html[data-mo-entry="scale"] .pl{animation-name:pinscale}

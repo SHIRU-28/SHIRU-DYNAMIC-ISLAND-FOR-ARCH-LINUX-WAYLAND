@@ -598,17 +598,34 @@ test('set() deep-merges nested groups and keeps every sibling', () => {
   assert.deepStrictEqual(nul.table.layouts, {});
 });
 
-test('Part 1 numbers round only when the default is an integer', () => {
+test('Part 1 numbers round to their schema step', () => {
   const { value } = normalize({
-    pill: { look: { height: 35.7, clockSize: '13.4' } },
+    pill: { look: { height: 35.7, clockSize: '13.4', clockTracking: 0.25, mediaTitle: 11.7 } },
     table: { look: { radius: 21.4, kickerSize: 9.7 } },
     notifMedia: { bannerDur: 4.7 },
+    a11y: { letterSpacing: 0.04 },
   });
-  assert.strictEqual(value.pill.look.height, 36); // integer default -> rounded
+  assert.strictEqual(value.pill.look.height, 36); // whole-number slider still rounds
   assert.strictEqual(value.pill.look.clockSize, 13); // numeric string is rounded too
+  assert.strictEqual(value.pill.look.clockTracking, 0.3); // step .1 from 0
+  assert.strictEqual(value.pill.look.mediaTitle, 11.5); // step .5 from 10
   assert.strictEqual(value.table.look.radius, 21);
-  assert.strictEqual(value.table.look.kickerSize, 9.7); // fractional default keeps decimals
-  assert.strictEqual(value.notifMedia.bannerDur, 4.7);
+  assert.strictEqual(value.table.look.kickerSize, 9.5); // step .5 from 8
+  assert.strictEqual(value.notifMedia.bannerDur, 4.5); // step .5 from 2
+  assert.strictEqual(value.a11y.letterSpacing, 0); // step .1 from 0
+});
+
+test('pill defaults match the shipped look', () => {
+  const shipped = {
+    'pill.look.height': 44,
+    'pill.look.shadowOpacity': 0,
+    'pill.look.entryDur': 380,
+    'pill.faces.transition': 200,
+  };
+  for (const [p, want] of Object.entries(shipped)) {
+    assert.strictEqual(atPath(DEFAULTS, p), want, `DEFAULTS.${p} drifted from the shipped look`);
+    assert.strictEqual(atPath(normalize({}).value, p), want, `normalize keeps ${p} at ${want}`);
+  }
 });
 
 test('normalize is idempotent', () => {
@@ -627,8 +644,12 @@ test('normalize is idempotent', () => {
   };
   const once = normalize(raw).value;
   const twice = normalize(once).value;
-  assert.deepStrictEqual(twice, once);
-  assert.deepStrictEqual(normalize(twice).value, once);
+  /* table.layouts is a null-prototype map on purpose (prototype-pollution
+     guard in settings.js), so compare serialised values: idempotency is about
+     what persists, not about the object's prototype. */
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  assert.deepStrictEqual(plain(twice), plain(once));
+  assert.deepStrictEqual(plain(normalize(twice).value), plain(once));
 });
 
 test('look values survive an export/import round-trip', () => {
@@ -728,4 +749,64 @@ test('table.edit values survive a store round-trip', () => {
   const v = s.import(json);
   assert.strictEqual(v.table.edit.columns, 3);
   assert.strictEqual(v.table.edit.density, DEFAULTS.table.edit.density);
+});
+
+test('normalize warns on null but stays silent on undefined', () => {
+  assert.deepStrictEqual(normalize(undefined).warnings, []);
+  const n = normalize(null);
+  assert.deepStrictEqual(n.warnings, ['settings is not an object; using defaults']);
+  assert.deepStrictEqual(n.value, JSON.parse(JSON.stringify(DEFAULTS)));
+});
+
+test('table.layouts rejects dangerous names and stays a plain map', () => {
+  const raw = JSON.parse('{"table":{"layouts":{"__proto__":{"columns":2},"constructor":{"gap":4},"Mine":{"columns":2,"gap":9}}}}');
+  const { value, warnings } = normalize(raw);
+  assert.deepStrictEqual(Object.keys(value.table.layouts), ['Mine']);
+  assert.strictEqual(Object.getPrototypeOf(value.table.layouts), Object.prototype);
+  assert.ok(!Object.prototype.hasOwnProperty.call(value.table.layouts, '__proto__'));
+  assert.ok(warnings.some((w) => /dangerous layout name "__proto__"/.test(w)));
+  assert.ok(warnings.some((w) => /dangerous layout name "constructor"/.test(w)));
+  assert.deepStrictEqual(value.table.layouts.Mine, { order: [], hidden: [], columns: 2, gap: 9 });
+});
+
+test('table id lists drop unknown section ids', () => {
+  const { value, warnings } = normalize({ table: { order: ['bt', 'nope'], hidden: ['media', 'bogus'], collapsed: ['sys'] } });
+  assert.deepStrictEqual(value.table.order, ['bt']);
+  assert.deepStrictEqual(value.table.hidden, ['media']);
+  assert.deepStrictEqual(value.table.collapsed, ['sys']);
+  assert.ok(warnings.some((w) => /table\.order: ignoring unknown section "nope"/.test(w)));
+  assert.ok(warnings.some((w) => /table\.hidden: ignoring unknown section "bogus"/.test(w)));
+});
+
+test('set() and import() never pollute Object.prototype', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  const patch = JSON.parse('{"__proto__":{"polluted":1},"constructor":{"polluted":2},"pill":{"__proto__":{"polluted":3},"look":{"constructor":{"polluted":4},"prototype":{"polluted":5}}}}');
+  s.set(patch);
+  s.import('{"__proto__":{"polluted":6},"advanced":{"prototype":{"polluted":7}}}');
+  assert.strictEqual(Object.prototype.polluted, undefined);
+  assert.strictEqual({}.polluted, undefined);
+  assert.ok(!Object.prototype.hasOwnProperty.call(s.get().pill.look, 'constructor'));
+  assert.ok(!Object.prototype.hasOwnProperty.call(s.get().pill.look, 'prototype'));
+  assert.deepStrictEqual(s.get().pill.look, JSON.parse(JSON.stringify(DEFAULTS.pill.look)));
+});
+
+test('set() does not mutate the previously stored value', () => {
+  const { file } = tmpSettings();
+  const s = new SettingsStore(file);
+  s.load();
+  const prev = s.get();
+  const snapshot = JSON.stringify(prev);
+  const seen = [];
+  const off = s.onChange((v) => seen.push(v));
+  s.set({ pill: { look: { height: 40 }, widgets: { sysmon: true } }, table: { order: ['bt'] } });
+  off();
+  assert.strictEqual(JSON.stringify(prev), snapshot);
+  assert.strictEqual(prev.pill.look.height, DEFAULTS.pill.look.height);
+  assert.deepStrictEqual(prev.pill.widgets, DEFAULTS.pill.widgets);
+  // the emitted snapshot is a copy too, not the live stored object
+  assert.strictEqual(seen.length, 1);
+  s.set({ pill: { look: { height: 30 } } });
+  assert.strictEqual(seen[0].pill.look.height, 40);
 });

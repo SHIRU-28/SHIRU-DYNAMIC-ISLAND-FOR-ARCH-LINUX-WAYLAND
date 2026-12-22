@@ -774,7 +774,7 @@ async function main() {
       bVar: root.style.getPropertyValue('--pl-border-w').trim(),
       h: pillCs().minHeight, clock: clockCs().fontSize, border: pillCs().boxShadow.includes('3px'),
     };
-    applyPillLook({ height: 30, clockSize: 13, borderW: 1 }); // the registry defaults, same path
+    applyPillLook({ height: 44, clockSize: 14, borderW: 1 }); // the shipped defaults, same path
     out.lookOff = {
       hVar: root.style.getPropertyValue('--pl-height').trim(),
       cVar: root.style.getPropertyValue('--pl-clock-size').trim(),
@@ -905,7 +905,7 @@ async function main() {
   const t6scale = +(parseFloat(t6a.clock) / parseFloat(t6.a11yOff.clock)).toFixed(2);
   check('pill.look numerics: height, clock size and border width set --pl-* vars and computed sizes, defaults restore',
     t6.lookOn.hVar === '40' && t6.lookOn.cVar === '16' && t6.lookOn.bVar === '3' && t6.lookOn.h === '40px' && t6.lookOn.clock === '16px' && t6.lookOn.border &&
-    t6.lookOff.hVar === '30' && t6.lookOff.cVar === '13' && t6.lookOff.bVar === '1' && t6.lookOff.h === '34px' && t6.lookOff.clock === '13px' && t6.lookOff.border &&
+    t6.lookOff.hVar === '44' && t6.lookOff.cVar === '14' && t6.lookOff.bVar === '1' && t6.lookOff.h === t6.lookBefore.h && t6.lookOff.clock === t6.lookBefore.clock && t6.lookOff.border &&
     t6.restored.h === t6.lookBefore.h,
     JSON.stringify({ before: t6.lookBefore, on: t6.lookOn, off: t6.lookOff, restored: t6.restored }));
   check('pill.look booleans/enums: breathe=false pauses the glow and shape switches the radius, reset restores',
@@ -920,7 +920,7 @@ async function main() {
   check('a11y: focus ring width/colour apply on :focus-visible and text scale grows the clock',
     t6a.ringVar === '5' && t6a.colorVar === '#FF0000' && t6a.textVar === '160' && t6a.body && t6scale === 1.6 &&
     t6.a11yOff.ringVar === '2' && t6.a11yOff.colorVar === 'var(--accent)' && !t6.a11yOff.body &&
-    t6aSaved.ringVar === '5' && t6aSaved.colorVar === '#FF0000' && t6aAfter.body === false &&
+    t6aSaved.ringVar === '5' && t6aSaved.colorVar === '#FF0000' && t6aAfter.body === t6aSaved.body.includes('a11y') &&
     t6outline.fv === true && t6outline.w === '5px' && t6outline.st === 'solid' && t6outline.c === 'rgb(255, 0, 0)' && t6outline.off === '2px',
     JSON.stringify({ on: t6a, off: t6.a11yOff, scale: t6scale, outline: t6outline }));
   check('motion: speed scale multiplies --m-base and respectReducedMotion=false drops the rm gate',
