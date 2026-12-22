@@ -11,6 +11,15 @@ directory; this file is the project history.
   (it used to match every setting name).
 - Each was covered by a harness DOM check; npm test green after every step.
 
+## V2 Loop 2i - CSS unification + rail a11y assertions (2026-12-22)
+Following Big Pickle's recommendation: folded the V2 redesign overrides into
+the base rule blocks (no rendering change - table/theme/idle/banner/pill
+baselines byte-identical), scoped the panel-header divider to `#isl.tbl`,
+unified the gear label to "Open settings", dropped the dead `.mini`
+box-shadow, honored prefers-reduced-motion in the settings window, and added
+behavioural tablist/tab/aria-selected/tabpanel/overview-card assertions.
+31 unit tests pass, visual harness 59/59 PASS twice.
+
 ## Big Pickle review loop (2026-12-22)
 Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
 after every design step. First review verdict: FAIL.

@@ -58,7 +58,7 @@ textarea:focus{border-color:var(--accent)}
 .msg.err{color:#EF4444}
 .msg.ok{color:var(--accent)}
 .preview{display:flex;align-items:center;justify-content:center;padding:26px 10px 30px;position:relative}
-.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:calc(var(--pill-r,22px) + 6px);background:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent),0 18px 40px -18px rgba(0,0,0,.9);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
+.mini{position:relative;display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:calc(var(--pill-r,22px) + 6px);background:rgba(var(--pill-rgb,8,10,14),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent),0 18px 40px -18px rgba(0,0,0,.9);transition:background .2s}
 .mini b{font-size:15px;letter-spacing:.3px;font-variant-numeric:tabular-nums}
 .mini .sub{color:var(--t2);font-size:11px}
 .mini .bell{width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:var(--glow-op)}
@@ -89,6 +89,7 @@ nav button[aria-current=true]::before{content:'';position:absolute;left:0;top:8p
 .card:hover{border-color:rgba(255,255,255,.14)}
 #content{scroll-behavior:smooth}
 textarea,.kin{transition:border-color .15s,box-shadow .15s}
+@media (prefers-reduced-motion: reduce){ #content{scroll-behavior:auto} .card,nav button,.btn,.sw,#q,textarea,.kin{transition:none} }
 </style>
 </head>
 <body>

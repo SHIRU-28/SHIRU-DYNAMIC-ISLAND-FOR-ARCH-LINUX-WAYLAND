@@ -439,6 +439,42 @@ async function main() {
   })()`);
   check('rail switches the visible section in place (click and arrows)', railFacts.before === 'notif' && railFacts.after === 'bt' && railFacts.shown === 'sec-bt' && railFacts.arrowAfter === 'priv', JSON.stringify(railFacts));
 
+  // rail semantic contract: tablist/tab roles, exactly one selected tab matching the tabpanel
+  const tabFacts = await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table', null, 'notif');
+    const snap = () => {
+      const rail = document.querySelector('#pnc [role="tablist"]');
+      const tabs = rail ? [...rail.querySelectorAll('button[role="tab"]')] : [];
+      const sel = tabs.filter(t => t.getAttribute('aria-selected') === 'true');
+      const panel = document.querySelector('#tact[role="tabpanel"]');
+      const card = panel && panel.querySelector('.tcard.on');
+      return {
+        tablist: !!rail,
+        shown: tableShown().length,
+        tabs: tabs.length,
+        unique: new Set(tabs.map(t => t.dataset.id)).size === tabs.length,
+        selected: sel.length,
+        selId: sel[0] ? sel[0].dataset.id : null,
+        cardId: card ? card.id : null,
+        controls: tabs.every(t => t.getAttribute('aria-controls') === 'tact' && document.getElementById('tact') === panel),
+        labelled: !!(panel && sel[0] && panel.getAttribute('aria-label') === sel[0].getAttribute('aria-label')),
+      };
+    };
+    const first = snap();
+    document.querySelector('.trailit[data-id="bt"]').click();
+    const second = snap();
+    document.querySelector('.trailit[data-id="overview"]').click();
+    const ovCards = document.querySelectorAll('#tact .tcard.ov').length;
+    closePanel();
+    return { first, second, ovCards };
+  })()`);
+  const tabOk = (f) => f.tablist && f.tabs === f.shown && f.tabs > 1 && f.unique && f.selected === 1 && f.controls && f.labelled;
+  check('rail is a tablist: one selected tab per section drives the labelled #tact panel',
+    tabOk(tabFacts.first) && tabFacts.first.selId === 'notif' && tabFacts.first.cardId === 'sec-notif' &&
+    tabOk(tabFacts.second) && tabFacts.second.selId === 'bt' && tabFacts.second.cardId === 'sec-bt' &&
+    tabFacts.ovCards === 4,
+    JSON.stringify(tabFacts));
+
   // V2 5.5: the dropdown reopens on the section you used last
   const rememberedFacts = await win.webContents.executeJavaScript(`(() => {
     TSET.lastSection = '';
