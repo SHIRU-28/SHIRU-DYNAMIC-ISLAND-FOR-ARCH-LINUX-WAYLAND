@@ -622,7 +622,7 @@ async function main() {
   check('segmented nav is a tablist: one selected tab (roving tabindex 0) drives the labelled #tact panel inside the capsule',
     tabOk(tabFacts.first) && tabFacts.first.selId === 'notif' && tabFacts.first.cardId === 'sec-notif' &&
     tabOk(tabFacts.second) && tabFacts.second.selId === 'bt' && tabFacts.second.cardId === 'sec-bt' &&
-    tabFacts.ovCards === 3,
+    tabFacts.ovCards === 4,
     JSON.stringify(tabFacts));
 
   // motion system: the tokens resolve on the island root ...
