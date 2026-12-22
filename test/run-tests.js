@@ -386,6 +386,33 @@ async function main() {
     perPageFacts.pages === Math.ceil(perPageFacts.shown / 3) && perPageFacts.paged === Math.min(3, perPageFacts.shown) && perPageFacts.restored === perPageFacts.savedPer,
     JSON.stringify(perPageFacts));
 
+  // hidden remembered section must not leave stale lastSection; stale tpage must clamp
+  const tableStateFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = { perPage: TSET.perPage ?? 0, hidden: TSET.hidden.slice(), last: TSET.lastSection, tsection: S.tsection, tpage: S.tpage, panel: S.panel, tedit: S.tedit };
+    // stale remembered section
+    if (S.panel !== 'table') togglePanel('table');
+    S.tedit = false; TSET.hidden = []; TSET.perPage = 0; syncSections(); S.tsection = 'bt'; TSET.lastSection = 'bt'; renderPanel(false);
+    closePanel();
+    TSET.hidden = ['bt']; syncSections(); togglePanel('table');
+    const activeAfterHide = activeSection();
+    const staleAfterHide = (S.tsection === 'bt' || TSET.lastSection === 'bt');
+    // stale tpage
+    S.tedit = true; TSET.hidden = []; TSET.perPage = 2; syncSections(); S.tpage = 99; renderPanel(false);
+    const pages = tablePages(); const clamped = S.tpage; const dot = +(document.querySelector('.tpdot.on')?.dataset.id || 0);
+    // restore
+    S.tedit = saved.tedit; TSET.perPage = saved.perPage; TSET.hidden = saved.hidden.slice(); syncSections(); TSET.lastSection = saved.last; S.tsection = saved.tsection; S.tpage = saved.tpage;
+    if (S.panel === 'table' && saved.panel !== 'table') closePanel();
+    if (S.panel !== 'table' && saved.panel === 'table') { togglePanel('table'); S.tedit = saved.tedit; renderPanel(false); }
+    if (S.panel === 'table') renderPanel(false);
+    return { activeAfterHide, staleAfterHide, pages, clamped, dot };
+  })()`);
+  check('hidden remembered section falls back without stale lastSection',
+    tableStateFacts.activeAfterHide !== 'bt' && !tableStateFacts.staleAfterHide,
+    JSON.stringify({ activeAfterHide: tableStateFacts.activeAfterHide, staleAfterHide: tableStateFacts.staleAfterHide }));
+  check('stale tpage clamps when page count shrinks',
+    tableStateFacts.clamped <= tableStateFacts.pages && tableStateFacts.dot === tableStateFacts.clamped,
+    JSON.stringify({ pages: tableStateFacts.pages, clamped: tableStateFacts.clamped, dot: tableStateFacts.dot }));
+
   // island theme applied to the pill
   await win.webContents.executeJavaScript(`pickTheme('blue'); true`);
   await sleep(400);
