@@ -276,7 +276,7 @@ body.hc{--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
 .two #pill,.bnr #pill{border-radius:calc(var(--pill-r,22px) + 4px)}
 .pn #pill{border-radius:40px}
 .hid .scan{animation-play-state:paused}
-.hid .glow,.hid .dot,.hid .act.on,.hid .bdg,.hid .eq i,.hid .alb.on{animation-play-state:paused}
+.hid .glow,.hid .dot,.hid .act.on,.hid .bdg,.hid .eq i,.hid .alb.on,.hid .tbar{animation-play-state:paused}
 #stw:not(.io) .scan{animation:none}
 .two #top{height:34px}#bot{height:44px}#bell{top:10px}#btw{top:10px}#stw{position:absolute;left:46px;top:10px}#setb{position:absolute;left:80px;top:10px}#clock{height:44px;max-width:calc(100% - 200px)}.two #clock{left:112px}#clock b{font-size:14px}
 #clock u{text-decoration:none;animation:cb 2.4s ease-in-out infinite}@keyframes cb{50%{opacity:.35}}.hid #clock u{animation-play-state:paused}
@@ -296,9 +296,11 @@ body.hc{--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
 #strip i em{display:block;position:absolute;overflow:hidden;pointer-events:none}
 #strip i .fl{inset:0;border-radius:inherit}
 #strip i .fg{inset:-4px -10px;border-radius:8px;filter:blur(9px);opacity:.65}
-#strip i em b{display:block;position:absolute;left:0;top:0;bottom:0;width:400%;background:var(--accent);animation:flowx 6s linear infinite;will-change:transform}
+#strip i em b{display:block;position:absolute;left:0;top:0;bottom:0;width:400%;background:var(--accent);animation:flowx 6s linear infinite}
 body:has(#isl:not(.hid)) #strip i{opacity:0}
 body:has(#isl:not(.hid)) #strip i em b{animation:none}
+/* 4E-1.9-PRE: promote the flow layer only while the strip is actually animating */
+body:has(#isl.hid) #strip i em b{will-change:transform}
 /* 4E-1.9-PRE: island <-> hint line hide/reveal choreography (shared-element morph).
    Hide: the island shrinks as a rounded rectangle straight into the hint line's box
    (same width, same height, same position), then the line does a jelly bounce and
@@ -473,14 +475,13 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .wave{box-shadow:0 0 14px color-mix(in srgb,var(--accent) 50%,transparent)}
 /* 4. Layout-free equalizer (height animation re-laid-out every frame), static timer gradient, no scroll mask. */
 .eq i{height:10px;transform-origin:50% 100%;animation:eq2 .8s ease-in-out infinite}@keyframes eq2{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
-.tbar{will-change:transform;animation:tm var(--bd) linear forwards}
+.tbar{animation:tm var(--bd) linear forwards}
 .pb{-webkit-mask-image:none;mask-image:none}
 /* 5. Promote moving layers so they animate on the compositor. */
-.wave{will-change:transform}
-
-/* ===== 4E-1.9-PRE B2: will-change on transform/opacity-animated elements ===== */
-#isl,.bn,.wave,#toast,#pill{will-change:transform,opacity}
-.glow{will-change:transform,opacity}
+/* 4E-1.9-PRE B2: removed always-on will-change from #isl/.bn/.wave/#toast/#pill/.glow
+   (none animate continuously; they transition/animate on demand). The .wave is a
+   transient 0.9s element and .glow flashes briefly; keeping permanent will-change
+   only burned memory. */
 
 /* ===== APPEARANCE SETTINGS ===== */
 /* live theme knobs, applied by JS (APPEARANCE.apply() sets these on <html>) */
@@ -934,10 +935,12 @@ function sync(){if(PSET==='auto'){const f=faceFor(PSET);if(f!==PFACE){PFACE=f;do
  const pv=$('#priv');pv.classList.toggle('on',src.length>0);if(src.length){pv.style.setProperty('--ac',src[0][1]);html(pv,src.map(s=>ic(s[0],14,s[1])).join('')+'<span class="dot"></span>')}
  /* overflow: measure widths; collapse extras into +N (avail matches #isl.two width) */
  const els=list.map(i=>[i,ex[i.k]]).filter(p=>p[1]);S.over=[];
- const avail=416-24-(src.length?pv.offsetWidth+10:0),forced=els.filter(p=>p[0].over),norm=els.filter(p=>!p[0].over);
- forced.forEach(p=>{S.over.push(p[0]);p[1].style.display='none'});
- /* batch reads before writes to avoid layout thrash */
+ const forced=els.filter(p=>p[0].over),norm=els.filter(p=>!p[0].over);
+ /* batch reads before writes to avoid layout thrash (pv width included) */
+ const pvW=src.length?pv.offsetWidth+10:0;
  const widths=norm.map(p=>p[1].offsetWidth+10);
+ const avail=416-24-pvW;
+ forced.forEach(p=>{S.over.push(p[0]);p[1].style.display='none'});
  const tot=widths.reduce((s,w)=>s+w,0);let sum=0,shown=0;const full=tot-10<=avail+40;
  const hide=new Set();
  norm.forEach((p,idx)=>{const w=widths[idx];
@@ -952,11 +955,14 @@ function flash(){const g=$('.glow');g.classList.remove('fl');void g.offsetWidth;
 let flashT=0;
 /* ===== CHROME (bell, bt, clock, classes) ===== */
 function chrome(){const n=new Date(),two=list0()||anyPv();
- /* selected icon for the open panel (subtle underline indicator) */
- const selMap={notif:'bell',sto:'stw',bt:'btb',sys:'sysb',set:'setb'};
- for(const id of ['bell','stw','btb','sysb','setb']){const e=document.getElementById(id);if(e)e.classList.toggle('sel',selMap[S.panel]===id)}
- isl.classList.toggle('hid',!S.vis||S.lock);isl.inert=!S.vis||S.lock;isl.classList.toggle('two',!!two);isl.classList.toggle('pn',!!S.panel);isl.classList.toggle('tbl',S.panel==='table');isl.classList.toggle('bnr',!!S.banner&&!S.panel);isl.classList.toggle('ld',S.longDate);
- const pn=$('#pnl'),bn=$('#ban');if(pn)pn.inert=!S.panel;if(bn)bn.inert=!S.banner;
+ const ch=(S.vis?1:0)+'|'+(S.lock?1:0)+'|'+(two?1:0)+'|'+(S.panel||'')+'|'+(S.banner?1:0)+'|'+(S.longDate?1:0);
+ if(S._ch!==ch){S._ch=ch;
+  /* selected icon for the open panel (subtle underline indicator) */
+  const selMap={notif:'bell',sto:'stw',bt:'btb',sys:'sysb',set:'setb'};
+  for(const id of ['bell','stw','btb','sysb','setb']){const e=document.getElementById(id);if(e)e.classList.toggle('sel',selMap[S.panel]===id)}
+  isl.classList.toggle('hid',!S.vis||S.lock);isl.inert=!S.vis||S.lock;isl.classList.toggle('two',!!two);isl.classList.toggle('pn',!!S.panel);isl.classList.toggle('tbl',S.panel==='table');isl.classList.toggle('bnr',!!S.banner&&!S.panel);isl.classList.toggle('ld',S.longDate);
+  const pn=$('#pnl'),bn=$('#ban');if(pn)pn.inert=!S.panel;if(bn)bn.inert=!S.banner;
+ }
  const hm=n.toLocaleTimeString('en-US',{hour:S.h12?'numeric':'2-digit',minute:'2-digit',hour12:S.h12}),dt=PFACE==='media'?esc(S.media?mid(S.media.title,18):'Nothing playing'):n.toLocaleDateString('en-US',S.longDate?{weekday:'long',month:'long',day:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
  const ck=`<b>${hm.replace(':','<u>:</u>')}</b><i></i><span>${dt}</span>`;if(S._ck!==ck){S._ck=ck;$('#clock').innerHTML=ck}
  const bc=S.unread?'#38BDF8':S.dnd?'var(--t3)':'var(--t1)';
@@ -1034,10 +1040,11 @@ function notifList(){
 function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)}
 /* ===== PANELS ===== */
 const PT={overview:'Overview',sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',clip:'Clipboard',agenda:'Agenda',set:'Appearance',focus:'Focus',table:'Overview'};
-function togglePanel(n,tr,hl){if(S.panel===n){if(n==='table'&&hl){S.hl=hl;S.tsection=hl;rememberSection(hl);renderPanel(false);scrollSec(hl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=n==='table'?(hl||null):null;if(n==='table'&&hl){S.tsection=hl;rememberSection(hl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
+function togglePanel(n,tr,hl){const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
+ if(S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
  clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
  setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]');f&&f.focus({preventScroll:true,focusVisible:true})},50);
- if(n==='table'&&hl)setTimeout(()=>scrollSec(hl),60)}
+ if(rhl)setTimeout(()=>scrollSec(rhl),60)}
 function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data-sec]')];let from=null;
  cards.forEach(c=>{c.setAttribute('draggable','true');
   c.addEventListener('dragstart',e=>{from=c.dataset.sec;c.classList.add('drag');try{e.dataTransfer.setData('text/plain',from);e.dataTransfer.effectAllowed='move'}catch(_){}});

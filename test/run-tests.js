@@ -966,7 +966,7 @@ async function main() {
 
   // perf smoke: renderPanel per section + patch tick (generous budgets, headless can be slow)
   const perfFacts = await win.webContents.executeJavaScript(`(() => {
-    const was = S.panel, wasSec = S.tsection;
+    const snap = { panel: S.panel, tsection: S.tsection, last: TSET.lastSection, tedit: S.tedit, tpage: S.tpage, perPage: TSET.perPage };
     if (S.panel !== 'table') togglePanel('table');
     const sections = ['overview','notif','media','agenda','sto','sys','bt','xf','clip','focus','priv','set'];
     const N = 80;
@@ -988,8 +988,11 @@ async function main() {
     const t3 = performance.now();
     for (let i=0;i<sN;i++) sig();
     times['sig()'] = +((performance.now() - t3) / sN).toFixed(4);
-    // restore to closed
+    // restore
+    S.tsection = snap.tsection; TSET.lastSection = snap.last; S.tedit = snap.tedit; S.tpage = snap.tpage; TSET.perPage = snap.perPage;
     if (S.panel) closePanel();
+    if (snap.panel && snap.panel !== 'table') togglePanel(snap.panel);
+    else if (snap.panel === 'table') { togglePanel('table'); S.tsection = snap.tsection; TSET.lastSection = snap.last; renderPanel(false); }
     return { times };
   })()`);
   const renderMax = Math.max(...Object.entries(perfFacts.times).filter(([k])=>k.startsWith('renderPanel:')).map(([,v])=>v));
