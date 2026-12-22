@@ -687,19 +687,44 @@ async function main() {
     tabFacts.ovCards === 4,
     JSON.stringify(tabFacts));
 
-  // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius
+  // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius,
+  // and the halo stays fully inside the window (no clipped edge) in both collapsed and open states.
   const glowFacts = await win.webContents.executeJavaScript(`(() => {
+    const measure = () => {
+      const pill = document.querySelector('#pill').getBoundingClientRect();
+      const g = document.querySelector('.glow').getBoundingClientRect();
+      const gs = getComputedStyle(document.querySelector('.glow'));
+      const ps = getComputedStyle(document.querySelector('#pill'));
+      const inset = Math.round(pill.top - g.top);
+      return {
+        top: +(pill.top - g.top).toFixed(2),
+        left: +(pill.left - g.left).toFixed(2),
+        right: +(g.right - pill.right).toFixed(2),
+        bottom: +(g.bottom - pill.bottom).toFixed(2),
+        r: parseFloat(gs.borderRadius),
+        pr: parseFloat(ps.borderRadius),
+        inset,
+        inside: { top: g.top >= 0, left: g.left >= 0, right: g.right <= window.innerWidth, bottom: g.bottom <= window.innerHeight },
+        win: { w: window.innerWidth, h: window.innerHeight },
+        glow: { x: +g.x.toFixed(2), y: +g.y.toFixed(2), w: +g.width.toFixed(2), h: +g.height.toFixed(2), right: +g.right.toFixed(2), bottom: +g.bottom.toFixed(2) },
+      };
+    };
+    // collapsed (resting visible pill, no panel/banner)
+    try { closePanel(); } catch (e) {}
+    try { dismissAll(); } catch (e) {}
+    chrome();
+    const isl = document.getElementById('isl');
+    isl.classList.remove('hid','pn','tbl','wm','bnr','two');
+    const collapsed = measure();
+    // open panel
     togglePanel('table', null, 'overview');
-    const pill = document.querySelector('#pill').getBoundingClientRect();
-    const g = document.querySelector('.glow').getBoundingClientRect();
-    const gs = getComputedStyle(document.querySelector('.glow'));
-    const ps = getComputedStyle(document.querySelector('#pill'));
-    const out = { top: Math.round(pill.top - g.top), left: Math.round(pill.left - g.left), right: Math.round(g.right - pill.right), bottom: Math.round(g.bottom - pill.bottom), r: parseFloat(gs.borderRadius), pr: parseFloat(ps.borderRadius) };
+    const open = measure();
     closePanel();
-    return out;
+    return { collapsed, open };
   })()`);
-  check('glow ring is evenly inset on all four edges with a matching radius',
-    glowFacts.top === 8 && glowFacts.left === 8 && glowFacts.right === 8 && glowFacts.bottom === 8 && glowFacts.r === glowFacts.pr + 8,
+  const glowOk = (f) => f.top === 4 && f.left === 4 && f.right === 4 && f.bottom === 4 && f.r === f.pr + 4 && f.inside.top && f.inside.left && f.inside.right && f.inside.bottom;
+  check('glow ring is evenly inset on all four edges with a matching radius and stays inside the window (collapsed + open)',
+    glowOk(glowFacts.collapsed) && glowOk(glowFacts.open),
     JSON.stringify(glowFacts));
 
   // motion system: the tokens resolve on the island root ...
@@ -858,7 +883,7 @@ async function main() {
     applyPillOpts({ offsetY: 0, hideDelay: 1000 });
     return out;
   })()`);
-  check('pill offset and auto-hide delay apply', optFacts.top === '40px' && optFacts.hide === 2500, JSON.stringify(optFacts));
+  check('pill offset and auto-hide delay apply', optFacts.top === '46px' && optFacts.hide === 2500, JSON.stringify(optFacts));
 
   // agenda card with mock calendar events
   await win.webContents.executeJavaScript(`S.calPath = '/home/u/calendar.ics'; S.calErr = ''; S.cal = [
