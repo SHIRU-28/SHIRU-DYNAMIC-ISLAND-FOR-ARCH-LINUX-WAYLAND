@@ -70,6 +70,17 @@ Big Pickle reviewed 15fc20a: FAIL (static only). Resolved in this commit:
   (width, perPage, keepOpen included).
 35 unit tests pass; harness 69/69 PASS.
 
+## V2 Loop 2n - other island features (2026-12-22)
+Dead controls: seek mapping was a no-op, .prog made every read-only bar look
+clickable, MPRIS pos (us) was treated as ms and seek sent ms where seconds
+are expected, canSeek was never read, dock toggles had no aria-pressed.
+Fixed: seek cursor scoped, real seek both paths, canSeek gating + full slider
+ARIA, dock aria-pressed. Notifications group consecutive same-app runs with
+a count badge and the header action is now Dismiss all. Five baselines
+refreshed (the table canvas previews the notification section). New DOM
+checks: grouping + dismiss all, seek ARIA/canSeek, dock aria-pressed.
+35 unit tests, harness PASS twice.
+
 ## Big Pickle review loop (2026-12-22)
 Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
 after every design step. First review verdict: FAIL.

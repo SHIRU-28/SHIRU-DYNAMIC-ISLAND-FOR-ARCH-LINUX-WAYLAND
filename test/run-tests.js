@@ -162,6 +162,27 @@ async function main() {
   await sleep(SETTLE);
   checkState('panel-notifications', await capture(win));
 
+  const notifFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = S.hist.slice(), savedU = S.unread;
+    S.hist = [
+      { id: 901, app: 'Mail', title: 'One', body: 'a', u: 'normal', acts: [], t: now(), count: 1 },
+      { id: 902, app: 'Mail', title: 'Two', body: 'b', u: 'normal', acts: [], t: now(), count: 1 },
+      { id: 903, app: 'GitHub', title: 'Three', body: 'c', u: 'normal', acts: [], t: now(), count: 1 }
+    ];
+    renderPanel(false);
+    const groups = document.querySelectorAll('#pnc .ngroup').length;
+    const count = (document.querySelector('#pnc .ncount') || {}).textContent;
+    const cards = document.querySelectorAll('#pnc .card[data-id]').length;
+    document.querySelector('#pnc [data-a="clear"]').click();
+    const after = S.hist.length, empty = !!document.querySelector('#pnc .empty');
+    S.hist = saved; S.unread = savedU; renderPanel(false);
+    document.querySelectorAll('#toast').forEach((t) => t.remove());
+    return { groups, count, cards, after, empty };
+  })()`);
+  check('notifications group by app and dismiss all clears them',
+    notifFacts.groups === 1 && notifFacts.count === '2' && notifFacts.cards === 3 && notifFacts.after === 0 && notifFacts.empty,
+    JSON.stringify(notifFacts));
+
   // appearance settings panel
   await win.webContents.executeJavaScript(`togglePanel('set'); true`);
   await sleep(SETTLE);
@@ -372,6 +393,24 @@ async function main() {
   check('media face shows the track title', /Midnight/.test(medFacts), medFacts);
   await win.webContents.executeJavaScript(`S.media = null; applyPillFace('full'); true`);
   await sleep(400);
+
+  const seekFacts = await win.webContents.executeJavaScript(`(() => {
+    const saved = S.media;
+    S.media = { title: 'T', artist: 'A', dur: 200000, pos: 50000, playing: true, canSeek: true };
+    togglePanel('table', null, 'media');
+    const bar = document.querySelector('#pnc .prog[data-a=seek]');
+    const on = bar ? { role: bar.getAttribute('role'), vmin: bar.getAttribute('aria-valuemin'), vmax: bar.getAttribute('aria-valuemax'), vnow: bar.getAttribute('aria-valuenow'), vtext: bar.getAttribute('aria-valuetext') } : {};
+    S.media = { title: 'T', artist: 'A', dur: 200000, pos: 50000, playing: true, canSeek: false };
+    renderPanel(false);
+    const offBar = !!document.querySelector('#pnc .prog[data-a=seek]');
+    const plainBar = !!document.querySelector('#pnc .prog[aria-hidden="true"]');
+    closePanel(); S.media = saved;
+    return { on, offBar, plainBar };
+  })()`);
+  check('seek slider carries ARIA values and is gated on canSeek',
+    seekFacts.on.role === 'slider' && seekFacts.on.vmin === '0' && seekFacts.on.vmax === '200' && seekFacts.on.vnow === '50' &&
+    /0:50 of 3:20/.test(seekFacts.on.vtext || '') && !seekFacts.offBar && seekFacts.plainBar,
+    JSON.stringify(seekFacts));
 
   // V2 interaction ruling: every pill icon (and the pill itself, and the
   // transient chips) opens the one dropdown, never an icon's own panel
@@ -671,13 +710,15 @@ async function main() {
     const focusOn = !!S.timer;
     document.querySelector('.tdockit[data-id="mute"]').click();
     const muted = S.dnd;
+    const mutePressed = document.querySelector('.tdockit[data-id="mute"]').getAttribute('aria-pressed');
     document.querySelector('.tdockit[data-id="mute"]').click();
     const unmuted = !S.dnd;
+    const muteUnpressed = document.querySelector('.tdockit[data-id="mute"]').getAttribute('aria-pressed');
     S.timer = savedTimer; refresh(); closePanel();
     document.querySelectorAll('#toast').forEach((t) => t.remove());
-    return { focusOn, muted, unmuted };
+    return { focusOn, muted, unmuted, mutePressed, muteUnpressed };
   })()`);
-  check('dock quick actions start focus and toggle mute', dockFacts.focusOn && dockFacts.muted && dockFacts.unmuted, JSON.stringify(dockFacts));
+  check('dock quick actions start focus and toggle mute', dockFacts.focusOn && dockFacts.muted && dockFacts.unmuted && dockFacts.mutePressed === 'true' && dockFacts.muteUnpressed === 'false', JSON.stringify(dockFacts));
 
   // vertical offset + auto-hide delay
   const optFacts = await win.webContents.executeJavaScript(`(() => {
