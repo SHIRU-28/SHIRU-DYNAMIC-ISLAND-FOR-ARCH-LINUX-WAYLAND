@@ -11,6 +11,19 @@ directory; this file is the project history.
   (it used to match every setting name).
 - Each was covered by a harness DOM check; npm test green after every step.
 
+## Big Pickle review loop (2026-12-22)
+Reviewer: subagent `code-reviewer` on model `opencode/big-pickle`, dispatched
+after every design step. First review verdict: FAIL.
+- Fixed (b24c678): double active indicator in the settings sidebar.
+- Open minors for the next loop: dead duplicate `box-shadow` on `.mini`;
+  redesign CSS layered as overrides instead of folded into the original rules;
+  gear button label differs between rail and edit mode; `#pnc .ph` divider
+  also affects non-table panels; settings window ignores reduced-motion;
+  missing semantic assertions for the rail (roles/aria-selected/tabpanel) and
+  overview card structure.
+Next design step per the reviewer: unify the duplicated dropdown/settings
+CSS into single-source rules and add the a11y assertion pass.
+
 ## V2 Loop 2h - dock and card redesign (2026-12-22)
 - The dock now holds quick actions only (Focus, Mute, Settings - sharing the
   global shortcut handlers), since the rail already switches sections and the
