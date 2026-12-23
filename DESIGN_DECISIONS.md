@@ -295,3 +295,56 @@ Ambiguous choices in this project and why they went the way they did.
 - **Text scale scales tokens, not selectors.** A `.di-sheet .sx-rowbody b`
   font-size rule out-specified tile-specific sizes and shifted baselines; the
   fix scopes `--fs-*` overrides to `.di-sheet` instead.
+
+## Settings composite-control layer (2026-12-23, phase A)
+- **Goal.** Reduce redundant per-toggle scanning in the settings UI by adding a
+  composite/preset layer over genuine clusters. Composites are a presentation
+  layer only: they are NOT persisted, they never rename or remove a leaf, and
+  `settings.json` schema stays identical. The UI (future phase) can render one
+  composite control with a "Custom" expansion that reveals the underlying
+  leaves.
+- **Shape (registry).** `composite(id, label, presets, { leaves, description,
+  keywords })` returns a `{ kind: 'composite', id, label, presets, leaves,
+  description, keywords }` entry. Each preset is
+  `{ value, label, sets: { '<leafId>': <value>, ... } }` and `sets` keys are
+  exactly the composite's `leaves` set. Composites live in a per-card/section
+  `composites` array and are exported as a flat `COMPOSITES` list; they are NOT
+  placed in the leaf `settings` arrays (so existing leaf-coverage tests and the
+  500-leaf audit remain exact).
+- **Active preset derivation (pure).** `resolveComposite(composite, source)`
+  returns the matching preset `value`, or `'custom'` when no preset matches.
+  `source` is either a flat map keyed by leaf id or a nested settings object
+  (resolved by dotted path) so it works with both `DEFAULTS` and a live store
+  snapshot. A preset matches when every leaf's current value strictly equals
+  its `sets` value. This is deterministic and makes "deriving the preset from
+  default values yields a valid preset or 'Custom'" testable.
+- **No leaf overlap.** No leaf is written by two composites. This keeps preset
+  application unambiguous (a single control owns a leaf's preset meaning).
+  Clusters were chosen so each leaf belongs to one concept.
+- **Count.** 14 composites total (within the 10-20 target), one per genuine
+  cluster. They do not add/rename DEFAULTS leaves; the audit's "500 leaves
+  resolving" stays unchanged.
+
+Cluster table (composite -> leaves -> presets):
+
+| composite id | label | leaves (written) | presets (value: effect) |
+|---|---|---|---|
+| sections.common.densityPreset | Section density | sections.common.density, sections.common.gap, sections.common.textScale, sections.common.radius | comfortable: comfortable/8/100/24 (shipped); compact: compact/4/92/16; roomy: comfortable/14/108/28 |
+| sections.notif.display | Notification display | sections.notif.showBody, sections.notif.showMeta, sections.notif.showActions, sections.notif.showUnreadDot | full: all on; minimal: body+meta on, actions+unread dot off; titles: body/meta/actions off, unread dot on |
+| sections.media.display | Media card content | sections.media.showArt, sections.media.showArtist, sections.media.showTimeline, sections.media.showTransport, sections.media.showKicker | full: all on; compact: art+kicker off, rest on; essential: art+artist+transport on, timeline+kicker off |
+| sections.sys.display | System rows | sections.sys.showBattery, sections.sys.showWifi, sections.sys.showVpn, sections.sys.showSysmon, sections.sys.showMeter | full: all on; essential: battery+wifi+meter on, vpn+sysmon off; minimal: battery+wifi on, rest off |
+| sections.agenda.display | Agenda display | sections.agenda.showHero, sections.agenda.showDay, sections.agenda.hidePast | full: hero+day+hidePast on; simple: hero off, day+hidePast on; all: hero+day on, hidePast off |
+| sections.bt.display | Bluetooth details | sections.bt.showHero, sections.bt.showBattery, sections.bt.showSignal, sections.bt.showDetails | full: all on; compact: hero+battery on, signal+details off; minimal: hero/signal/details off, battery on |
+| sections.sto.display | Storage display | sections.sto.showAggregate, sections.sto.showDevices, sections.sto.showMount, sections.sto.showActivity | full: all on; summary: aggregate on, rest off; devices: aggregate+devices on, mount+activity off |
+| sections.xf.display | Transfer details | sections.xf.showOverflow, sections.xf.showProgress, sections.xf.showCancel | full: all on; minimal: overflow+cancel off, progress on |
+| sections.priv.display | Privacy details | sections.priv.showHero, sections.priv.showSource, sections.priv.showDuration, sections.priv.showIcons | full: all on; compact: hero+source+icons on, duration off; minimal: hero/duration/icons off, source on |
+| sections.focus.display | Focus display | sections.focus.showPresets, sections.focus.showProgress, sections.focus.showHeld, sections.focus.bigDisplay | full: all on; minimal: bigDisplay on, rest off |
+| sections.clip.display | Clipboard details | sections.clip.showChars, sections.clip.showTime, sections.clip.mono | full: all on; minimal: all off; text: mono on, chars+time off |
+| pill.look.content | Pill content | pill.look.showDate, pill.look.seconds, pill.look.dateUppercase, pill.look.monoClock | default: date on, rest off (shipped); detailed: date+seconds on, rest off; minimal: all off |
+| pill.faces.content | Face content | pill.faces.showDateFull, pill.faces.showDateMinimal, pill.faces.showMediaTitle, pill.faces.showMediaArtist, pill.faces.showMediaProgress, pill.faces.showMediaArt | full: dateFull+all media on, dateMinimal off; minimal: media title only; media: all media on, both date flags off |
+| system.display | System details shown | system.showKernel, system.showUptime, system.showLoad, system.showTemp, system.showSwap, system.showNetSpeed | default: matches shipped defaults (load off, rest on); full: all on; minimal: uptime on, rest off |
+
+- **Derivation note.** Each cluster's "default/full" preset is chosen so the
+  shipped DEFAULTS resolve to a named preset (not 'custom') wherever the
+  defaults form a coherent bundle; where defaults are intentionally mixed the
+  "default" preset mirrors them exactly. Verified by tests.

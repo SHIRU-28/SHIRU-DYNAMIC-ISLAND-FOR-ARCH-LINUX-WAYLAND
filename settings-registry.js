@@ -42,16 +42,60 @@ const color = (id, label, def, extra = {}) => make(id, label, 'color', def, extr
 const text = (id, label, def, extra = {}) => make(id, label, 'text', def, extra);
 const keybind = (id, label, def, extra = {}) => make(id, label, 'keybind', def, extra);
 
+// A composite is a presentation-layer preset over a cluster of existing leaf
+// settings. It is NOT persisted and never renames/removes a leaf: applying a
+// preset writes its `sets` values into the existing leaf keys. The active
+// preset is derived from current leaf values (see resolveComposite); when no
+// preset matches the state is 'custom'.
+function composite(id, label, presets, extra = {}) {
+  return {
+    id,
+    label,
+    kind: 'composite',
+    presets: (presets || []).map((p) => ({ value: p.value, label: p.label, sets: { ...(p.sets || {}) } })),
+    leaves: [...(extra.leaves || [])],
+    description: extra.description || '',
+    keywords: extra.keywords || '',
+  };
+}
+
+// Resolve a dotted leaf id against a nested settings object.
+function leafAt(source, id) {
+  return String(id).split('.').reduce((o, k) => (o !== null && o !== undefined && typeof o === 'object' ? o[k] : undefined), source);
+}
+
+// Derive the active preset value for a composite from a settings source.
+// `source` may be a nested settings object (DEFAULTS / store snapshot) or a
+// flat map keyed by leaf id. Returns the matching preset value, or 'custom'.
+function resolveComposite(entry, source) {
+  if (!entry || !Array.isArray(entry.presets)) return 'custom';
+  const read = (id) => {
+    if (source && Object.prototype.hasOwnProperty.call(source, id)) return source[id];
+    return leafAt(source, id);
+  };
+  for (const preset of entry.presets) {
+    const sets = preset && preset.sets ? preset.sets : {};
+    const keys = Object.keys(sets);
+    if (keys.length === 0) continue;
+    const match = keys.every((k) => Object.is(read(k), sets[k]));
+    if (match) return preset.value;
+  }
+  return 'custom';
+}
+
 // A named card of controls; section() collects the card titles as the
-// section's groups order and stamps section/group onto every entry.
-function card(title, settings) {
-  return { title, settings };
+// section's groups order and stamps section/group onto every entry. An
+// optional third argument carries composites (presentation presets) for the
+// card - they are collected separately from leaf settings.
+function card(title, settings, composites = []) {
+  return { title, settings, composites };
 }
 function section(id, label, icon, description, cards) {
   return {
     id, label, icon, description,
     groups: cards.map((c) => c.title),
     settings: cards.flatMap((c) => c.settings.map((s) => ({ ...s, section: id, group: c.title }))),
+    composites: cards.flatMap((c) => (c.composites || []).map((s) => ({ ...s, section: id, group: c.title }))),
   };
 }
 
@@ -177,6 +221,12 @@ const SECTIONS = [
       toggle('pill.look.monoIcons', 'Monospace icons', false, { description: 'Monospace icons on or off', keywords: 'pill look monoIcons monospace icons' }),
       toggle('pill.look.pinOnHover', 'Keep open on hover', true, { description: 'Do not auto-hide while the pointer is over the pill', keywords: 'pill look pinOnHover keep open on hover' }),
       toggle('pill.look.hoverReveal', 'Reveal on hover', false, { description: 'Reveal the indicator icons only while hovered', keywords: 'pill look hoverReveal reveal on hover' }),
+    ], [
+      composite('pill.look.content', 'Pill content', [
+        { value: 'default', label: 'Default', sets: { 'pill.look.showDate': true, 'pill.look.seconds': false, 'pill.look.dateUppercase': false, 'pill.look.monoClock': false } },
+        { value: 'detailed', label: 'Detailed', sets: { 'pill.look.showDate': true, 'pill.look.seconds': true, 'pill.look.dateUppercase': false, 'pill.look.monoClock': false } },
+        { value: 'minimal', label: 'Minimal', sets: { 'pill.look.showDate': false, 'pill.look.seconds': false, 'pill.look.dateUppercase': false, 'pill.look.monoClock': false } },
+      ], { leaves: ['pill.look.showDate', 'pill.look.seconds', 'pill.look.dateUppercase', 'pill.look.monoClock'], description: 'Sets clock/date content on the pill (date, seconds, uppercase, monospace clock).', keywords: 'pill look content date seconds uppercase mono clock preset' }),
     ]),
     card('Colours', [
       select('pill.look.clockTone', 'Clock tone', 'default', [{ value: 'default', label: 'Default' }, { value: 'dim', label: 'Dim' }, { value: 'accent', label: 'Accent' }], { description: 'Colour treatment of the clock and date text', keywords: 'pill look clockTone clock tone' }),
@@ -208,6 +258,12 @@ const SECTIONS = [
       toggle('pill.faces.showMediaArtist', 'Show media artist', true, { description: 'Show media artist on or off', keywords: 'pill faces showMediaArtist show media artist' }),
       toggle('pill.faces.showMediaProgress', 'Show media progress', true, { description: 'Show media progress on or off', keywords: 'pill faces showMediaProgress show media progress' }),
       toggle('pill.faces.showMediaArt', 'Show media art', true, { description: 'Show media art on or off', keywords: 'pill faces showMediaArt show media art' }),
+    ], [
+      composite('pill.faces.content', 'Face content', [
+        { value: 'full', label: 'Full', sets: { 'pill.faces.showDateFull': true, 'pill.faces.showDateMinimal': false, 'pill.faces.showMediaTitle': true, 'pill.faces.showMediaArtist': true, 'pill.faces.showMediaProgress': true, 'pill.faces.showMediaArt': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'pill.faces.showDateFull': false, 'pill.faces.showDateMinimal': false, 'pill.faces.showMediaTitle': true, 'pill.faces.showMediaArtist': false, 'pill.faces.showMediaProgress': false, 'pill.faces.showMediaArt': false } },
+        { value: 'media', label: 'Media only', sets: { 'pill.faces.showDateFull': false, 'pill.faces.showDateMinimal': false, 'pill.faces.showMediaTitle': true, 'pill.faces.showMediaArtist': true, 'pill.faces.showMediaProgress': true, 'pill.faces.showMediaArt': true } },
+      ], { leaves: ['pill.faces.showDateFull', 'pill.faces.showDateMinimal', 'pill.faces.showMediaTitle', 'pill.faces.showMediaArtist', 'pill.faces.showMediaProgress', 'pill.faces.showMediaArt'], description: 'Sets which date/media elements are shown on pill faces.', keywords: 'pill faces content date media title artist progress art preset' }),
     ]),
     card('Faces', [
       slider('pill.faces.mediaPriority', 'Media priority', 0, 0, 3, { description: 'Media priority', step: 1, keywords: 'pill faces mediaPriority media priority' }),
@@ -566,6 +622,12 @@ const SECTIONS = [
       toggle('system.showNetSpeed', 'Show net speed', true, { description: 'Show net speed on or off', keywords: 'system showNetSpeed show net speed' }),
       select('system.tempUnit', 'Temperature unit', 'C', [{ value: 'C', label: 'Celsius' }, { value: 'F', label: 'Fahrenheit' }], { description: 'Celsius or Fahrenheit for temperature readings', keywords: 'system tempUnit temperature unit' }),
       select('system.netUnit', 'Network unit', 'auto', [{ value: 'auto', label: 'Auto' }, { value: 'B', label: 'Bytes' }, { value: 'kB', label: 'Kilobytes' }, { value: 'MB', label: 'Megabytes' }], { description: 'Unit used for network speed (auto adapts)', keywords: 'system netUnit network unit' }),
+    ], [
+      composite('system.display', 'System details shown', [
+        { value: 'default', label: 'Default', sets: { 'system.showKernel': true, 'system.showUptime': true, 'system.showLoad': false, 'system.showTemp': true, 'system.showSwap': true, 'system.showNetSpeed': true } },
+        { value: 'full', label: 'Full', sets: { 'system.showKernel': true, 'system.showUptime': true, 'system.showLoad': true, 'system.showTemp': true, 'system.showSwap': true, 'system.showNetSpeed': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'system.showKernel': false, 'system.showUptime': true, 'system.showLoad': false, 'system.showTemp': false, 'system.showSwap': false, 'system.showNetSpeed': false } },
+      ], { leaves: ['system.showKernel', 'system.showUptime', 'system.showLoad', 'system.showTemp', 'system.showSwap', 'system.showNetSpeed'], description: 'Sets which system detail rows are shown (kernel, uptime, load, temp, swap, net speed).', keywords: 'system display details kernel uptime load temp swap net speed preset' }),
     ]),
     card('Calendar', [
       text('calendar.icsPath', 'Calendar file (.ics)', '', { description: 'Local .ics file for the agenda card (empty = not configured)', keywords: 'calendar agenda ics file path' }),
@@ -685,6 +747,12 @@ const SECTIONS = [
       toggle('sections.common.dividers', 'Row dividers', false, { description: 'Separate stacked rows with a hairline', keywords: 'sections common dividers' }),
       select('sections.common.chipStyle', 'Chip style', 'soft', [{ value: 'soft', label: 'Soft' }, { value: 'outline', label: 'Outline' }, { value: 'solid', label: 'Solid' }], { description: 'Surface style of the status chips', keywords: 'sections common chipStyle' }),
       select('sections.common.motion', 'Section motion', 'full', [{ value: 'full', label: 'Full' }, { value: 'subtle', label: 'Subtle' }, { value: 'off', label: 'Off' }], { description: 'How much the section bodies animate', keywords: 'sections common motion' }),
+    ], [
+      composite('sections.common.densityPreset', 'Section density', [
+        { value: 'comfortable', label: 'Comfortable', sets: { 'sections.common.density': 'comfortable', 'sections.common.gap': 8, 'sections.common.textScale': 100, 'sections.common.radius': 24 } },
+        { value: 'compact', label: 'Compact', sets: { 'sections.common.density': 'compact', 'sections.common.gap': 4, 'sections.common.textScale': 92, 'sections.common.radius': 16 } },
+        { value: 'roomy', label: 'Roomy', sets: { 'sections.common.density': 'comfortable', 'sections.common.gap': 14, 'sections.common.textScale': 108, 'sections.common.radius': 28 } },
+      ], { leaves: ['sections.common.density', 'sections.common.gap', 'sections.common.textScale', 'sections.common.radius'], description: 'Sets section spacing density, gap, text scale and corner radius together.', keywords: 'sections common density spacing radius text scale preset' }),
     ]),
     card('Overview', [
       toggle('sections.overview.showMedia', 'Media card', true, { description: 'Now playing in the Overview hero', keywords: 'sections overview showMedia' }),
@@ -700,6 +768,12 @@ const SECTIONS = [
       toggle('sections.media.showTimeline', 'Progress timeline', true, { description: 'Elapsed, progress and duration', keywords: 'sections media showTimeline' }),
       toggle('sections.media.showTransport', 'Transport controls', true, { description: 'Previous, play/pause and next', keywords: 'sections media showTransport' }),
       toggle('sections.media.showKicker', 'Now playing label', true, { description: 'Small Now playing eyebrow', keywords: 'sections media showKicker' }),
+    ], [
+      composite('sections.media.display', 'Media card content', [
+        { value: 'full', label: 'Full', sets: { 'sections.media.showArt': true, 'sections.media.showArtist': true, 'sections.media.showTimeline': true, 'sections.media.showTransport': true, 'sections.media.showKicker': true } },
+        { value: 'compact', label: 'Compact', sets: { 'sections.media.showArt': false, 'sections.media.showArtist': true, 'sections.media.showTimeline': true, 'sections.media.showTransport': true, 'sections.media.showKicker': false } },
+        { value: 'essential', label: 'Essential', sets: { 'sections.media.showArt': true, 'sections.media.showArtist': true, 'sections.media.showTimeline': false, 'sections.media.showTransport': true, 'sections.media.showKicker': false } },
+      ], { leaves: ['sections.media.showArt', 'sections.media.showArtist', 'sections.media.showTimeline', 'sections.media.showTransport', 'sections.media.showKicker'], description: 'Chooses which parts of the media card are shown (art, artist, timeline, transport, kicker).', keywords: 'sections media display content art artist timeline transport kicker preset' }),
     ]),
     card('Notifications', [
       toggle('sections.notif.groupRuns', 'Group by app', true, { description: 'Consecutive notifications from one app share a group', keywords: 'sections notif groupRuns' }),
@@ -708,6 +782,12 @@ const SECTIONS = [
       toggle('sections.notif.showUnreadDot', 'Unread dot', true, { description: 'Mark the newest unread notification', keywords: 'sections notif showUnreadDot' }),
       toggle('sections.notif.showMeta', 'App and time line', true, { description: 'App name and relative time above the title', keywords: 'sections notif showMeta' }),
       slider('sections.notif.maxItems', 'Rows shown', 0, 0, 20, { description: 'Maximum notifications listed (0 = all)', step: 1, keywords: 'sections notif maxItems' }),
+    ], [
+      composite('sections.notif.display', 'Notification display', [
+        { value: 'full', label: 'Full', sets: { 'sections.notif.showBody': true, 'sections.notif.showMeta': true, 'sections.notif.showActions': true, 'sections.notif.showUnreadDot': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'sections.notif.showBody': true, 'sections.notif.showMeta': true, 'sections.notif.showActions': false, 'sections.notif.showUnreadDot': false } },
+        { value: 'titles', label: 'Titles only', sets: { 'sections.notif.showBody': false, 'sections.notif.showMeta': false, 'sections.notif.showActions': false, 'sections.notif.showUnreadDot': true } },
+      ], { leaves: ['sections.notif.showBody', 'sections.notif.showMeta', 'sections.notif.showActions', 'sections.notif.showUnreadDot'], description: 'Sets which notification parts are visible (body, meta line, actions, unread dot).', keywords: 'sections notifications display body meta actions unread dot preset' }),
     ]),
     card('Agenda', [
       slider('sections.agenda.maxEvents', 'Events shown', 6, 1, 10, { description: 'Maximum events listed', step: 1, keywords: 'sections agenda maxEvents' }),
@@ -715,6 +795,12 @@ const SECTIONS = [
       toggle('sections.agenda.showHero', 'Next-event hero', true, { description: 'Highlight the next event on its own card', keywords: 'sections agenda showHero' }),
       toggle('sections.agenda.showDay', 'Day labels', true, { description: 'Show the weekday or date next to the time', keywords: 'sections agenda showDay' }),
       toggle('sections.agenda.clock24', '24-hour times', false, { description: 'Show 18:00 instead of 6:00 PM', keywords: 'sections agenda clock24' }),
+    ], [
+      composite('sections.agenda.display', 'Agenda display', [
+        { value: 'full', label: 'Full', sets: { 'sections.agenda.showHero': true, 'sections.agenda.showDay': true, 'sections.agenda.hidePast': true } },
+        { value: 'simple', label: 'Simple', sets: { 'sections.agenda.showHero': false, 'sections.agenda.showDay': true, 'sections.agenda.hidePast': true } },
+        { value: 'all', label: 'Show all', sets: { 'sections.agenda.showHero': true, 'sections.agenda.showDay': true, 'sections.agenda.hidePast': false } },
+      ], { leaves: ['sections.agenda.showHero', 'sections.agenda.showDay', 'sections.agenda.hidePast'], description: 'Sets agenda hero, day labels and whether past events are hidden.', keywords: 'sections agenda display hero day past preset' }),
     ]),
     card('Bluetooth', [
       toggle('sections.bt.showHero', 'Adapter summary', true, { description: 'Connected and paired counts at the top', keywords: 'sections bt showHero' }),
@@ -722,6 +808,12 @@ const SECTIONS = [
       toggle('sections.bt.showBattery', 'Battery levels', true, { description: 'Battery in device rows and details', keywords: 'sections bt showBattery' }),
       toggle('sections.bt.showSignal', 'Signal strength', true, { description: 'RSSI in the expanded device details', keywords: 'sections bt showSignal' }),
       toggle('sections.bt.showDetails', 'Device details', true, { description: 'Expandable per-device detail block', keywords: 'sections bt showDetails' }),
+    ], [
+      composite('sections.bt.display', 'Bluetooth details', [
+        { value: 'full', label: 'Full', sets: { 'sections.bt.showHero': true, 'sections.bt.showBattery': true, 'sections.bt.showSignal': true, 'sections.bt.showDetails': true } },
+        { value: 'compact', label: 'Compact', sets: { 'sections.bt.showHero': true, 'sections.bt.showBattery': true, 'sections.bt.showSignal': false, 'sections.bt.showDetails': false } },
+        { value: 'minimal', label: 'Minimal', sets: { 'sections.bt.showHero': false, 'sections.bt.showBattery': true, 'sections.bt.showSignal': false, 'sections.bt.showDetails': false } },
+      ], { leaves: ['sections.bt.showHero', 'sections.bt.showBattery', 'sections.bt.showSignal', 'sections.bt.showDetails'], description: 'Sets which Bluetooth details are shown (summary, battery, signal, per-device details).', keywords: 'sections bluetooth display hero battery signal details preset' }),
     ]),
     card('System', [
       toggle('sections.sys.showBattery', 'Battery row', true, { description: 'Battery percentage, state and estimate', keywords: 'sections sys showBattery' }),
@@ -729,30 +821,58 @@ const SECTIONS = [
       toggle('sections.sys.showVpn', 'VPN name', true, { description: 'Name of the connected VPN, when one is up', keywords: 'sections sys showVpn' }),
       toggle('sections.sys.showSysmon', 'System monitor stats', true, { description: 'CPU, RAM and network speed when the widget is on', keywords: 'sections sys showSysmon' }),
       toggle('sections.sys.showMeter', 'Battery and signal meters', true, { description: 'Small bars next to the values', keywords: 'sections sys showMeter' }),
+    ], [
+      composite('sections.sys.display', 'System rows', [
+        { value: 'full', label: 'Full', sets: { 'sections.sys.showBattery': true, 'sections.sys.showWifi': true, 'sections.sys.showVpn': true, 'sections.sys.showSysmon': true, 'sections.sys.showMeter': true } },
+        { value: 'essential', label: 'Essential', sets: { 'sections.sys.showBattery': true, 'sections.sys.showWifi': true, 'sections.sys.showVpn': false, 'sections.sys.showSysmon': false, 'sections.sys.showMeter': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'sections.sys.showBattery': true, 'sections.sys.showWifi': true, 'sections.sys.showVpn': false, 'sections.sys.showSysmon': false, 'sections.sys.showMeter': false } },
+      ], { leaves: ['sections.sys.showBattery', 'sections.sys.showWifi', 'sections.sys.showVpn', 'sections.sys.showSysmon', 'sections.sys.showMeter'], description: 'Sets which system rows and meters are shown in the System section.', keywords: 'sections system display rows battery wifi vpn sysmon meter preset' }),
     ]),
     card('Storage', [
       toggle('sections.sto.showAggregate', 'Combined usage', true, { description: 'Free space and one bar across all volumes', keywords: 'sections sto showAggregate' }),
       toggle('sections.sto.showDevices', 'Volume rows', true, { description: 'One row per mounted volume', keywords: 'sections sto showDevices' }),
       toggle('sections.sto.showMount', 'Mount and device info', true, { description: 'Mount point, device type and disk name', keywords: 'sections sto showMount' }),
       toggle('sections.sto.showActivity', 'Activity dot', true, { description: 'Pulse while a volume is busy', keywords: 'sections sto showActivity' }),
+    ], [
+      composite('sections.sto.display', 'Storage display', [
+        { value: 'full', label: 'Full', sets: { 'sections.sto.showAggregate': true, 'sections.sto.showDevices': true, 'sections.sto.showMount': true, 'sections.sto.showActivity': true } },
+        { value: 'summary', label: 'Summary', sets: { 'sections.sto.showAggregate': true, 'sections.sto.showDevices': false, 'sections.sto.showMount': false, 'sections.sto.showActivity': false } },
+        { value: 'devices', label: 'Devices', sets: { 'sections.sto.showAggregate': true, 'sections.sto.showDevices': true, 'sections.sto.showMount': false, 'sections.sto.showActivity': false } },
+      ], { leaves: ['sections.sto.showAggregate', 'sections.sto.showDevices', 'sections.sto.showMount', 'sections.sto.showActivity'], description: 'Sets which storage details are shown (aggregate, devices, mount info, activity).', keywords: 'sections storage display aggregate devices mount activity preset' }),
     ]),
     card('Transfers', [
       toggle('sections.xf.showOverflow', 'Other activity rows', true, { description: 'Compact rows for other pill activity', keywords: 'sections xf showOverflow' }),
       toggle('sections.xf.showProgress', 'Progress bars', true, { description: 'Per-transfer progress', keywords: 'sections xf showProgress' }),
       slider('sections.xf.maxRows', 'Transfer rows', 0, 0, 12, { description: 'Maximum transfers listed (0 = all)', step: 1, keywords: 'sections xf maxRows' }),
       toggle('sections.xf.showCancel', 'Cancel button', true, { description: 'Cancel a running job from its row', keywords: 'sections xf showCancel' }),
+    ], [
+      composite('sections.xf.display', 'Transfer details', [
+        { value: 'full', label: 'Full', sets: { 'sections.xf.showOverflow': true, 'sections.xf.showProgress': true, 'sections.xf.showCancel': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'sections.xf.showOverflow': false, 'sections.xf.showProgress': true, 'sections.xf.showCancel': false } },
+      ], { leaves: ['sections.xf.showOverflow', 'sections.xf.showProgress', 'sections.xf.showCancel'], description: 'Sets which transfer details are shown (overflow rows, progress bars, cancel button).', keywords: 'sections transfers display overflow progress cancel preset' }),
     ]),
     card('Privacy', [
       toggle('sections.priv.showHero', 'Active-source summary', true, { description: 'One line summarising active sources', keywords: 'sections priv showHero' }),
       toggle('sections.priv.showSource', 'Source names', true, { description: 'Which app is using the source', keywords: 'sections priv showSource' }),
       toggle('sections.priv.showDuration', 'Active duration', true, { description: 'How long the source has been active', keywords: 'sections priv showDuration' }),
       toggle('sections.priv.showIcons', 'Source icons', true, { description: 'Microphone, camera and screen glyphs', keywords: 'sections priv showIcons' }),
+    ], [
+      composite('sections.priv.display', 'Privacy details', [
+        { value: 'full', label: 'Full', sets: { 'sections.priv.showHero': true, 'sections.priv.showSource': true, 'sections.priv.showDuration': true, 'sections.priv.showIcons': true } },
+        { value: 'compact', label: 'Compact', sets: { 'sections.priv.showHero': true, 'sections.priv.showSource': true, 'sections.priv.showDuration': false, 'sections.priv.showIcons': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'sections.priv.showHero': false, 'sections.priv.showSource': true, 'sections.priv.showDuration': false, 'sections.priv.showIcons': false } },
+      ], { leaves: ['sections.priv.showHero', 'sections.priv.showSource', 'sections.priv.showDuration', 'sections.priv.showIcons'], description: 'Sets which privacy details are shown (summary, source names, duration, icons).', keywords: 'sections privacy display hero source duration icons preset' }),
     ]),
     card('Focus', [
       toggle('sections.focus.showPresets', 'Preset buttons', true, { description: '15, 25 and 50 minute starters', keywords: 'sections focus showPresets' }),
       toggle('sections.focus.showProgress', 'Session progress bar', true, { description: 'Progress through the running session', keywords: 'sections focus showProgress' }),
       toggle('sections.focus.showHeld', 'Held notifications', true, { description: 'Count of notifications held by focus', keywords: 'sections focus showHeld' }),
       toggle('sections.focus.bigDisplay', 'Large countdown', true, { description: 'Big remaining-time number', keywords: 'sections focus bigDisplay' }),
+    ], [
+      composite('sections.focus.display', 'Focus display', [
+        { value: 'full', label: 'Full', sets: { 'sections.focus.showPresets': true, 'sections.focus.showProgress': true, 'sections.focus.showHeld': true, 'sections.focus.bigDisplay': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'sections.focus.showPresets': false, 'sections.focus.showProgress': false, 'sections.focus.showHeld': false, 'sections.focus.bigDisplay': true } },
+      ], { leaves: ['sections.focus.showPresets', 'sections.focus.showProgress', 'sections.focus.showHeld', 'sections.focus.bigDisplay'], description: 'Sets which focus elements are shown (presets, progress, held count, big countdown).', keywords: 'sections focus display presets progress held countdown preset' }),
     ]),
     card('Clipboard', [
       slider('sections.clip.maxItems', 'Entries shown', 0, 0, 12, { description: 'Maximum clipboard entries listed (0 = all)', step: 1, keywords: 'sections clip maxItems' }),
@@ -760,6 +880,12 @@ const SECTIONS = [
       toggle('sections.clip.showTime', 'Copy time', true, { description: 'Relative time of each copy', keywords: 'sections clip showTime' }),
       toggle('sections.clip.mono', 'Monospace text', true, { description: 'Render copied text in a monospace face', keywords: 'sections clip mono' }),
       slider('sections.clip.clampLines', 'Text lines', 2, 1, 4, { description: 'Lines of copied text shown before ellipsis', step: 1, keywords: 'sections clip clampLines' }),
+    ], [
+      composite('sections.clip.display', 'Clipboard details', [
+        { value: 'full', label: 'Full', sets: { 'sections.clip.showChars': true, 'sections.clip.showTime': true, 'sections.clip.mono': true } },
+        { value: 'minimal', label: 'Minimal', sets: { 'sections.clip.showChars': false, 'sections.clip.showTime': false, 'sections.clip.mono': false } },
+        { value: 'text', label: 'Text only', sets: { 'sections.clip.showChars': false, 'sections.clip.showTime': false, 'sections.clip.mono': true } },
+      ], { leaves: ['sections.clip.showChars', 'sections.clip.showTime', 'sections.clip.mono'], description: 'Sets which clipboard metadata is shown (character count, copy time, monospace).', keywords: 'sections clipboard display chars time mono preset' }),
     ]),
     card('Appearance', [
       toggle('sections.set.showAccent', 'Accent group', true, { description: 'Accent swatches in the Appearance section', keywords: 'sections set showAccent' }),
@@ -770,7 +896,9 @@ const SECTIONS = [
   ]),
 ];
 
-const REGISTRY = { TYPES, SECTIONS };
+const COMPOSITES = SECTIONS.flatMap((sec) => (sec.composites || []).map((c) => ({ ...c, section: sec.id })));
+
+const REGISTRY = { TYPES, SECTIONS, COMPOSITES, resolveComposite };
 
 /* CommonJS for main/unit tests, a plain global for the settings window (it is
    loaded with a <script> tag there, where `module` does not exist). */

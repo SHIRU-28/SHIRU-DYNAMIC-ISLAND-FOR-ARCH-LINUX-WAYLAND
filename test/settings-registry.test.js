@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { DEFAULTS, SCHEMA, normalize } = require('../settings');
-const { TYPES, SECTIONS } = require('../settings-registry');
+const { TYPES, SECTIONS, COMPOSITES, resolveComposite } = require('../settings-registry');
 
 // Non-scalar DEFAULTS leaves that are custom editors in the window, not
 // registry controls: the rail order/visibility lists and the saved layouts.
@@ -186,4 +186,119 @@ test('normalize({}) gives each default back with the same type and range', () =>
     if (s.type === 'color' || s.type === 'text' || s.type === 'keybind') assert.strictEqual(typeof v, 'string', `${s.id} must normalize to a string`);
     if (s.type === 'select' && s.options) assert.ok(s.options.some((o) => String(o.value) === String(v)), `${s.id} normalized value is not an option`);
   }
+});
+
+const composites = Array.isArray(COMPOSITES) ? COMPOSITES : [];
+
+function leafDef(id) {
+  const hit = schemaHit(id);
+  if (!hit) return null;
+  const { spec, key } = hit;
+  if (spec.nums && spec.nums[key]) return { kind: 'num', range: spec.nums[key] };
+  if (spec.bools && spec.bools.includes(key)) return { kind: 'bool' };
+  if (spec.enums && spec.enums[key]) return { kind: 'enum', options: spec.enums[key] };
+  if (spec.colors && key in spec.colors) return { kind: 'color', named: spec.colors[key] || [] };
+  if (spec.texts && key in spec.texts) return { kind: 'text', max: spec.texts[key] };
+  return null;
+}
+
+function valueValidForLeaf(id, v) {
+  const def = leafDef(id);
+  const d = leaf(DEFAULTS, id);
+  if (!def) {
+    // sections.* leaves (and any other non-SCHEMA leaf) validate by default type.
+    if (typeof d === 'boolean') return typeof v === 'boolean';
+    if (typeof d === 'number') return typeof v === 'number' && Number.isFinite(v);
+    if (typeof d === 'string') return typeof v === 'string';
+    return false;
+  }
+  if (def.kind === 'bool') return typeof v === 'boolean';
+  if (def.kind === 'num') return typeof v === 'number' && Number.isFinite(v) && v >= def.range[0] && v <= def.range[1];
+  if (def.kind === 'enum') return typeof v === 'string' && def.options.includes(v);
+  if (def.kind === 'color') return v === '' || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) || (def.named || []).includes(v);
+  if (def.kind === 'text') return typeof v === 'string' && v.length <= def.max;
+  return false;
+}
+
+test('composites are a small, well-formed presentation layer (10-20)', () => {
+  assert.ok(composites.length >= 10 && composites.length <= 20, `expected 10-20 composites, got ${composites.length}`);
+  const ids = composites.map((c) => c.id);
+  assert.deepStrictEqual(ids, [...new Set(ids)], 'composite ids must be unique');
+  for (const c of composites) {
+    assert.strictEqual(c.kind, 'composite', `${c.id} kind`);
+    assert.ok(typeof c.label === 'string' && c.label.length > 0, `${c.id} label`);
+    assert.ok(typeof c.description === 'string' && c.description.length > 0, `${c.id} description`);
+    assert.ok(typeof c.keywords === 'string' && c.keywords.length > 0, `${c.id} keywords`);
+    assert.ok(Array.isArray(c.leaves) && c.leaves.length > 0, `${c.id} leaves`);
+    assert.ok(Array.isArray(c.presets) && c.presets.length >= 2, `${c.id} presets`);
+    assert.ok(typeof c.section === 'string' && c.section.length > 0, `${c.id} section`);
+    assert.ok(typeof c.group === 'string' && c.group.length > 0, `${c.id} group`);
+  }
+});
+
+test('every composite leaf exists in DEFAULTS and in the registry (no new schema)', () => {
+  const regIds = new Set(all.map((s) => s.id));
+  for (const c of composites) {
+    for (const id of c.leaves) {
+      assert.notStrictEqual(leaf(DEFAULTS, id), undefined, `${c.id} leaf ${id} missing from DEFAULTS`);
+      assert.ok(regIds.has(id), `${c.id} leaf ${id} missing from registry`);
+    }
+  }
+});
+
+test('composite presets only write declared leaves and values are valid', () => {
+  for (const c of composites) {
+    const leafSet = new Set(c.leaves);
+    assert.strictEqual(leafSet.size, c.leaves.length, `${c.id} declares duplicate leaves`);
+    const seen = new Set();
+    for (const p of c.presets) {
+      assert.ok(typeof p.value === 'string' && p.value.length > 0, `${c.id} preset value`);
+      assert.ok(typeof p.label === 'string' && p.label.length > 0, `${c.id} preset label`);
+      assert.ok(p.sets && typeof p.sets === 'object' && !Array.isArray(p.sets), `${c.id} preset ${p.value} sets`);
+      assert.ok(!seen.has(p.value), `${c.id} duplicate preset value ${p.value}`);
+      seen.add(p.value);
+      const keys = Object.keys(p.sets);
+      assert.deepStrictEqual(keys.sort(), [...c.leaves].sort(), `${c.id} preset ${p.value} must write exactly its leaves`);
+      for (const [k, v] of Object.entries(p.sets)) {
+        assert.ok(leafSet.has(k), `${c.id} preset ${p.value} writes undeclared leaf ${k}`);
+        assert.ok(valueValidForLeaf(k, v), `${c.id} preset ${p.value} has invalid value for ${k}: ${JSON.stringify(v)}`);
+      }
+    }
+  }
+});
+
+test('no leaf is written by two composites', () => {
+  const owner = new Map();
+  for (const c of composites) {
+    for (const id of c.leaves) {
+      assert.ok(!owner.has(id), `leaf ${id} is written by both ${owner.get(id)} and ${c.id}`);
+      owner.set(id, c.id);
+    }
+  }
+});
+
+test('resolveComposite derives a named preset or custom from defaults consistently', () => {
+  assert.strictEqual(typeof resolveComposite, 'function', 'resolveComposite exported');
+  for (const c of composites) {
+    const v = resolveComposite(c, DEFAULTS);
+    const names = c.presets.map((p) => p.value);
+    assert.ok(v === 'custom' || names.includes(v), `${c.id} resolved to unexpected value ${v}`);
+    // Consistent: resolving again yields the same answer.
+    assert.strictEqual(resolveComposite(c, DEFAULTS), v, `${c.id} resolution not stable`);
+  }
+  // Sanity: a known cluster resolves to its shipped default preset.
+  const byId = new Map(composites.map((c) => [c.id, c]));
+  const notif = byId.get('sections.notif.display');
+  assert.ok(notif, 'sections.notif.display exists');
+  assert.strictEqual(resolveComposite(notif, DEFAULTS), 'full');
+  const sys = byId.get('system.display');
+  assert.ok(sys, 'system.display exists');
+  assert.strictEqual(resolveComposite(sys, DEFAULTS), 'default');
+  // A mutated source that matches no preset resolves to custom.
+  const mutated = JSON.parse(JSON.stringify(DEFAULTS));
+  mutated.sections.notif.showBody = false;
+  mutated.sections.notif.showMeta = true;
+  mutated.sections.notif.showActions = true;
+  mutated.sections.notif.showUnreadDot = true;
+  assert.strictEqual(resolveComposite(notif, mutated), 'custom');
 });
