@@ -662,3 +662,25 @@ but the dropdown shell belongs to Parts 2-4 - the shell owner must wire them
 in setTableLook()/dock rendering or drop them. The Settings window preview
 map still references removed ids table.look.headerH/navGap (use
 table.headerH/navGap).
+
+## Integration review fixes (SubQ Savant follow-up, 2026-12-23)
+- settings-window: bound IPC listeners once in `loadBridge()` (guard flag) so
+  restoreBackup()/exitSafeMode() no longer register duplicate onSettingsChanged/
+  onLogLine/onStatusState handlers; made getRegistry() consumption real by
+  comparing bridge vs embedded section ids and warning on mismatch.
+- settings-window: restoreBackup() now requires a confirm() step before replacing
+  settings.
+- renderer: removed the duplicate "N more not shown" note in the xf section
+  (kept the single secLimitNote() copy).
+- renderer: hid the bluetooth device chevron when `sections.bt.showDetails` is
+  off (header toggle was already gated).
+- renderer: dropped identity prettyKey mappings (Max items/Chip style/Text scale)
+  and added px/% units to numeric section-option chips (radius/gap/artSize/textScale).
+- tests: pinned the settings-window nav count to exactly 13; derived
+  audit-customization GROUP_SECTIONS from the registry at runtime and assert every
+  group resolves to >=1 section.
+
+**Deferred (do not attempt here):** three copies of the option schema
+(renderer SECT_SCHEMA, settings-window registry-driven controls, settings-registry)
+need a shared schema module across renderer/settings/registry - bigger refactor,
+parked for a dedicated part.
