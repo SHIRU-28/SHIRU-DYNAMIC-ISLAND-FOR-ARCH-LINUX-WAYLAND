@@ -279,7 +279,7 @@ body.hc{--t2:rgba(255,255,255,.85);--t3:rgba(255,255,255,.7)}
 .hid .glow,.hid .dot,.hid .act.on,.hid .bdg,.hid .eq i,.hid .alb.on,.hid .tbar{animation-play-state:paused}
 #stw:not(.io) .scan{animation:none}
 .two #top{height:34px}#bot{height:44px}#bell{top:10px}#btw{top:10px}#stw{position:absolute;left:46px;top:10px}#setb{position:absolute;left:80px;top:10px}#clock{height:44px;max-width:calc(100% - 200px)}.two #clock{left:112px}#clock b{font-size:14px}
-#clock u{text-decoration:none;animation:cb 2.4s ease-in-out infinite}@keyframes cb{50%{opacity:.35}}.hid #clock u{animation-play-state:paused}
+#clock u{text-decoration:none;animation:cb 2.4s ease-in-out infinite}@keyframes cb{50%{opacity:.35}}.hid #clock u,.hid .dot,.hid .eq i,.hid .scan,.hid .act.on,.hid .bdg,.hid .wave,.hid .tbar{animation-play-state:paused}.hid #pill::after{animation-play-state:paused}
 .pl{height:24px;max-width:180px;border-radius:12px;background:#1F2937;box-shadow:inset 0 0 0 1px rgba(56,189,248,.45)}
 .pl .art{width:24px;height:24px}
 /* album art fills the hashed-color square; on load error the <img> removes itself */
@@ -1519,8 +1519,10 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
 const list0=()=>Object.keys(S.map).length;
 function refresh(){sync();chrome();scheduleHide();patchPanel()}
 /* QML: minute-boundary single-shot timer instead of 1s interval */
-setInterval(()=>{if(S.dnd&&S.muteUntil&&now()>=S.muteUntil)unmute();focusTick();liveTick();sync();chrome();
- if(!(window.shiru&&window.shiru.mediaCommand)&&S.media&&!S.media.playing&&now()-S.media.ps>C.PAUSE_HIDE)stopMedia();patchPanel()},1000);
+setInterval(()=>{if(S.dnd&&S.muteUntil&&now()>=S.muteUntil)unmute();focusTick();liveTick();
+ if(!(window.shiru&&window.shiru.mediaCommand)&&S.media&&!S.media.playing&&now()-S.media.ps>C.PAUSE_HIDE)stopMedia();
+ if((!S.vis||S.lock)&&!S.panel&&!S.banner)return;
+ sync();chrome();patchPanel()},1000);
 /* ===== NOTIFICATIONS ===== */
 let nid=0;const APPS=['Slack','Mail','Calendar','Messages','GitHub','Firefox'],TT=['Build passed','New message from Maya','Meeting in 10 minutes','Invoice ready for review','Weekly summary: 14 pull requests merged and 3 awaiting your review'],BB=['All 128 checks completed successfully on <b>main</b>.','Are we still on for the demo this afternoon? I can move it later if that helps with your schedule.','Room 4B. Bring the updated deck and the latest Q4 numbers.','Your statement for December is available to download.'];
 function N(o={}){const n={id:o.id||++nid,app:o.app||pick(APPS),title:strip(o.title||pick(TT)),body:strip(o.body||pick(BB)),u:o.u||'normal',acts:Array.isArray(o.actions)?o.actions:(o.actions?[{id:'reply',label:'Reply'},{id:'read',label:'Mark read'}]:[]),hasDefaultAction:!!o.hasDefaultAction,t:now(),count:1};
@@ -2056,7 +2058,7 @@ function handleShortcut(msg){const a=msg&&msg.action;
  else if(a==='focus'){if(S.timer){S.timer=null;refresh();toast('Focus session ended')}else{startFocus(25*60);toast('Focus: 25 minutes')}}}
 function startFocus(sec){S.timer={end:now()+sec*1e3,tot:sec*1e3,held:0};refresh()}
 /* Focus mode: banners are held (critical still breaks through); a summary notification fires at the end */
-function focusTick(){if(!S.timer)return;if(now()>=S.timer.end){const h=S.timer.held;S.timer=null;N({app:'Focus',title:'Focus session complete',body:h?h+' notification'+(h>1?'s were':' was')+' held while you focused.':'Nice work. Take a short break.'})}else sync()}
+function focusTick(){if(!S.timer)return;if(now()>=S.timer.end){const h=S.timer.held;S.timer=null;N({app:'Focus',title:'Focus session complete',body:h?h+' notification'+(h>1?'s were':' was')+' held while you focused.':'Nice work. Take a short break.'})}}
 const bc=x=>x<=20?'#EF4444':x<=50?'#38BDF8':'#00D100',TI={earbuds:'ear',headphones:'head',mouse:'mouse',keyboard:'kbd',speaker:'spk',gamepad:'pad'};
 const bar=(x,l)=>`<div class="bt1"><b>${x}%</b><div class="prog"><i style="width:${x}%;background:${bc(x)}"></i></div><span class="dim">${l}</span></div>`;
 const ago=t=>{const m=(now()-t)/6e4|0;return m<1?'just now':m<60?m+' min':(m/60|0)+'h '+m%60+'m'};
@@ -2099,6 +2101,7 @@ const pill=$('#pill');
 function syncGlow(){
   const g=document.querySelector('.glow'),isl=document.getElementById('isl');
   if(!g||!isl)return;
+  if(isl.classList.contains('hid'))return;
   const sheet=isl.querySelector('.di-sheet');
   const target=(isl.classList.contains('pn')||isl.classList.contains('tbl'))&&sheet?sheet:document.getElementById('pill');
   if(!target)return;
@@ -2115,11 +2118,11 @@ function syncGlow(){
 }
 /* jelly squash when the island changes shape (uses the independent 'scale' property so snap() is unaffected) */
 const _chrome=chrome;
-chrome=function(){_chrome();isl.classList.toggle('crit',!!(S.banner&&S.banner.u==='critical'));
+chrome=function(){_chrome();const crit=!!(S.banner&&S.banner.u==='critical');if(isl.classList.contains('crit')!==crit)isl.classList.toggle('crit',crit);
  const k=[S.vis&&!S.lock,!!S.panel,!!S.banner,!!(list0()||anyPv()),S.longDate].join();
  if(S._sq===undefined){S._sq=k;syncGlow();return}
- if(k!==S._sq){const was=S._sq.startsWith('true');S._sq=k;if(was&&S.vis&&!S.rm&&pill.animate)pill.animate([{scale:'1 1'},{scale:'1.03 .965',offset:.3},{scale:'.992 1.014',offset:.62},{scale:'1 1'}],{duration:560,easing:'ease-out'})}
- syncGlow();};
+ if(k!==S._sq){const was=S._sq.startsWith('true');S._sq=k;if(was&&S.vis&&!S.rm&&pill.animate)pill.animate([{scale:'1 1'},{scale:'1.03 .965',offset:.3},{scale:'.992 1.014',offset:.62},{scale:'1 1'}],{duration:560,easing:'ease-out'});syncGlow();return}
+ if(S.panel)syncGlow();};
 /* shockwave ring on each arrival */
 const _flash=flash;
 flash=function(){_flash();if(S.rm)return;const w=document.createElement('s');w.className='wave';isl.appendChild(w);setTimeout(()=>w.remove(),950)};
@@ -2135,7 +2138,7 @@ const ORD=['table','notif','sto','media','xf','priv','sys','set','bt'];
 const _tp=togglePanel;
 togglePanel=function(n,tr,hl){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr,hl)};
 const _rp=renderPanel;
-renderPanel=function(first,switching){const old=switching&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('psw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,switching);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)};syncGlow();requestAnimationFrame(syncGlow)};
+renderPanel=function(first,switching){const old=switching&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('psw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,switching);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)};syncGlow();requestAnimationFrame(()=>{if(S.panel)syncGlow()})};
 chrome();
 
 /* ===== 4E-1.9-PRE B4: #isl width morph runs on the compositor (transform, no width transition) ===== */
@@ -2397,8 +2400,8 @@ chrome = function () {
   new MutationObserver(scheduleReport).observe(isl, { attributes: true, attributeFilter: ['class', 'style'], childList: true, subtree: true });
   // And on strip (hidden/visible toggle not needed but cheap)
   new MutationObserver(scheduleReport).observe(strip, { attributes: true, attributeFilter: ['class', 'style'] });
-  // Poll every 200ms as a safety net (resizes, animations that don't flip class)
-  setInterval(scheduleReport, 200);
+  // Poll as a safety net (resizes, animations that don't flip class). Skip when hidden with no toast.
+  setInterval(() => { if(!isl.classList.contains('hid') || document.querySelector('#toast #undo')) scheduleReport(); }, 400);
   // Fire once on load
   scheduleReport();
 })();
