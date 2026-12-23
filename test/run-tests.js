@@ -1990,8 +1990,9 @@ async function main() {
       await sleep(450);
       const isl = document.getElementById('isl');
       // 2) hide
-      S.vis = false; refresh(); chrome();
+      S.vis = false; refresh();
       await sleep(450);
+      const hidByRefresh = isl.classList.contains('hid');
       // 3) change state while hidden (makes capsule geometry differ) WITHOUT syncGlow
       S.pv.mic = Date.now();
       // 4) reveal (no manual syncGlow) - transitionend handler must resync after transform transition
@@ -2010,7 +2011,7 @@ async function main() {
       // cleanup
       S.pv.mic = 0; S.vis = true; S._sq = undefined; S._ch = '';
       refresh(); chrome();
-      return { target: target.classList.contains('di-sheet') ? 'sheet' : 'pill', gi, top, left, right, bottom, capW: +tr.width.toFixed(2), glowW: +g.width.toFixed(2) };
+      return { hidByRefresh, target: target.classList.contains('di-sheet') ? 'sheet' : 'pill', gi, top, left, right, bottom, capW: +tr.width.toFixed(2), glowW: +g.width.toFixed(2) };
     } finally {
       if (freeze) freeze.sheet.disabled = prev;
     }
@@ -2020,7 +2021,7 @@ async function main() {
     const gi = Number.isFinite(f.gi) ? f.gi : 0;
     const even = Math.abs(f.top - gi) < 1.5 && Math.abs(f.left - gi) < 1.5 && Math.abs(f.right - gi) < 1.5 && Math.abs(f.bottom - gi) < 1.5;
     check('reveal transition resyncs glow to capsule without manual syncGlow',
-      even && f.capW > 0 && f.glowW > 0,
+      f.hidByRefresh === true && even && f.capW > 0 && f.glowW > 0,
       JSON.stringify(f));
   }
 

@@ -342,7 +342,7 @@ body:has(#isl.hid) #strip i em b{will-change:transform}
 
 /* dropdown open: the frame/rail reveals in place (opacity + scale + a nudge, never layout) */
 #pnl.on .pw:not(.noanim):not(.psw){animation:dropdownIn var(--m-base) var(--e-enter) both}
-@keyframes dropdownIn{from{opacity:0;transform:translateY(-6px) scale(.985)}}
+@keyframes dropdownIn{from{transform:translateY(-6px) scale(.985)}}/* transform-only: an opacity fade would expose the glow/desktop behind the opaque sheet */
 .pw,.bn{transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter)}
 .gr:not(.on) .pw,.gr:not(.on) .bn{opacity:0;transform:translateY(-8px) scale(.97)}/* fold-away close */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -463,8 +463,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 @keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @keyframes pin{from{opacity:0;transform:translateX(26px) scale(.7,.55)}}
 @keyframes pout{to{opacity:0;transform:scale(.72)}}
-@keyframes pwin{from{opacity:0;transform:translateX(calc(var(--dir,1)*16px))}}
-}
+@keyframes pwin{from{transform:translateX(calc(var(--dir,1)*16px))}}
 @keyframes rcin{from{opacity:0;transform:translateY(8px)}}
 @keyframes ckin{from{opacity:0;transform:translateY(7px)}}
 .hid #inner{filter:none}#inner{transition:opacity .3s}.pl:hover{filter:none}
@@ -1521,7 +1520,7 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
  const btH=ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':'');if(S._btH!==btH){S._btH=btH;html($('#btb'),btH)}
  ringUpdate()}
 const list0=()=>Object.keys(S.map).length;
-function refresh(){const hidden=(!S.vis||S.lock)&&!S.panel&&!S.banner;if(hidden){scheduleHide();return}sync();chrome();scheduleHide();patchPanel()}
+function refresh(){const hidden=(!S.vis||S.lock)&&!S.panel&&!S.banner;if(hidden){chrome();scheduleHide();return}sync();chrome();scheduleHide();patchPanel()}
 /* QML: minute-boundary single-shot timer instead of 1s interval */
 setInterval(()=>{if(S.dnd&&S.muteUntil&&now()>=S.muteUntil)unmute();focusTick();liveTick();
  if(!(window.shiru&&window.shiru.mediaCommand)&&S.media&&!S.media.playing&&now()-S.media.ps>C.PAUSE_HIDE)stopMedia();
@@ -1926,7 +1925,7 @@ function renderPanel(first,switching){if(!S.panel)return;const T={...SHELL_DEFAU
     The grid row (.gr) handles open/close; panel-to-panel size changes snap while content fades in. */
  if(!S.rm&&(switching||!first)&&$('#pnl').classList.contains('on')){
    const h1=$('#inner').offsetHeight;
-   if(Math.abs(h1-h0)>4){const pnc=$('#pnc');if(pnc&&pnc.animate)pnc.animate([{opacity:.6,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(.22,1,.36,1)'})}
+   if(Math.abs(h1-h0)>4){const pnc=$('#pnc');if(pnc&&pnc.animate)pnc.animate([{transform:'translateY(6px)'},{transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(.22,1,.36,1)'})}
  }
  if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):a==='sk'?$(`#pnc input[data-sk="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}
  /* navAutoscroll last: the focus restore above may scroll the rail, so keep
@@ -2110,7 +2109,7 @@ refresh();setTimeout(()=>{S.vis=true;refresh()},400);
 const pill=$('#pill');
 /* glow tracks the visible capsule: the sheet when a panel is open, the pill otherwise.
    Positioned relative to #isl so it also works during the width morph (transforms). */
-function syncGlow(){
+function syncGlow(yOnly){
   const g=document.querySelector('.glow'),isl=document.getElementById('isl');
   if(!g||!isl)return;
   if(isl.classList.contains('hid'))return;
@@ -2122,12 +2121,21 @@ function syncGlow(){
   const giRaw=parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'));
   const gi=Number.isFinite(giRaw)?giRaw:0;
   const r=parseFloat(getComputedStyle(target).borderRadius)||22;
+  let top=tr.top,h=tr.height;
+  /* panel glow follows the visible fold (#pnc) instead of the raw sheet box, so it never bleeds below a collapsing/clipped sheet */
+  if(target!==document.getElementById('pill')){
+    const pnc=document.getElementById('pnc');
+    if(pnc){const pr=pnc.getBoundingClientRect();if(pr.height){h=Math.max(0,Math.min(tr.bottom,pr.bottom)-tr.top)}else{h=0}}
+  }
+  g.style.setProperty('--glow-top',(top-ir.top-gi)+'px');
+  g.style.setProperty('--glow-h',(h+gi*2)+'px');
+  if(yOnly)return;
   g.style.setProperty('--glow-left',(tr.left-ir.left-gi)+'px');
-  g.style.setProperty('--glow-top',(tr.top-ir.top-gi)+'px');
   g.style.setProperty('--glow-w',(tr.width+gi*2)+'px');
-  g.style.setProperty('--glow-h',(tr.height+gi*2)+'px');
   g.style.setProperty('--glow-r',(r+gi)+'px');
 }
+/* vertical-only resync while the sheet folds/unfolds (keeps the WAAPI width morph untouched) */
+if(window.ResizeObserver){try{const _gro=new ResizeObserver(()=>{try{syncGlow(true)}catch(_){}});_gro.observe(document.getElementById('pill'));const _pnc0=document.getElementById('pnc');if(_pnc0)_gro.observe(_pnc0)}catch(_){}}
 /* jelly squash when the island changes shape (uses the independent 'scale' property so snap() is unaffected) */
 const _chrome=chrome;
 chrome=function(){_chrome();const crit=!!(S.banner&&S.banner.u==='critical');if(isl.classList.contains('crit')!==crit)isl.classList.toggle('crit',crit);
