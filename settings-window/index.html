@@ -1611,6 +1611,7 @@ async function backupNow() {
 }
 async function restoreBackup(name) {
   if (!bridge || typeof bridge.restoreBackup !== 'function') { msgEl('backupmsg', 'Restore bridge unavailable.', 'err'); return; }
+  if (!confirm('Restore backup "' + name + '"? This will replace your current settings.')) return;
   try {
     const r = await bridge.restoreBackup(name);
     msgEl('backupmsg', 'Restored backup ' + name + (r && r.warnings && r.warnings.length ? ' (warnings: ' + r.warnings.join('; ') + ')' : '') + '.', 'ok');
@@ -1734,16 +1735,22 @@ function onSettingsChanged(s) {
   paint();
   if (dirty) status('Settings changed elsewhere - Apply or Cancel.', 'warn');
 }
+let bridgeListenersBound = false;
+let bridgeRegistryChecked = false;
 async function loadBridge() {
   if (!bridge) return;
-  // Consume getRegistry (Part 6): the window is registry-driven (rendered from
-  // SettingsRegistry.SECTIONS). The bridge confirms the live registry; the
-  // static merged registry is the same source and is already rendered.
-  if (typeof bridge.getRegistry === 'function') {
+  // Confirm the live bridge registry matches the embedded registry this window
+  // rendered from. A mismatch means the settings window and main are out of sync.
+  if (!bridgeRegistryChecked && typeof bridge.getRegistry === 'function') {
+    bridgeRegistryChecked = true;
     try {
       const reg = await bridge.getRegistry();
       if (reg && Array.isArray(reg.SECTIONS) && reg.SECTIONS.length) {
-        window.__registryFromBridge = reg;
+        const live = reg.SECTIONS.map((s) => s.id).join(',');
+        const embedded = (window.SettingsRegistry && Array.isArray(window.SettingsRegistry.SECTIONS) ? window.SettingsRegistry.SECTIONS : []).map((s) => s.id).join(',');
+        if (embedded && live !== embedded) {
+          status('Registry mismatch (bridge vs window): ' + live + ' != ' + embedded, 'warn');
+        }
       }
     } catch (_) {}
   }
@@ -1756,9 +1763,13 @@ async function loadBridge() {
       refreshExport();
     } catch (err) { status('Could not load settings: ' + cleanErr(err), 'err'); }
   }
-  if (typeof bridge.onSettingsChanged === 'function') bridge.onSettingsChanged(onSettingsChanged);
-  if (typeof bridge.onLogLine === 'function') bridge.onLogLine(pushLogLine);
-  if (typeof bridge.onStatusState === 'function') bridge.onStatusState((snap) => { renderStatus(snap); const msg = document.getElementById('statmsg'); if (msg) { msg.textContent = 'Live update ' + new Date().toLocaleTimeString() + '.'; msg.className = 'msg ok'; } });
+  // Bind IPC listeners once; loadBridge() is re-called after restore/exitSafeMode.
+  if (!bridgeListenersBound) {
+    bridgeListenersBound = true;
+    if (typeof bridge.onSettingsChanged === 'function') bridge.onSettingsChanged(onSettingsChanged);
+    if (typeof bridge.onLogLine === 'function') bridge.onLogLine(pushLogLine);
+    if (typeof bridge.onStatusState === 'function') bridge.onStatusState((snap) => { renderStatus(snap); const msg = document.getElementById('statmsg'); if (msg) { msg.textContent = 'Live update ' + new Date().toLocaleTimeString() + '.'; msg.className = 'msg ok'; } });
+  }
   refreshLogs();
   refreshStatus();
   refreshBackups();
