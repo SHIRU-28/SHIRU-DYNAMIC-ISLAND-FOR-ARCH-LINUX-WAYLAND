@@ -641,7 +641,7 @@ body.ick #bot .ib svg,body.ick #top .pl svg{scale:var(--icon-k,1);overflow:visib
 #isl.tbl #pill,#isl.pn #pill{background:transparent;box-shadow:none}
 #isl.pn .ring{display:none}
 #isl.pn .glow{opacity:calc(var(--glow-op)*.45)}
-.di-sheet{--t1:#FFFFFF;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.58);--surf0:#0C0C10;--surf1:#111114;--surf2:#17171C;--surf3:rgba(255,255,255,.14);--line1:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hi1:inset 0 1px 0 rgba(255,255,255,.07);--card-bg:#111114;--card-hover:#16161B;max-width:560px;margin:0 auto;border-radius:40px;background:linear-gradient(180deg,#040405,#0B0B0F 55%,#070709);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 32px 64px -24px rgba(0,0,0,.9);color:#fff;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
+.di-sheet{--t1:#FFFFFF;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.58);--surf0:#0C0C10;--surf1:#111114;--surf2:#17171C;--surf3:rgba(255,255,255,.14);--line1:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hi1:inset 0 1px 0 rgba(255,255,255,.07);--card-bg:#111114;--card-hover:#16161B;max-width:560px;margin:0 auto;border-radius:40px;background:linear-gradient(180deg,#040405,#0B0B0F 55%,#070709);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 6px 20px -10px rgba(0,0,0,.38);color:#fff;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
 body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-sheet .dim,.di-sheet .sx-kicker,.di-sheet .sx-meta{color:var(--t3)}
 .di-sheet .sx-sub{color:var(--t2)}
@@ -952,7 +952,7 @@ html[data-isl-animation="scale"] #isl{transition:opacity var(--revealD) var(--sp
    as before (the visual baselines prove it). Non-identity effects (tint,
    accent border, offset, speed) are class-gated and only appear when the
    option differs from its default. */
-.di-sheet{border-radius:var(--di-r,40px);max-width:var(--di-maxw,560px);margin-top:var(--di-offy,0px);padding:var(--di-padt,18px) var(--di-padx,18px) var(--di-padb,14px);border-color:rgba(255,255,255,var(--di-ba,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,calc(.09 * var(--di-sh,1))),0 32px 64px -24px rgba(0,0,0,calc(.9 * var(--di-sh,1)))}
+.di-sheet{border-radius:var(--di-r,40px);max-width:var(--di-maxw,560px);margin-top:var(--di-offy,0px);padding:var(--di-padt,18px) var(--di-padx,18px) var(--di-padb,14px);border-color:rgba(255,255,255,var(--di-ba,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,calc(.09 * var(--di-sh,1))),0 6px 20px -10px rgba(0,0,0,calc(.38 * var(--di-sh,1)))}
 .di-sheet.di-ae{border-color:color-mix(in srgb,var(--accent) var(--di-ae-p,0%),rgba(255,255,255,var(--di-ba,.09)))}
 .di-sheet.di-offx{transform:translateX(var(--di-offx,0px))}
 .di-sheet.di-tint{background:linear-gradient(rgba(255,255,255,var(--di-tint-a,0)),rgba(255,255,255,var(--di-tint-a,0))),linear-gradient(180deg,#040405,#0B0B0F 55%,#070709)}
