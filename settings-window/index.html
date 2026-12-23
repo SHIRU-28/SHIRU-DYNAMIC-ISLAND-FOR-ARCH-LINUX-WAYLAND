@@ -26,7 +26,7 @@ body{
     radial-gradient(900px 420px at 18% -8%, color-mix(in srgb,var(--accent) 10%, transparent), transparent 62%),
     radial-gradient(700px 360px at 85% -12%, rgba(255,255,255,.05), transparent 60%),
     linear-gradient(180deg,#0a0d10 0%, var(--bg) 100%);
-  color:var(--t1);overflow:hidden;
+  color:var(--t1);overflow:hidden;min-width:880px;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
 body.hc{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74);--line:rgba(255,255,255,.18);--line2:rgba(255,255,255,.28)}
@@ -110,10 +110,11 @@ a:hover{text-decoration:underline}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
 
 /* ===== layout ===== */
-#main{display:grid;grid-template-columns:var(--nav-w) minmax(0,1fr);min-height:0;overflow:hidden}
+#main{display:grid;grid-template-columns:var(--nav-w) minmax(0,1fr) auto;min-height:0;overflow:hidden;position:relative}
 nav{
   padding:14px 10px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;
   overflow:auto;min-height:0;background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(0,0,0,.06));
+  scrollbar-width:thin;
 }
 nav .nav-label{font-size:10px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--t3);padding:4px 10px 8px}
 nav button{
@@ -145,14 +146,31 @@ section[data-sec].on{display:block}
 .sechead h2{font-size:20px;margin:0 0 4px;font-weight:700;letter-spacing:-.1px;color:var(--t1)}
 .sechead .secdesc{color:var(--t3);font-size:12.5px;margin:0;max-width:720px;line-height:1.55}
 
-/* sticky preview strip */
-.pstrip-slot{position:sticky;top:0;z-index:20;margin:-18px -22px 16px;padding:12px 22px 10px;background:linear-gradient(180deg,rgba(10,13,16,.96) 70%,rgba(10,13,16,0));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.pstrip-slot:empty{display:none;margin:0;padding:0}
-.pstrip{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));box-shadow:0 8px 28px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06)}
-.pstrip-label{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--t3);margin-right:auto;align-self:center;display:flex;align-items:center;gap:8px}
-.pstrip-label::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);opacity:.9}
-.pmini-wrap,.ptable-wrap{display:flex;flex-direction:column;gap:7px;min-width:0}
+/* preview side panel */
+#preview-panel{
+  width:320px;min-width:0;border-left:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(0,0,0,.10));
+  display:flex;flex-direction:column;overflow:hidden;min-height:0;
+}
+#preview-panel[hidden]{display:none !important}
+.pp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);min-height:48px}
+.pp-title{font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--t2);display:flex;align-items:center;gap:8px}
+.pp-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:none}
+.pp-close{padding:4px 8px;font-size:16px;line-height:1;min-width:28px}
+.pp-body{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:16px;flex:1;min-height:0}
+.pp-foot{padding:10px 14px;border-top:1px solid var(--line);font-size:10.5px;color:var(--t3);line-height:1.5}
+.pstrip{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:0;border:0;background:transparent;box-shadow:none}
+.pstrip-label{display:none}
+.pmini-wrap,.ptable-wrap{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
 .pcap{font-size:10px;color:var(--t3);letter-spacing:.3px;text-transform:uppercase;font-weight:600}
+#preview-toggle .btn-ico{display:inline-flex;align-items:center}
+#preview-toggle[aria-pressed="true"]{background:rgba(255,255,255,.08);border-color:var(--line2);color:var(--t1)}
+@media (max-width: 1120px){
+  #preview-panel{position:absolute;top:0;right:0;bottom:0;width:min(320px, calc(100vw - 24px));z-index:30;box-shadow:-12px 0 40px rgba(0,0,0,.35);background:linear-gradient(180deg,#101418,#0a0d10);}
+  #main{grid-template-columns:var(--nav-w) minmax(0,1fr);}
+}
+@media (max-width: 940px){
+  #preview-panel{top:0;}
+}
 
 /* cards */
 .card{
@@ -429,24 +447,36 @@ footer{
 #nomatch{margin:18px 22px;border:1px dashed var(--line2);border-radius:14px;background:rgba(255,255,255,.02)}
 
 /* responsive */
-@media (max-width: 1120px){
+@media (max-width: 1240px){
   :root{--nav-w:200px}
-  .pstrip{gap:14px}
-  #tprev{width:min(100%,340px)}
+  #preview-panel{width:290px}
+}
+@media (max-width: 1120px){
+  :root{--nav-w:190px}
+  #main{grid-template-columns:var(--nav-w) minmax(0,1fr);} /* panel overlays */
+  #preview-panel{position:absolute;top:0;right:0;bottom:0;width:min(320px, calc(100% - 24px));z-index:30;box-shadow:-12px 0 40px rgba(0,0,0,.35);background:linear-gradient(180deg,#101418,#0a0d10);}
 }
 @media (max-width: 940px){
+  :root{--nav-w:170px}
+  #main{grid-template-columns:var(--nav-w) minmax(0,1fr);}
+  nav{padding:12px 8px}
+  nav .foot{display:none}
+  nav button{padding:8px 8px;gap:8px;font-size:12px}
+  section[data-sec]{padding:16px 16px 24px}
+  #preview-panel{top:0;}
+}
+@media (max-width: 760px){
   #main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
-  nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 12px;gap:6px;align-items:center}
+  nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 12px;gap:6px;align-items:center;scrollbar-width:thin}
   nav .nav-label{display:none}
   nav .foot{display:none}
   nav button{width:auto;flex:none;padding:8px 12px}
   nav button[aria-current=true]::before{left:10px;right:10px;top:auto;bottom:-1px;width:auto;height:2px}
-  section[data-sec]{padding:16px 16px 24px}
-  .pstrip-slot{margin:-16px -16px 14px;padding:10px 16px 8px}
 }
 @media (max-width: 700px){
   header{flex-wrap:wrap;gap:10px;padding:10px 12px}
   .brand{min-width:0}
+  .brand-sub{display:none}
   .search-wrap{order:10;flex:1 1 100%;max-width:none}
   .header-actions{margin-left:auto}
   #tprev{width:100%}
@@ -456,7 +486,6 @@ footer{
 }
 @media (min-width: 1600px){
   section[data-sec]{max-width:1280px;padding:22px 28px 32px}
-  .pstrip-slot{margin:-22px -28px 18px;padding:14px 28px 10px}
 }
 
 /* reduced motion */
@@ -484,6 +513,10 @@ body.rm *,body.rm *::before,body.rm *::after{animation-duration:0.01ms !importan
     </div>
     <span id="dirty" hidden>Unsaved changes</span>
     <div class="header-actions">
+      <button class="btn ghost" id="preview-toggle" type="button" aria-pressed="false" aria-controls="preview-panel" title="Toggle live preview">
+        <span class="btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M15 4v14"/></svg></span>
+        <span class="btn-lbl">Preview</span>
+      </button>
       <button class="btn accent" id="apply" type="button">Apply</button>
       <button class="btn ghost" id="cancel" type="button">Cancel</button>
       <button class="btn ghost" id="winclose" type="button" aria-label="Close settings" title="Close" style="padding:7px 10px;font-size:16px;line-height:1">×</button>
@@ -494,6 +527,14 @@ body.rm *,body.rm *::before,body.rm *::after{animation-duration:0.01ms !importan
     <div id="content" tabindex="-1">
       <div id="nomatch" class="empty" hidden>No settings match your search.</div>
     </div>
+    <aside id="preview-panel" aria-label="Live preview panel">
+      <div class="pp-head">
+        <div class="pp-title"><span class="pp-dot" aria-hidden="true"></span>Live preview</div>
+        <button class="btn ghost pp-close" id="preview-close" type="button" aria-label="Close preview panel" title="Close preview">×</button>
+      </div>
+      <div class="pp-body" id="preview-mount"></div>
+      <div class="pp-foot">Updates as you change settings.</div>
+    </aside>
   </div>
   <footer>
     <div class="footer-left">
@@ -854,21 +895,21 @@ function applyTheme(id) {
   }
   for (const [k, v] of Object.entries(t.look || {})) if ('appearance.look.' + k in DEFAULTS) draft['appearance.look.' + k] = v;
   for (const [k, v] of Object.entries(t.pill || {})) if ('pill.look.' + k in DEFAULTS) draft['pill.look.' + k] = v;
-  paint();
+  paint(true);
   status('Theme "' + t.name + '" applied to the draft.', 'ok');
 }
 function applyFacePreset(id) {
   const f = FACE_PRESETS.find((x) => x.id === id);
   if (!f) return;
   const n = setMany(f.values);
-  paint();
+  paint(true);
   status(n ? 'Face preset "' + f.name + '" applied to the draft.' : 'This registry does not expose face settings yet.', n ? 'ok' : '');
 }
 function applyPillPreset(id) {
   const p = PILL_PRESETS[id];
   if (!p) return;
   const n = setMany(p);
-  paint();
+  paint(true);
   status(n ? 'Pill preset "' + id + '" applied to the draft.' : 'This registry does not expose pill geometry yet.', n ? 'ok' : '');
 }
 
@@ -892,7 +933,7 @@ function setSetting(id, value) {
       else fineTuneOpen.delete(cid);
     }
   }
-  paint();
+  paintSetting(id);
 }
 /* After an Apply, keep edits made while the write was in flight: a key that
    still equals what we sent takes the bridge's (normalized) value, a key the
@@ -937,19 +978,19 @@ async function applyDraft() {
       applying = false;
       pendingIncoming = null;
     }
-    if (!ok) { paint(); return; }
+    if (!ok) { paint(true); return; }
   } else {
     saved = clone(draft);
     status(preWarnings.length ? ('Applied in memory (normalized: ' + preWarnings.slice(0, 2).join(' | ') + ')') : 'Applied in memory (no app bridge in this window).', preWarnings.length ? 'warn' : 'ok');
   }
-  paint();
+  paint(true);
   refreshExport();
 }
 function cancelDraft() {
   draft = clone(saved);
   fineTuneOpen.clear();
   customForced.clear();
-  paint();
+  paint(true);
   status('Changes reverted.', '');
 }
 function resetSection(secId) {
@@ -960,14 +1001,14 @@ function resetSection(secId) {
   for (const id of ids) if (id in DEFAULTS) draft[id] = clone(DEFAULTS[id]);
   for (const id of Object.keys(EXTRA_DEFAULTS)) if (prefixes.has(id.split('.')[0]) && id in DEFAULTS) draft[id] = clone(DEFAULTS[id]);
   for (const c of COMPOSITES) { if (c.section === secId) { fineTuneOpen.delete(c.id); customForced.delete(c.id); } }
-  paint();
+  paint(true);
   status('Reset "' + sec.label + '" to its defaults.', '');
 }
 function resetAll() {
   draft = clone(DEFAULTS);
   fineTuneOpen.clear();
   customForced.clear();
-  paint();
+  paint(true);
   status('Every setting is back to its default (draft - Apply to keep).', '');
 }
 function adopt(flatIncoming) {
@@ -975,7 +1016,7 @@ function adopt(flatIncoming) {
   draft = clone(saved);
   fineTuneOpen.clear();
   customForced.clear();
-  paint();
+  paint(true);
   refreshExport();
 }
 
@@ -1137,6 +1178,56 @@ function renderSections() {
     content.insertBefore(el, nomatch);
   }
 }
+function paintSectionControls(secId) {
+  const secEl = document.querySelector('#content section[data-sec="' + secId + '"]');
+  if (!secEl) return;
+  // sync controls in this section only
+  for (const el of secEl.querySelectorAll('[data-sid]')) {
+    const id = el.dataset.sid;
+    if (!(id in draft)) continue;
+    const v = draft[id];
+    if (el.tagName === 'BUTTON') { if (el.dataset.val !== undefined) el.setAttribute('aria-pressed', String(el.dataset.val) === String(v)); continue; }
+    if (el.type === 'checkbox') { el.checked = !!v; continue; }
+    if (el.type === 'range') {
+      const n = Number(v); if (el.value !== String(n)) el.value = String(n);
+      const min = +el.min || 0, max = +el.max || 100;
+      el.style.setProperty('--v', (max > min ? ((n - min) / (max - min)) * 100 : 0).toFixed(1) + '%'); continue;
+    }
+    if (el.type === 'color') {
+      const named = typeof v === 'string' && v !== '' && !/^#[0-9a-f]{6}$/i.test(v);
+      const hex = /^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : named ? namedColor(v) : '#111827';
+      el.dataset.named = named ? '1' : ''; el.dataset.shown = hex;
+      el.title = named ? `Current value: ${v} (named) - pick a colour to replace it` : '';
+      if (el.value.toLowerCase() !== hex.toLowerCase()) el.value = hex; continue;
+    }
+    if (el.tagName === 'SELECT') { if (el.value !== String(v)) el.value = String(v); continue; }
+    const strv = v == null ? '' : String(v); if (el.value !== strv) el.value = strv;
+  }
+  for (const el of secEl.querySelectorAll('[data-vlabel]')) { const id = el.dataset.vlabel; if (id in draft) el.textContent = fmtValue(BY_ID.get(id), draft[id]); }
+  for (const el of secEl.querySelectorAll('[data-swatch]')) el.setAttribute('aria-pressed', String(el.dataset.val) === String(draft[el.dataset.swatch]));
+  for (const btn of secEl.querySelectorAll('button[data-sid][data-val]')) { const id = btn.dataset.sid; if (id in draft) btn.setAttribute('aria-pressed', String(btn.dataset.val) === String(draft[id])); }
+  // composites in this section
+  for (const compCtl of secEl.querySelectorAll('.ctl[data-composite-id]')) paintCompositeForId(compCtl.dataset.compositeId);
+  // editors in this section
+  paintEditorsForSection(secId);
+}
+function paintEditorsForSection(secId) {
+  const secEl = document.querySelector('#content section[data-sec="' + secId + '"]');
+  if (!secEl) return;
+  // only paint editors that live in this section
+  if (secEl.querySelector('[data-theme]')) paintThemes();
+  if (secEl.querySelector('[data-facepreset]')) paintFaces();
+  if (secEl.querySelector('[data-pillpreset]')) paintPillPresets();
+  if (secEl.querySelector('[data-minimap]')) paintMinimap();
+  if (secEl.querySelector('[data-modlist]')) paintModules();
+  if (secEl.querySelector('[data-rail]')) paintRail();
+  if (secEl.querySelector('[data-dockprev]')) paintDock();
+  if (secEl.querySelector('[data-qbar]')) paintQuiet();
+  if (secEl.querySelector('[data-meters]')) paintMeters();
+  if (secEl.querySelector('[data-conflict]')) paintConflicts();
+  if (secEl.querySelector('#perfmode')) paintPerfNote();
+  if (secEl.querySelector('#exp')) paintExport();
+}
 function show(id) {
   if (!RENDER_SECTIONS.some((s) => s.id === id)) id = RENDER_SECTIONS.length ? RENDER_SECTIONS[0].id : '';
   activeSection = id;
@@ -1153,12 +1244,14 @@ function show(id) {
   if (rb) rb.title = sec ? 'Reset "' + sec.label + '" to its defaults' : 'Reset the active section';
   const q = $('#q');
   if (q && q.value) { q.value = ''; runSearch(); }
+  // Sync controls for the newly visible section (cheap, scoped).
+  paintSectionControls(id);
 }
-function moveStrip(id) {
-  const secEl = $('#content section[data-sec="' + id + '"]');
-  const slot = secEl && secEl.querySelector('.pstrip-slot');
+function moveStrip(_id) {
+  // Preview lives in the side panel now; keep this as a safe no-op for callers.
+  const mount = $('#preview-mount');
   const strip = $('#pstrip');
-  if (slot && strip && strip.parentElement !== slot) slot.appendChild(strip);
+  if (mount && strip && strip.parentElement !== mount) mount.appendChild(strip);
 }
 /* ===== editors ========================================================== */
 function edHead(title, desc) {
@@ -1370,7 +1463,7 @@ function railMove(id, dir) {
   if (j < 0 || j >= list.length) return;
   [list[i], list[j]] = [list[j], list[i]];
   draft['table.sections'] = list;
-  paint();
+  paint(true);
 }
 function railToggle(id) {
   const list = railList();
@@ -1378,7 +1471,7 @@ function railToggle(id) {
   if (!s) return;
   s.hidden = !s.hidden;
   draft['table.sections'] = list;
-  paint();
+  paint(true);
 }
 function paintDock() {
   const host = $('[data-dockprev]');
@@ -1517,6 +1610,98 @@ function paintTablePreview() {
   const more = visible.length > rows.length ? `<div class="tp-more">+${visible.length - rows.length} more</div>` : '';
   setHTML(host, head + rowHTML + dots + more);
 }
+function paintControlForId(id) {
+  const el = document.querySelector('[data-sid="' + CSS.escape(id) + '"]');
+  if (el && (id in draft)) {
+    const v = draft[id];
+    if (el.tagName === 'BUTTON') {
+      if (el.dataset.val !== undefined) el.setAttribute('aria-pressed', String(el.dataset.val) === String(v));
+    } else if (el.type === 'checkbox') { el.checked = !!v; }
+    else if (el.type === 'range') {
+      const n = Number(v);
+      if (el.value !== String(n)) el.value = String(n);
+      const min = +el.min || 0, max = +el.max || 100;
+      el.style.setProperty('--v', (max > min ? ((n - min) / (max - min)) * 100 : 0).toFixed(1) + '%');
+    } else if (el.type === 'color') {
+      const named = typeof v === 'string' && v !== '' && !/^#[0-9a-f]{6}$/i.test(v);
+      const hex = /^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : named ? namedColor(v) : '#111827';
+      el.dataset.named = named ? '1' : '';
+      el.dataset.shown = hex;
+      el.title = named ? `Current value: ${v} (named) - pick a colour to replace it` : '';
+      if (el.value.toLowerCase() !== hex.toLowerCase()) el.value = hex;
+    } else if (el.tagName === 'SELECT') { if (el.value !== String(v)) el.value = String(v); }
+    else { const str = v == null ? '' : String(v); if (el.value !== str) el.value = str; }
+  }
+  for (const lbl of document.querySelectorAll('[data-vlabel="' + CSS.escape(id) + '"]')) {
+    if (id in draft) lbl.textContent = fmtValue(BY_ID.get(id), draft[id]);
+  }
+  for (const sw of document.querySelectorAll('[data-swatch="' + CSS.escape(id) + '"]')) {
+    sw.setAttribute('aria-pressed', String(sw.dataset.val) === String(draft[id]));
+  }
+  for (const btn of document.querySelectorAll('button[data-sid="' + CSS.escape(id) + '"][data-val]')) {
+    if (id in draft) btn.setAttribute('aria-pressed', String(btn.dataset.val) === String(draft[id]));
+  }
+}
+function paintCompositeForId(cid) {
+  const c = COMPOSITE_BY_ID.get(cid);
+  if (!c) return;
+  const st = compositeState(c.id);
+  const stateEl = document.querySelector('[data-composite-state="' + c.id + '"]');
+  if (stateEl) stateEl.textContent = st.label;
+  const ctl = document.querySelector('.ctl[data-composite-id="' + c.id + '"]');
+  if (ctl) ctl.dataset.compositeState = st.value;
+  for (const btn of document.querySelectorAll('[data-composite-pick="' + c.id + '"]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.val === st.value));
+  }
+  const ft = document.querySelector('[data-fine-tune-for="' + c.id + '"]');
+  const searching = !!(($('#q') && $('#q').value) || '').trim();
+  if (ft && !searching) {
+    const open = fineTuneOpen.has(c.id) ? !!fineTuneOpen.get(c.id) : (st.value === 'custom');
+    ft.dataset.open = open ? '1' : '0';
+    const tog = ft.querySelector('[data-fine-tune-toggle="' + c.id + '"]');
+    if (tog) tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+}
+function paintPreviewForId(id) {
+  const entry = PREVIEW_MAP[id];
+  if (!entry || !(id in draft)) return;
+  const [sel, prop, fn] = entry;
+  const el = sel === '#root' ? document.documentElement : document.querySelector(sel);
+  if (!el) return;
+  const raw = draft[id];
+  if (raw === undefined) return;
+  let val;
+  try { val = fn ? fn(raw) : raw; } catch (_) { return; }
+  if (prop.startsWith('--')) {
+    if (val === '' || val === null || val === undefined) el.style.removeProperty(prop);
+    else el.style.setProperty(prop, String(val));
+  } else if (prop.startsWith('class:')) {
+    el.classList.toggle(prop.slice(6), !!val);
+  } else if (prop.startsWith('attr:')) {
+    const name = prop.slice(5);
+    if (val === null || val === undefined || val === '' || val === false) el.removeAttribute(name);
+    else el.setAttribute(name, String(val));
+  }
+}
+function paintSetting(id) {
+  paintControlForId(id);
+  const cid = COMPOSITE_BY_LEAF.get(id);
+  if (cid) paintCompositeForId(cid);
+  if (COMPOSITE_BY_ID.has(id)) paintCompositeForId(id);
+  paintPreviewForId(id);
+  if (id === 'general.h12' || id === 'general.longDate' || id === 'pill.look.seconds' || id === 'pill.face' || id === 'pill.look.maxDots') paintMiniText();
+  if (id.startsWith('table.') || id === 'pill.face') paintTablePreview();
+  if (id.startsWith('notifications.quiet.')) paintQuiet();
+  if (id.startsWith('system.')) paintMeters();
+  if (id === 'general.reducedMotion' || id.startsWith('motion.')) paintPerfNote();
+  if (id === 'island.position' || id === 'island.marginX' || id === 'island.marginTop') paintMinimap();
+  if (id.startsWith('dock.')) paintDock();
+  if (id.startsWith('modules.')) paintModules();
+  if (id.startsWith('table.sections') || id === 'table.perPage' || id === 'table.headerTitle') { paintRail(); paintTablePreview(); }
+  if (id.startsWith('appearance.') || id.startsWith('pill.look.')) { paintThemes(); paintPillPresets(); paintFaces(); }
+  if (BY_ID.get(id) && BY_ID.get(id).type === 'keybind') paintConflicts();
+  paintDirty();
+}
 function paintControls() {
   for (const el of $$('[data-sid]')) {
     const id = el.dataset.sid;
@@ -1590,13 +1775,26 @@ function paintDirty() {
   for (const b of $$('#apply,#apply2')) b.classList.toggle('glow', d);
   document.title = (d ? '● ' : '') + 'Shiru Island Settings';
 }
-function paint() {
-  paintControls();
-  paintComposites();
+function paint(full) {
+  const searching = !!(($('#q') && $('#q').value) || '').trim();
+  if (full || searching) {
+    paintControls();
+    paintComposites();
+    paintEditors();
+  } else if (activeSection) {
+    paintSectionControls(activeSection);
+  } else {
+    paintControls();
+    paintComposites();
+    paintEditors();
+  }
   paintPreview();
-  paintEditors();
   paintDirty();
-  renderLogPanel();
+  const lp = document.getElementById('logpanel');
+  if (lp) {
+    const sec = lp.closest('section[data-sec]');
+    if (!sec || sec.classList.contains('on')) renderLogPanel();
+  }
 }
 
 /* ===== events ========================================================== */
@@ -1748,6 +1946,43 @@ function runSearch() {
     if (first) moveStrip(first.dataset.sec);
   } else moveStrip(activeSection);
 }
+const PREVIEW_KEY = 'shiru.settings.previewOpen';
+function previewDefaultOpen() {
+  try {
+    const v = localStorage.getItem(PREVIEW_KEY);
+    if (v === '1') return true;
+    if (v === '0') return false;
+  } catch (_) {}
+  return window.innerWidth > 1120;
+}
+function setPreviewOpen(open, persist) {
+  const panel = $('#preview-panel');
+  const btn = $('#preview-toggle');
+  if (panel) panel.hidden = !open;
+  if (btn) {
+    btn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    btn.title = open ? 'Hide live preview' : 'Show live preview';
+  }
+  if (persist) {
+    try { localStorage.setItem(PREVIEW_KEY, open ? '1' : '0'); } catch (_) {}
+  }
+}
+function initPreviewPanel() {
+  setPreviewOpen(previewDefaultOpen(), false);
+  const toggle = $('#preview-toggle');
+  if (toggle) toggle.addEventListener('click', () => {
+    const panel = $('#preview-panel');
+    setPreviewOpen(!!(panel && panel.hidden), true);
+  });
+  const close = $('#preview-close');
+  if (close) close.addEventListener('click', () => setPreviewOpen(false, true));
+  // If user never chose, auto-hide when crossing to narrow width.
+  window.addEventListener('resize', () => {
+    let stored = null;
+    try { stored = localStorage.getItem(PREVIEW_KEY); } catch (_) {}
+    if (stored === null && window.innerWidth <= 1120) setPreviewOpen(false, false);
+  });
+}
 function wireChrome() {
   /* Guard unsaved edits: a dirty draft blocks the window from closing, but
      only once the user has actually interacted (Chromium refuses the
@@ -1830,7 +2065,9 @@ async function doImport() {
   } else {
     const flat = flatten(parsed);
     for (const [k, v] of Object.entries(flat)) draft[k] = v;
-    paint();
+    paint(true);
+    paintExport();
+    refreshExport();
     msgEl('impmsg', warnings.length ? ('Merged into draft (warnings: ' + warnings.slice(0, 2).join(' | ') + ')') : 'Merged into the draft (in-memory). Apply to keep.', warnings.length ? 'warn' : 'ok');
   }
 }
@@ -1854,7 +2091,7 @@ function restoreSafeClick() {
     bridge.resetSettings().then((s) => { adopt(flatten(s)); done('Settings restored.', 'ok'); }).catch(() => done('Restore failed.', 'err'));
   } else {
     draft = clone(DEFAULTS);
-    paint();
+    paint(true);
     done('Settings restored (in-memory).', 'ok');
   }
 }
@@ -2048,7 +2285,7 @@ function wireAdvanced() {
   on('perfmode', 'change', (e) => {
     if (e.target.checked) setMany({ 'general.reducedMotion': true, 'motion.lowPower': true, 'motion.disableGlow': true, 'motion.disableBlur': true, 'table.sectionAnim': false, 'pill.look.breathe': false, 'motion.speedScale': 50 });
     else setMany({ 'general.reducedMotion': false, 'motion.lowPower': false });
-    paint();
+    paint(true);
   });
   on('validatedraft', 'click', () => validateDraft(true));
   on('backupnow', 'click', backupNow);
@@ -2130,9 +2367,9 @@ function ensureStrip() {
   div.className = 'pstrip';
   div.id = 'pstrip';
   div.setAttribute('aria-hidden', 'true');
-  div.innerHTML = `<span class="pstrip-label">Live preview</span><div class="pmini-wrap"><div class="mini" id="mini" data-face="full" data-shape="capsule" data-outline="solid"><span class="art"></span><span class="bell"></span><b id="mp-time">22:24</b><span class="sub" id="mp-date">Mon, Jun 15</span><span class="mt" id="mp-media">Now playing</span><span class="ms" id="mp-artist">Shiru Island</span><span class="dots"><i class="dot"></i><i class="dot"></i></span><span class="bar"><i></i></span></div><span class="pcap">Pill</span></div><div class="ptable-wrap"><div class="tprev" id="tprev"></div><span class="pcap">Dropdown</span></div>`;
-  const content = $('#content');
-  content.insertBefore(div, content.firstChild);
+  div.innerHTML = `<span class="pstrip-label">Live preview</span><div class="pmini-wrap"><span class="pcap">Pill</span><div class="mini" id="mini" data-face="full" data-shape="capsule" data-outline="solid"><span class="art"></span><span class="bell"></span><b id="mp-time">22:24</b><span class="sub" id="mp-date">Mon, Jun 15</span><span class="mt" id="mp-media">Now playing</span><span class="ms" id="mp-artist">Shiru Island</span><span class="dots"><i class="dot"></i><i class="dot"></i></span><span class="bar"><i></i></span></div></div><div class="ptable-wrap"><span class="pcap">Dropdown</span><div class="tprev" id="tprev"></div></div>`;
+  const mount = $('#preview-mount') || $('#content');
+  mount.appendChild(div);
   const mini = $('#mini');
   if (mini) mini.dataset.pmap = String(Object.keys(PREVIEW_MAP).length);
 }
@@ -2141,6 +2378,7 @@ function init() {
   renderNav();
   renderSections();
   ensureStrip();
+  initPreviewPanel();
   show(RENDER_SECTIONS.length ? RENDER_SECTIONS[0].id : '');
   wireChrome();
   wireAdvanced();
