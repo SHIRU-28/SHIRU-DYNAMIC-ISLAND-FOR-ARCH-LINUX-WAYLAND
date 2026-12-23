@@ -1,5 +1,11 @@
 const { app, BrowserWindow, screen, ipcMain, globalShortcut, shell } = require('electron');
 const path = require('path');
+const { computePillPosition } = require('./daemon/position');
+
+// Fixed island window size (creation + position math). Kept as constants so
+// lock/unlock repositioning never reads stale live window geometry.
+const WINDOW_W = 900;
+const WINDOW_H = 700;
 
 /* Phase 7: log-only global guards. A rejected D-Bus/subprocess/async call or a
    stray exception must never take down the island (or hide the reason in a
@@ -319,13 +325,11 @@ function pickDisplay() {
 }
 
 function positionIsland(display, w) {
-    const isl = settings.get().island || {};
-    const mx = Math.max(0, Math.min(40, Math.round(Number(isl.marginX) || 0)));
-    const my = Math.max(0, Math.min(40, Math.round(Number(isl.marginTop) || 0)));
-    let nx = display.bounds.x + Math.round((display.bounds.width - w) / 2) + mx;
-    if (isl.position === 'top-left') nx = display.bounds.x + mx;
-    else if (isl.position === 'top-right') nx = display.bounds.x + display.bounds.width - w - mx;
-    return [nx, display.bounds.y + my];
+    // Use the configured/fixed window width for placement. Never derive
+    // position from live window geometry (stale after lock/unlock or hide).
+    const width = (typeof w === 'number' && Number.isFinite(w) && w > 0) ? w : WINDOW_W;
+    const pos = computePillPosition(display && display.bounds, width, settings.get().island);
+    return [pos.x, pos.y];
 }
 // Kept for callers that only want the default placement.
 function positionTopCenter(display, w) {
@@ -336,11 +340,19 @@ function handleDisplayChange() {
     const d = pickDisplay();
     currentDisplay = d;
     restartCursorPoll();   // poll rate follows the (new) primary display's refresh
-    if (win && d.id !== currentDisplayId) {
+    if (win && !win.isDestroyed()) {
+        const displayChanged = d.id !== currentDisplayId;
         currentDisplayId = d.id;
-        const [nx, ny] = positionTopCenter(d, win.getBounds().width);
-        win.setPosition(nx, ny);
-        console.log('[main] display changed -> moved window to', nx, ny, 'on display', d.id);
+        // Always re-apply the configured position (never stale window geometry).
+        // On lock/unlock the compositor may move the dock window or fire a
+        // display-metrics-changed event with the same display id; both cases
+        // must snap the island back to its configured placement.
+        const [nx, ny] = positionTopCenter(d, WINDOW_W);
+        const b = win.getBounds();
+        if (displayChanged || b.x !== nx || b.y !== ny) {
+            win.setPosition(nx, ny);
+            console.log('[main] repositioned window to', nx, ny, 'on display', d.id, displayChanged ? '(display changed)' : '(position drift)');
+        }
     }
     refreshPanelBounds();  // rebuild overlays around the island's current position
 }
@@ -923,7 +935,7 @@ app.on('will-quit', () => {
         if (!win || win.isDestroyed()) return;
         const isl = settings.get().island || {};
         const d = currentDisplay || screen.getPrimaryDisplay();
-        const [nx, ny] = positionIsland(d, win.getBounds().width);
+        const [nx, ny] = positionIsland(d, WINDOW_W);
         const posKey = nx + ',' + ny;
         if (posKey !== lastIslandPos) {
             lastIslandPos = posKey;
@@ -953,6 +965,27 @@ app.on('will-quit', () => {
     }
     settings.onChange(applyIslandSettings);
     applyIslandSettings();
+
+    // Re-assert position on unlock: the compositor can move the dock window
+    // while the session is locked (KWin/XWayland), and no display-id change
+    // may fire. Position is computed from settings + current display bounds
+    // (never stale window geometry).
+    try {
+        const lockd = require('./daemon/lock');
+        if (typeof lockd.onChange === 'function') {
+            lockd.onChange((locked) => {
+                if (locked || !win || win.isDestroyed()) return;
+                const d = currentDisplay || pickDisplay();
+                const [nx, ny] = positionTopCenter(d, WINDOW_W);
+                const b = win.getBounds();
+                if (b.x !== nx || b.y !== ny) {
+                    win.setPosition(nx, ny);
+                    console.log('[main] repositioned window after unlock to', nx, ny, 'on display', d.id);
+                }
+                refreshPanelBounds();
+            });
+        }
+    } catch (e) { console.log('[main] lock position hook failed:', e.message); }
 
     ipcMain.on('shiru:overlay-click', (event) => {
         if (!overlayWins.some(o => !o.isDestroyed() && o.webContents === event.sender)) return;

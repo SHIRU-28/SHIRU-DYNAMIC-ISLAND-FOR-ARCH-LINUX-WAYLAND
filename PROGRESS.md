@@ -692,3 +692,27 @@ table.headerH/navGap).
 (renderer SECT_SCHEMA, settings-window registry-driven controls, settings-registry)
 need a shared schema module across renderer/settings/registry - bigger refactor,
 parked for a dedicated part.
+
+## Lock/unlock position jump fix (2026-12-23)
+
+**Task (dev A):** island jumps to left/right screen corner after screen lock/unlock; must return to configured position (top-center by default, honoring offset/margins/multi-monitor).
+
+**Root cause (stated before fixing):**
+- `main.js` computed placement in `positionIsland()` (now a thin wrapper) from `display.bounds` + settings, which is correct math, but it was only re-applied in two cases: (1) `handleDisplayChange()` (`main.js`, display-metrics-changed/added/removed handler) which re-positioned ONLY when the display id changed (`if (win && d.id !== currentDisplayId) { ... win.setPosition(...) }`), and (2) `applyIslandSettings()` on settings changes. On a lock/unlock the compositor (KWin/XWayland) can move the dock window; the subsequent display-metrics-changed event often reports the SAME display id, so the old code skipped repositioning and left the window at the compositor-imposed corner. There was also no main-process hook for unlock (daemon/lock.js only pushed `shiru:lock-state` to the renderer).
+- Secondary risk: position callers passed `win.getBounds().width` (live window geometry). The window width is fixed (900) but the rule for this fix is to never derive placement from stale window geometry.
+
+**Fix (minimal):**
+- Extracted pure `computePillPosition(workArea, winSize, islandSettings) -> {x,y}` into `daemon/position.js` (no Electron). It computes x/y from the display rect + configured `position`/`marginX`/`marginTop` only; it takes no previous window position, so stale geometry cannot influence it.
+- `main.js` `positionIsland()` now delegates to `computePillPosition()` and falls back to the fixed `WINDOW_W` (900) instead of live window width.
+- `handleDisplayChange()` now ALWAYS re-applies the configured position for the current display (same id or not) and only calls `setPosition` when x/y actually differ; it uses `WINDOW_W`, not `win.getBounds().width`. This covers display-metrics-changed after unlock.
+- `applyIslandSettings()` now uses `WINDOW_W` for positioning.
+- `daemon/lock.js` gained a small `onChange(fn)` subscriber (compatible; replays last known state; cleared on stop). `main.js` subscribes and, on unlock (`locked === false`), re-asserts the configured position from `currentDisplay.bounds` + settings + `WINDOW_W`, then refreshes panel bounds. This covers unlocks where no display event fires.
+- `main.js` also defines module-level `WINDOW_W/H` constants (900x700) as the single source for placement.
+
+**Files changed (owned):** `daemon/position.js` (new, pure), `main.js`, `daemon/lock.js`, `test/position.test.js` (new), `PROGRESS.md`.
+
+**Tests:** `test/position.test.js` (12 tests) covers normal top-center, default when settings missing, marginTop (vertical offset), marginX, top-left/right with margins, odd width rounding, multi-monitor display-origin offsets (positive and negative x), the unlock scenario (same inputs => same configured position; no previous-position parameter, so stale corner coordinates cannot affect result), out-of-range margin clamping, and non-finite/missing width fallback (no NaN). 
+- `export XDG_RUNTIME_DIR=/run/user/1000; node --test test/*.test.js` => 129 pass, 0 fail (includes the 12 new position tests).
+- `export XDG_RUNTIME_DIR=/run/user/1000; electron test/run-tests.js --ozone-platform=headless` => `264/264 visual checks passed`, `RESULT: PASS` (all diffs 0.000%, no baseline changes).
+
+**Honest limitation:** a real screen lock/unlock cannot be reproduced in this headless/no-display environment, so the fix is proven by the pure placement unit tests and by the code path (display-metrics-changed + explicit unlock hook both re-apply computed position). The actual on-desktop lock/unlock behaviour must be verified by the user on their KDE/Wayland session.

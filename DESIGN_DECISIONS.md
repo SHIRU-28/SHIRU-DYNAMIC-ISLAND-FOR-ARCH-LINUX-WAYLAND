@@ -348,3 +348,8 @@ Cluster table (composite -> leaves -> presets):
   shipped DEFAULTS resolve to a named preset (not 'custom') wherever the
   defaults form a coherent bundle; where defaults are intentionally mixed the
   "default" preset mirrors them exactly. Verified by tests.
+
+## Lock/unlock position re-assert (2026-12-23)
+- Island placement is computed by a pure function `computePillPosition(workArea, winSize, islandSettings)` in `daemon/position.js`. It takes only the target display rect + configured settings + the fixed window width; it never reads or accepts previous window geometry. This makes the "snap back to configured position" rule unit-testable and prevents stale/zero bounds after lock/unlock from influencing placement.
+- main.js re-applies the computed position on every display-metrics-changed/added/removed event (even when the display id is unchanged) and also on session unlock via `daemon/lock.onChange`. Both paths use the fixed `WINDOW_W` constant, not `win.getBounds().width`.
+- The unlock hook is a small subscriber API on `daemon/lock.js` (no new IPC channel, no renderer change).

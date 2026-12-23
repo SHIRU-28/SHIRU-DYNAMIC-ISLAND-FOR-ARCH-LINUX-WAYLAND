@@ -11,6 +11,7 @@ let sess = null;    // login1 Session proxy (cleared on shutdown)
 let props = null;   // its Properties proxy (cleared on shutdown)
 let lastLocked = null;
 let lastSent = null;
+const listeners = new Set();
 
 function log (...args) { console.log('[lock]', ...args); }
 
@@ -26,6 +27,9 @@ function push (locked) {
     lastLocked = locked;
     lastSent = locked;
     if (wc && !wc.isDestroyed()) wc.send('shiru:lock-state', { locked });
+    for (const fn of listeners) {
+      try { fn(locked); } catch (e) { log('listener failed:', e.message); }
+    }
     log('locked:', locked);
   } catch (e) {
     log('push failed:', e.message);
@@ -104,6 +108,16 @@ function init (webContents) {
   setup().catch(e => log('setup failed:', (e && e.message) || e));
 }
 
+function onChange (fn) {
+  if (typeof fn !== 'function') return () => {};
+  listeners.add(fn);
+  // Replay the last known state so late subscribers don't miss it.
+  if (lastSent !== null) {
+    try { fn(lastSent); } catch (e) { log('listener failed:', e.message); }
+  }
+  return () => listeners.delete(fn);
+}
+
 /* Shutdown cleanup (idempotent): drop session/properties listeners and close
    the system bus. */
 function stop () {
@@ -117,6 +131,7 @@ function stop () {
   bus = null;
   sess = null;
   props = null;
+  listeners.clear();
 }
 
-module.exports = { init, stop };
+module.exports = { init, stop, onChange };
