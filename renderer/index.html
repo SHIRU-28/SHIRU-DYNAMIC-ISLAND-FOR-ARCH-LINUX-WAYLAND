@@ -539,6 +539,9 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .sx-chip.acc{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 32%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .sx-focusbar{height:6px;background:var(--surf3);margin-top:8px}
 .sx-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sx-toolbar{justify-content:space-between;gap:8px}
+.sx-toolbar-left{font-size:var(--fs-2);color:var(--t3);line-height:1.3;min-width:0}
+.sx-toolbar-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
 .sx-rowbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .sx-rowbody b{font-size:var(--fs-4);font-weight:600}
 .sx-meter{height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px;position:relative}
@@ -1623,7 +1626,13 @@ const sxIco=(n,c='')=>`<span class="sx-ico ${c}">${ic(n,17)}</span>`;
 const sxStat=(v,l)=>`<div class="sx-stat"><b>${v}</b><span>${l}</span></div>`;
 function secBody(p,compact){const E=m=>`<div class="empty">${m}</div>`;
  if(p==='sto')return stoBody(compact);
- if(p==='notif')return{x:(S.dnd?'':`<button class="tb" data-a="mmenu" aria-expanded="${S.muteMenu}">${ic('moon',12)} Mute</button>`)+(S.hist.length?'<button class="tb" data-a="clear">Dismiss all</button>':''),b:muteBar()+(S.hist.length?`<div class="sx-actions">${sxChip(S.hist.length+' in history')}${S.unread?sxChip(S.unread+' unread'):''}</div>`+notifList()+secLimitNote(S.hist,'notif','maxItems'):sxEmpty('check','All caught up','New notifications show up here.'))};
+ if(p==='notif'){
+  const acts=(S.dnd?'':`<button class="tb" data-a="mmenu" aria-expanded="${S.muteMenu}">${ic('moon',12)} Mute</button>`)+(S.hist.length?'<button class="tb" data-a="clear">Dismiss all</button>':'');
+  const parts=[]; if(S.unread)parts.push(S.unread+' unread'); if(S.hist.length)parts.push(S.hist.length+' in history');
+  const left=parts.length?`<span class="sx-toolbar-left">${parts.join(' · ')}</span>`:'';
+  const bar=(left||acts)?`<div class="sx-actions sx-toolbar">${left}${acts?`<span class="sx-toolbar-acts">${acts}</span>`:''}</div>`:'';
+  return{x:'',b:bar+muteBar()+(S.hist.length?notifList()+secLimitNote(S.hist,'notif','maxItems'):sxEmpty('check','All caught up','New notifications show up here.'))};
+ }
  if(p==='bt'){const all=S.bt.dev,cn=all.filter(x=>x.connected!==false).length,d=so('bt','connectedFirst')?all.slice().sort((a,b)=>(b.connected!==false)-(a.connected!==false)):all;return{x:`<button class="tb" data-a="adapter">${S.bt.on?'Turn off':'Turn on'}</button>`,b:!S.bt.on?sxEmpty('bt','Bluetooth is off','Turn the adapter on to see paired devices.'):d.length?(so('bt','showHero')?`<div class="sx-hero">${sxIco('bt','info')}<div class="sx-herobody"><b class="sx-title">${cn} connected</b><div class="sx-sub">${d.length} paired · Adapter on</div></div></div>`:'')+d.map(devRow).join(''):sxEmpty('bt','No paired devices','Pair a device from the system tray and it appears here.')}}
 
  if(p==='priv'){const titles={mic:'Microphone',cam:'Camera',scr:'Screen sharing'},tone={mic:'info',cam:'acc',scr:'crit'},r=['mic','cam','scr'].filter(k=>S.pv[k]);
