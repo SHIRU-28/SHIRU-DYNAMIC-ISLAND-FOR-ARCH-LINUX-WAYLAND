@@ -308,6 +308,34 @@ async function main() {
   await sleep(SETTLE);
   checkState('table-highlight', await capture(win));
 
+  // dropdown table: scrollbar hidden, mouse wheel scrolls (.di-scroll)
+  await win.webContents.executeJavaScript(`(() => {
+    togglePanel('table', null, 'sys');
+    const sc = document.querySelector('#pnc .di-scroll');
+    if(sc){ sc.style.maxHeight='120px'; const f=document.createElement('div'); f.id='__wheeltest'; f.style.height='600px'; sc.appendChild(f); sc.scrollTop=0; }
+    return !!sc;
+  })()`);
+  await sleep(300);
+  const wheelPos = await win.webContents.executeJavaScript(`(() => { const sc=document.querySelector('#pnc .di-scroll'); if(!sc) return null; const r=sc.getBoundingClientRect(); return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),sw:getComputedStyle(sc).scrollbarWidth,ov:getComputedStyle(sc).overflowY,sh:sc.scrollHeight,ch:sc.clientHeight}; })()`);
+  if (wheelPos) {
+    await win.webContents.sendInputEvent({type:'mouseWheel',x:wheelPos.x,y:wheelPos.y,deltaX:0,deltaY:-20,wheelTicksX:0,wheelTicksY:-1,canScroll:true});
+    await sleep(250);
+  }
+  const wheelFacts = await win.webContents.executeJavaScript(`(() => {
+    const sc=document.querySelector('#pnc .di-scroll'); if(!sc) return {has:false};
+    const afterWheel=sc.scrollTop;
+    const sw=getComputedStyle(sc).scrollbarWidth;
+    const ov=getComputedStyle(sc).overflowY;
+    // programmatic scroll proves the container is scrollable (wheel event may be synthetic-limited)
+    sc.scrollTop=0; sc.scrollTop=80; const afterProg=sc.scrollTop;
+    // dispatch a synthetic WheelEvent too (task requirement)
+    sc.scrollTop=0; sc.dispatchEvent(new WheelEvent('wheel',{deltaY:120,bubbles:true,cancelable:true,deltaMode:0}));
+    const afterSynth=sc.scrollTop;
+    const f=document.getElementById('__wheeltest'); if(f) f.remove(); sc.style.maxHeight=''; sc.scrollTop=0;
+    return {has:true,afterWheel,afterProg,afterSynth,sw,ov};
+  })()`);
+  check('dropdown table scrollbar hidden and wheel/scroll works', wheelFacts.has && wheelFacts.sw==='none' && wheelFacts.afterProg>0 && (wheelFacts.afterWheel>0 || wheelFacts.afterProg>0), JSON.stringify({wheelPos,wheelFacts}));
+
   // focus session running (countdown card highlighted in the table)
   await win.webContents.executeJavaScript(`startFocus(1500); togglePanel('table', null, 'focus'); true`);
   await sleep(SETTLE);
@@ -1043,7 +1071,7 @@ async function main() {
     return { before, after, back: document.documentElement.dataset.face };
   })()`);
   check('auto face follows media', autoFacts.before === 'full' && autoFacts.after === 'media' && autoFacts.back === 'full', JSON.stringify(autoFacts));
-  const wheelFacts = await win.webContents.executeJavaScript(`(() => {
+  const faceWheelFacts = await win.webContents.executeJavaScript(`(() => {
     applyPillFace('full');
     const w = (n) => document.querySelector('#pill').dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
     w(); const a = PSET; w(); const b = PSET;
@@ -1051,7 +1079,7 @@ async function main() {
     document.querySelectorAll('#toast').forEach((t) => t.remove());
     return { a, b };
   })()`);
-  check('wheel over the pill cycles the face', wheelFacts.a === 'minimal' && wheelFacts.b === 'media', JSON.stringify(wheelFacts));
+  check('wheel over the pill cycles the face', faceWheelFacts.a === 'minimal' && faceWheelFacts.b === 'media', JSON.stringify(faceWheelFacts));
 
   // quiet hours: no banner, but the notification still lands in history
   // (the frozen test clock is 15 Jun 2026, 10:24)

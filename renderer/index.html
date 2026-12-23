@@ -44,7 +44,7 @@ body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sa
 button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emph),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-base) var(--e-enter)}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
 @keyframes fr{from{opacity:0}}
 /* ===== ISLAND CORE ===== */
-#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp),width 420ms var(--ez)}
+#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
 /* width morphs with state: peek is a small pill, events/panels grow it */
 #isl.ld{width:410px}#isl.two{width:392px}#isl.pn,#isl.bnr{width:416px}
 /* Pointer blocking for the hidden island is done with the `inert` property (set in chrome()).
@@ -464,8 +464,8 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 @keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @keyframes pin{from{opacity:0;transform:translateX(26px) scale(.7,.55)}}
 @keyframes pout{to{opacity:0;transform:scale(.72)}}
-@keyframes pwin{from{opacity:0;transform:translateX(calc(var(--dir,1)*22px)) scale(.98)}}
-@keyframes pwout{to{opacity:0;transform:translateX(calc(var(--dir,1)*-22px)) scale(.98)}}
+@keyframes pwin{from{opacity:0;transform:translateX(calc(var(--dir,1)*16px))}}
+@keyframes pwout{to{opacity:0;transform:translateX(calc(var(--dir,1)*-16px))}}
 @keyframes rcin{from{opacity:0;transform:translateY(8px)}}
 @keyframes ckin{from{opacity:0;transform:translateY(7px)}}
 .hid #inner{filter:none}#inner{transition:opacity .3s}.pl:hover{filter:none}
@@ -671,9 +671,9 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-tab:active{transform:scale(.95)}
 .di-tab.on{background:#fff;color:#000}
 .di-tabic{display:grid;place-items:center;color:inherit}
-.di-scroll{overflow-y:auto;overflow-x:hidden;min-height:0;max-height:336px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent;padding-right:2px;overscroll-behavior:contain}
-.di-scroll::-webkit-scrollbar{width:4px}
-.di-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:2px}
+.di-scroll{overflow-y:auto;overflow-x:hidden;min-height:0;max-height:336px;scrollbar-width:none;scrollbar-color:transparent transparent;padding-right:2px;overscroll-behavior:contain}
+.di-scroll::-webkit-scrollbar{width:0;height:0;display:none}
+.di-scroll::-webkit-scrollbar-thumb{background:transparent}
 .di-panel{min-height:0;animation:diIn var(--m-base) var(--e-enter)}
 @keyframes diIn{from{opacity:0;transform:translateY(6px)}}
 .di-secbody{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -1914,10 +1914,12 @@ function renderPanel(first,switching){if(!S.panel)return;const T={...SHELL_DEFAU
  $('#pnc').innerHTML=isTbl?`<div class="pw di-pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet ${S.tedit?'di-sheet-edit':''} ${shellClasses()}">${b.b}</div></div>`:`<div class="pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet di-sheet-plain"><div class="ph"><span class="pht"><i class="phm" aria-hidden="true"></i><b id="pnlTitle">${t}</b></span><span class="pha">${headStatus()}${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',15)}</button></span></div><div class="pb">${b.b}</div></div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc&&LB('rememberScroll',T.scrollKeep)){const nb=$('#pnc .di-scroll')||$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));if(S.panel==='table'&&S.tedit)wireTable();
- /* height FLIP: glide between panel sizes instead of snapping (open/close already glide via the grid rows).
-    Deliberate exception to the compositor-only rule: the pill's own height is animated, one bounded
-    morph per panel render, fully reduced-motion gated. Tokens: --m-morph / --e-morph. */
- if(!S.rm&&(switching||!first)&&$('#pnl').classList.contains('on')){const h1=$('#inner').offsetHeight;if(Math.abs(h1-h0)>4){const mc=getComputedStyle(document.documentElement);$('#pill').animate([{height:h0+'px'},{height:h1+'px'}],{duration:mc.getPropertyValue('--m-morph').trim()||'340ms',easing:mc.getPropertyValue('--e-morph').trim()||'cubic-bezier(.32,.72,.24,1)'})}}
+ /* Height changes: compositor-only crossfade (no height/layout animation per frame).
+    The grid row (.gr) handles open/close; panel-to-panel size changes snap while content fades in. */
+ if(!S.rm&&(switching||!first)&&$('#pnl').classList.contains('on')){
+   const h1=$('#inner').offsetHeight;
+   if(Math.abs(h1-h0)>4){const pnc=$('#pnc');if(pnc&&pnc.animate)pnc.animate([{opacity:.6,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(.22,1,.36,1)'})}
+ }
  if(!first&&fk){const[a,id]=fk.split('|'),n=a==='k'?$(`#pnc input[data-k="${id}"]`):a==='sk'?$(`#pnc input[data-sk="${id}"]`):$(`#pnc [data-a="${a}"]${id!=='undefined'?`[data-id="${id}"]`:''}`);n&&n.focus()}
  /* navAutoscroll last: the focus restore above may scroll the rail, so keep
     the active tab in view as the final word (inside .di-nav only) */
@@ -2140,7 +2142,11 @@ const ORD=['table','notif','sto','media','xf','priv','sys','set','bt'];
 const _tp=togglePanel;
 togglePanel=function(n,tr,hl){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr,hl)};
 const _rp=renderPanel;
-renderPanel=function(first,switching){const old=switching&&!S.rm?$('#pnc .pw'):null,g=old&&old.cloneNode(true);if(g){g.classList.remove('psw');g.classList.add('gh','noanim');g.setAttribute('inert','')}_rp(first,switching);if(g){$('#pnc').appendChild(g);setTimeout(()=>g.remove(),300)};syncGlow();requestAnimationFrame(()=>{if(S.panel)syncGlow()})};
+renderPanel=function(first,switching){
+  _rp(first,switching);
+  /* sync glow once after render (no per-frame measuring). */
+  try{syncGlow();}catch(_){}
+};
 chrome();
 
 /* ===== 4E-1.9-PRE B4: #isl width morph runs on the compositor (transform, no width transition) ===== */
@@ -2212,6 +2218,9 @@ const wm = (() => {
     M.active = true; M.to = to;
     /* the pill radius is animated below; its CSS transition would outrank the animation */
     pill.style.transition = 'transform .3s var(--ez),--mx .35s ease-out,--my .35s ease-out';
+    /* Set glow base once from layout (no WAAPI animations yet). The glow's scale/radius
+       WAAPI animations handle the morph; finish() re-syncs after. No per-frame layout reads. */
+    try { syncGlow(); } catch (_) {}
     const opt = { duration: dur, easing: ease, fill: 'forwards' };
     const add = (el, prop, a, b) => { if (el) M.anims.push(el.animate([{ [prop]: a }, { [prop]: b }], opt)); };
     add(pill, 'transform', `scaleX(${k0})`, `scaleX(${k1})`);
@@ -2255,8 +2264,6 @@ const wm = (() => {
       M.anims.push(glow.animate(grk, opt));
     }
     if (oldTwo && newTwo) add($id('clock'), 'translate', `${s0}px 0`, `${s1}px 0`);
-    const trackGlow = () => { if (!M.active) return; try { syncGlow(); } catch (_) {} requestAnimationFrame(trackGlow); };
-    requestAnimationFrame(trackGlow);
     M.timer = setTimeout(finish, dur + 20);
   }
   const _chromeB4 = chrome;
