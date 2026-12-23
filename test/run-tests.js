@@ -1871,7 +1871,8 @@ async function main() {
       const gs = getComputedStyle(document.querySelector('.glow'));
       const ts = getComputedStyle(target);
       const blur = parseFloat((gs.filter || '').replace(/.*blur\\(([^)]+)px\\).*/, '$1')) || 0;
-      const gi = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset')) || 4;
+      const giRaw = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'));
+      const gi = Number.isFinite(giRaw) ? giRaw : 0;
       return {
         label,
         target: target.classList.contains('di-sheet') ? 'sheet' : 'pill',
@@ -1908,7 +1909,7 @@ async function main() {
     return { collapsed, two, banner, open };
   })()`);
   const glowOk = (f) => {
-    const gi = f.gi || 4;
+    const gi = Number.isFinite(f.gi) ? f.gi : 4;
     const even = Math.abs(f.top - gi) < 0.5 && Math.abs(f.left - gi) < 0.5 && Math.abs(f.right - gi) < 0.5 && Math.abs(f.bottom - gi) < 0.5;
     const radiusOk = Math.abs(f.r - (f.tr + gi)) < 1.5;
     // layout rect inside window AND enough top headroom for the blur paint (blur extends ~blur px beyond layout box)

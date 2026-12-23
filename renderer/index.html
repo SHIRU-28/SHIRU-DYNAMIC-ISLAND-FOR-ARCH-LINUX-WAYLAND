@@ -53,8 +53,8 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
    icons dead while visible (computed pointer-events:none with no matching rule). */
 #isl.hid{opacity:0;transform:translate(-50%,-12px) scale(.92);transition:opacity 320ms ease-in 170ms,transform 560ms cubic-bezier(.55,0,.25,1)}
 /* GLOW: solid #00D100 halo behind the pill, opacity-only breathe 0.35 <-> 0.55. Paused while hidden (QML: visible:false).
-   Inset is even on all four edges and radius tracks the pill/sheet so the ring reads as one consistent halo. */
-#isl{--glow-inset:4px;--glow-r:calc(var(--pill-r,22px) + var(--glow-inset))}
+   The glow rect matches the capsule (inset 0 by default) so only the blur fringe peeks out - a smooth, even halo with no solid band. Radius tracks the pill/sheet so the ring reads as one consistent halo. */
+#isl{--glow-inset:0px;--glow-r:calc(var(--pill-r,22px) + var(--glow-inset))}
 #isl.two,#isl.bnr{--glow-r:calc(var(--pill-r,22px) + 4px + var(--glow-inset))}
 #isl.pn{--glow-r:calc(40px + var(--glow-inset))}
 .glow{position:absolute;left:var(--glow-left,calc(var(--glow-inset)*-1));top:var(--glow-top,calc(var(--glow-inset)*-1));width:var(--glow-w,calc(100% + var(--glow-inset)*2));height:var(--glow-h,calc(100% + var(--glow-inset)*2));border-radius:var(--glow-r);background:var(--accent);filter:blur(10px);opacity:var(--glow-op);animation:br 4s ease-in-out infinite;z-index:0;pointer-events:none}
@@ -803,7 +803,7 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 #pill::before{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--pl-glass-tint,transparent);pointer-events:none;z-index:0}
 #pill{box-shadow:inset 0 0 0 calc(var(--pl-border-w,1) * 1px * var(--pill-edge-k,1)) color-mix(in srgb,var(--pill-edge,transparent) calc(var(--pl-border-opacity,100) * 1%),transparent),0 calc(var(--pl-shadow-y,0) * 1px) calc(var(--pl-shadow-blur,0) * 1px) rgba(0,0,0,calc(var(--pl-shadow-opacity,0) / 100 * .55 * var(--al-pill-shadow,100) / 100 * var(--mo-shadow-k,1)))}
 /* glow */
-#isl{--glow-inset:calc(var(--pl-glow-inset,4) * 1px);--pl-spread-k:calc(var(--pl-glow-spread,35) / 35)}
+#isl{--glow-inset:calc(var(--pl-glow-inset,0) * 1px);--pl-spread-k:calc(var(--pl-glow-spread,35) / 35)}
 .glow{filter:blur(calc(var(--pl-glow-blur,10) * 1px))}
 .glow:not(.fl),.ring{animation-duration:var(--pl-glow-speed,4s)}
 /* motion */
@@ -2104,7 +2104,8 @@ function syncGlow(){
   if(!target)return;
   const ir=isl.getBoundingClientRect(), tr=target.getBoundingClientRect();
   if(!ir.width||!ir.height||!tr.width||!tr.height)return;
-  const gi=parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'))||4;
+  const giRaw=parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'));
+  const gi=Number.isFinite(giRaw)?giRaw:0;
   const r=parseFloat(getComputedStyle(target).borderRadius)||22;
   g.style.setProperty('--glow-left',(tr.left-ir.left-gi)+'px');
   g.style.setProperty('--glow-top',(tr.top-ir.top-gi)+'px');
@@ -2228,14 +2229,15 @@ const wm = (() => {
     add($id('top'), 'translate', `${s0}px 0`, `${s1}px 0`);
     add($id('priv'), 'translate', `${-2 * s0}px 0`, `${-2 * s1}px 0`);
     /* The glow lives behind the glass and is --glow-inset wider than the pill on each side
-       (outset = 2*inset). Scale it with the pill so it stays compositor-only, but use
-       (width+outset)/(L+outset) so its visual box lands exactly on the final CSS box when the
-       scale is cleared (no width snap), and compensate its corner radius elliptically from the
-       actual pill radii (pillR + inset; handles panel 40px and custom --pill-r) so the blurred
-       corners keep a circular shape. */
+       (outset = 2*inset; default 0 so only the blur fringe shows). Scale it with the pill so it
+       stays compositor-only, but use (width+outset)/(L+outset) so its visual box lands exactly on
+       the final CSS box when the scale is cleared (no width snap), and compensate its corner radius
+       elliptically from the actual pill radii (pillR + inset; handles panel 40px and custom --pill-r)
+       so the blurred corners keep a circular shape. */
     const glow = document.querySelector('#isl > .glow');
     if (glow) {
-      const gi = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset')) || 4;
+      const giRaw = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'));
+      const gi = Number.isFinite(giRaw) ? giRaw : 0;
       const outset = gi * 2;
       const g0 = (from + outset) / (L + outset), g1 = (to + outset) / (L + outset);
       const oldGR = oldR + gi, newGR = newR + gi;
