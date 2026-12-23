@@ -21,12 +21,13 @@ test('default size is 880x640 and centered on the work area', () => {
   assert.equal(opts.y, 220);
 });
 
-test('normal window flags: native frame, taskbar, not always-on-top, not transparent', () => {
+test('normal window flags: frameless custom-titlebar, taskbar, not always-on-top, not transparent', () => {
   const opts = sw.buildSettingsWindowOptions(WORK, null, PRELOAD);
-  assert.equal(opts.frame, true);
+  assert.equal(opts.frame, false);
   assert.equal(opts.resizable, true);
   assert.equal(opts.minimizable, true);
   assert.equal(opts.maximizable, true);
+  assert.equal(opts.fullscreenable, true);
   assert.equal(opts.skipTaskbar, false);
   assert.equal(opts.alwaysOnTop, false);
   assert.equal(opts.transparent, false);
@@ -144,4 +145,16 @@ test('writeSavedBounds refuses invalid bounds', () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('CONTROL_IPC exposes the frameless window control channels', () => {
+  assert.deepStrictEqual(sw.CONTROL_IPC, Object.freeze({
+    minimize: 'win:minimize',
+    maximizeToggle: 'win:maximize-toggle',
+    close: 'win:close',
+    isMaximized: 'win:is-maximized',
+    maximizedChanged: 'win:maximized-changed',
+  }));
+  // frozen contract (no accidental renames at runtime)
+  assert.equal(Object.isFrozen(sw.CONTROL_IPC), true);
 });

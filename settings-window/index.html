@@ -42,6 +42,12 @@ header{
   background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
   backdrop-filter:blur(18px) saturate(120%);-webkit-backdrop-filter:blur(18px) saturate(120%);
   position:relative;z-index:5;
+  -webkit-app-region: drag; /* frameless window: drag by the header */
+  user-select:none;
+}
+header button, header input, header a, header select, header textarea,
+header .search-wrap, header .header-actions, header #dirty, header [role="search"]{
+  -webkit-app-region: no-drag;
 }
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .brand-mark{
@@ -71,6 +77,42 @@ header .grow{flex:1;min-width:16px}
 #dirty::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 1.6s ease-in-out infinite;flex:none}
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.75)}}
 .header-actions{display:flex;align-items:center;gap:8px;margin-left:4px}
+
+/* ===== window traffic lights (frameless titlebar controls) ===== */
+.win-controls{display:flex;align-items:center;gap:8px;margin-left:6px;padding-left:10px;border-left:1px solid var(--line);-webkit-app-region:no-drag}
+.win-dot{
+  width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.28);padding:0;margin:0;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;position:relative;
+  transition:transform var(--m-fast) var(--e-emph),filter var(--m-fast) var(--e-enter),box-shadow var(--m-fast) var(--e-enter);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+  -webkit-app-region:no-drag;
+}
+.win-dot:hover{filter:brightness(1.08);transform:scale(1.08)}
+.win-dot:active{transform:scale(.94)}
+.win-dot:focus-visible{outline:var(--focus-ring) solid color-mix(in srgb,var(--accent) 70%, #fff 10%);outline-offset:2px}
+.win-dot svg{width:8px;height:8px;opacity:0;transition:opacity 120ms ease;display:block;pointer-events:none}
+.win-controls:hover .win-dot svg,.win-dot:focus-visible svg{opacity:.9}
+.win-dot.min{background:#f5c042}
+.win-dot.max{background:#62c554}
+.win-dot.close{background:#ee6a5f}
+.win-dot.min svg{stroke:#7a4a00}
+.win-dot.max svg{stroke:#1f5a18}
+.win-dot.close svg{stroke:#6a1310}
+/* maximized state: show restore glyph via class toggle on button */
+.win-dot.max .ico-restore{display:none}
+.win-dot.max.is-max .ico-max{display:none}
+.win-dot.max.is-max .ico-restore{display:block}
+
+/* frameless resize hit zones (no-drag; WM owns actual resize when supported) */
+.resize-edge{position:fixed;z-index:1000;-webkit-app-region:no-drag}
+.resize-edge.n{top:0;left:10px;right:10px;height:6px;cursor:n-resize}
+.resize-edge.s{bottom:0;left:10px;right:10px;height:6px;cursor:s-resize}
+.resize-edge.e{top:10px;right:0;bottom:10px;width:6px;cursor:e-resize}
+.resize-edge.w{top:10px;left:0;bottom:10px;width:6px;cursor:w-resize}
+.resize-edge.nw{top:0;left:0;width:10px;height:10px;cursor:nw-resize}
+.resize-edge.ne{top:0;right:0;width:10px;height:10px;cursor:ne-resize}
+.resize-edge.sw{bottom:0;left:0;width:10px;height:10px;cursor:sw-resize}
+.resize-edge.se{bottom:0;right:0;width:10px;height:10px;cursor:se-resize}
 
 /* ===== shared controls ===== */
 .btn{
@@ -497,6 +539,17 @@ body.rm *,body.rm *::before,body.rm *::after{animation-duration:0.01ms !importan
 
 </head>
 <body>
+<!-- Frameless resize hit zones (edges/corners). Actual resize is owned by the
+     WM when supported (resizable:true); these provide cursor affordance and
+     no-drag regions. No manual JS resize is implemented. -->
+<div class="resize-edge n" aria-hidden="true"></div>
+<div class="resize-edge s" aria-hidden="true"></div>
+<div class="resize-edge e" aria-hidden="true"></div>
+<div class="resize-edge w" aria-hidden="true"></div>
+<div class="resize-edge nw" aria-hidden="true"></div>
+<div class="resize-edge ne" aria-hidden="true"></div>
+<div class="resize-edge sw" aria-hidden="true"></div>
+<div class="resize-edge se" aria-hidden="true"></div>
 <div id="app">
   <header>
     <div class="brand" aria-label="Shiru Island Settings">
@@ -519,7 +572,18 @@ body.rm *,body.rm *::before,body.rm *::after{animation-duration:0.01ms !importan
       </button>
       <button class="btn accent" id="apply" type="button">Apply</button>
       <button class="btn ghost" id="cancel" type="button">Cancel</button>
-      <button class="btn ghost" id="winclose" type="button" aria-label="Close settings" title="Close" style="padding:7px 10px;font-size:16px;line-height:1">×</button>
+      <div class="win-controls" aria-label="Window controls">
+        <button class="win-dot min" id="winmin" type="button" aria-label="Minimize window" title="Minimize">
+          <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><line x1="1.5" y1="5" x2="8.5" y2="5" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="win-dot max" id="winmax" type="button" aria-label="Maximize window" aria-pressed="false" title="Maximize">
+          <svg class="ico-max" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1" fill="none" stroke-width="1.1"/></svg>
+          <svg class="ico-restore" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x="3.2" y="1.5" width="5.3" height="5.3" rx="0.8" fill="none" stroke-width="1"/><rect x="1.5" y="3.2" width="5.3" height="5.3" rx="0.8" fill="#62c554" stroke-width="1"/></svg>
+        </button>
+        <button class="win-dot close" id="winclose" type="button" aria-label="Close settings" title="Close">
+          <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><line x1="2.2" y1="2.2" x2="7.8" y2="7.8" stroke-width="1.2" stroke-linecap="round"/><line x1="7.8" y1="2.2" x2="2.2" y2="7.8" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
     </div>
   </header>
   <div id="main">
@@ -2030,7 +2094,42 @@ function wireChrome() {
   bind('#cancel2', cancelDraft);
   bind('#reset-section', () => resetSection(activeSection));
   bind('#reset-all', resetAll);
-  bind('#winclose', () => { if (isDirty()) { status('Unsaved changes - Apply or Cancel.', 'warn'); return; } try { window.close(); } catch (_) {} });
+
+  // Frameless window controls (titlebar traffic lights). Close keeps the
+  // existing unsaved-changes guard as the single close path.
+  const wc = (bridge && bridge.windowControls) ? bridge.windowControls : null;
+  const maxBtn = $('#winmax');
+  const syncMaxState = (maxed) => {
+    if (!maxBtn) return;
+    const on = !!maxed;
+    maxBtn.classList.toggle('is-max', on);
+    maxBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    maxBtn.setAttribute('aria-label', on ? 'Restore window' : 'Maximize window');
+    maxBtn.title = on ? 'Restore' : 'Maximize';
+  };
+  bind('#winmin', () => { if (wc && wc.minimize) wc.minimize(); });
+  bind('#winmax', async () => {
+    if (!wc || !wc.maximize) return;
+    try { syncMaxState(await wc.maximize()); } catch (_) {}
+  });
+  bind('#winclose', () => {
+    if (isDirty()) { status('Unsaved changes - Apply or Cancel.', 'warn'); return; }
+    if (wc && wc.close) { wc.close(); return; }
+    try { window.close(); } catch (_) {}
+  });
+  if (wc && typeof wc.onMaximizeChange === 'function') {
+    wc.onMaximizeChange((v) => syncMaxState(v));
+  }
+  if (wc && typeof wc.isMaximized === 'function') {
+    wc.isMaximized().then((v) => syncMaxState(v)).catch(() => {});
+  }
+  // Double-click the drag region toggles maximize (standard desktop affordance).
+  const header = document.querySelector('header');
+  if (header) header.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button, input, a, select, textarea, .search-wrap, .win-controls, #dirty')) return;
+    if (wc && wc.maximize) wc.maximize().then(syncMaxState).catch(() => {});
+  });
+
   document.addEventListener('keydown', onKeydown);
   const content = $('#content');
   content.addEventListener('input', (e) => onField(e.target));

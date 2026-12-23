@@ -60,6 +60,16 @@ function centerBounds (size, workArea) {
 // True when at least MIN_VISIBLE pixels of the window are reachable on each
 // axis so the user can grab the titlebar and drag it back.
 const MIN_VISIBLE = 64;
+
+// IPC channels for the frameless settings window controls (handled in main.js,
+// exposed via preload). Kept here so the contract is unit-testable.
+const CONTROL_IPC = Object.freeze({
+  minimize: 'win:minimize',
+  maximizeToggle: 'win:maximize-toggle',
+  close: 'win:close',
+  isMaximized: 'win:is-maximized',
+  maximizedChanged: 'win:maximized-changed',
+});
 function isReachable (bounds, workArea) {
   const wa = workArea && typeof workArea === 'object' ? workArea : null;
   if (!wa) return true; // no work area to judge against: keep it
@@ -112,6 +122,10 @@ function resolveBounds (savedBounds, workArea) {
 /**
  * Build BrowserWindow options for the Settings window.
  *
+ * Frameless but otherwise a normal desktop window: custom in-app titlebar
+ * owns minimize/maximize/close, the window is resizable/movable by the WM,
+ * shows in taskbar/Alt-Tab, and is never always-on-top or transparent.
+ *
  * @param {{x:number,y:number,width:number,height:number}|null} workArea
  *   The target display workArea (screen.getDisplayNearestPoint(...).workArea).
  * @param {object|null} savedBounds  Previously persisted {x,y,width,height}.
@@ -127,10 +141,11 @@ function buildSettingsWindowOptions (workArea, savedBounds, preloadPath) {
     height: b.height,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
-    frame: true,
+    frame: false,
     resizable: true,
     minimizable: true,
     maximizable: true,
+    fullscreenable: true,
     skipTaskbar: false,
     alwaysOnTop: false,
     transparent: false,
@@ -182,6 +197,7 @@ module.exports = {
   MIN_HEIGHT,
   BACKGROUND_COLOR,
   MIN_VISIBLE,
+  CONTROL_IPC,
   sanitizeBounds,
   clampSize,
   centerBounds,

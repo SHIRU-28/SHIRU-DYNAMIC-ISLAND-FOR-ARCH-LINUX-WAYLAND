@@ -258,8 +258,18 @@ ipcMain.handle('shiru:restart-island', () => {
   return { ok: true };
 });
 
-// Settings window: a normal application window (native frame, taskbar, Alt-Tab).
+// Settings window: a normal application window (frameless, custom titlebar,
+// taskbar, Alt-Tab). Window controls are exposed to the renderer via IPC so the
+// in-app traffic-light buttons work; the renderer owns the unsaved-changes guard.
 let settingsWin = null;
+function isSettingsSender(event) {
+  return !!(settingsWin && !settingsWin.isDestroyed() && event.sender === settingsWin.webContents);
+}
+function sendSettingsMaximizedState() {
+  if (!settingsWin || settingsWin.isDestroyed()) return;
+  const maximized = settingsWin.isMaximized();
+  settingsWin.webContents.send(settingsWindow.CONTROL_IPC.maximizedChanged, maximized);
+}
 function openSettingsWindow() {
   if (settingsWin && !settingsWin.isDestroyed()) {
     if (settingsWin.isMinimized()) settingsWin.restore();
@@ -287,16 +297,41 @@ function openSettingsWindow() {
   }
   const saveBounds = () => {
     if (!settingsWin || settingsWin.isDestroyed()) return;
-    if (settingsWin.isMinimized() || settingsWin.isFullScreen()) return;
+    if (settingsWin.isMinimized() || settingsWin.isFullScreen() || settingsWin.isMaximized()) return;
     const b = settingsWin.getBounds();
     settingsWindow.writeSavedBounds(settingsDir, b);
   };
   settingsWin.on('close', saveBounds);
+  settingsWin.on('maximize', sendSettingsMaximizedState);
+  settingsWin.on('unmaximize', sendSettingsMaximizedState);
   settingsWin.on('closed', () => {
     settingsWin = null;
   });
 }
 ipcMain.on('shiru:open-settings', () => openSettingsWindow());
+
+// Frameless settings-window controls (renderer checks unsaved changes before close).
+ipcMain.handle(settingsWindow.CONTROL_IPC.minimize, (event) => {
+  if (!isSettingsSender(event) || !settingsWin || settingsWin.isDestroyed()) return false;
+  settingsWin.minimize();
+  return true;
+});
+ipcMain.handle(settingsWindow.CONTROL_IPC.maximizeToggle, (event) => {
+  if (!isSettingsSender(event) || !settingsWin || settingsWin.isDestroyed()) return false;
+  if (settingsWin.isMaximized()) settingsWin.unmaximize();
+  else settingsWin.maximize();
+  return settingsWin.isMaximized();
+});
+ipcMain.handle(settingsWindow.CONTROL_IPC.close, (event) => {
+  if (!isSettingsSender(event) || !settingsWin || settingsWin.isDestroyed()) return false;
+  // Renderer has already applied the unsaved-changes guard; close the window.
+  settingsWin.close();
+  return true;
+});
+ipcMain.handle(settingsWindow.CONTROL_IPC.isMaximized, (event) => {
+  if (!isSettingsSender(event) || !settingsWin || settingsWin.isDestroyed()) return false;
+  return settingsWin.isMaximized();
+});
 
 
 

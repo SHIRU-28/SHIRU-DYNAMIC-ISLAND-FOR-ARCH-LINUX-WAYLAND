@@ -64,6 +64,19 @@ contextBridge.exposeInMainWorld('shiru', {
     // About actions: open the settings folder / restart the island
     openConfigFolder: () => ipcRenderer.invoke('shiru:open-config'),
     restartIsland: () => ipcRenderer.invoke('shiru:restart-island'),
+    // Frameless settings window controls (custom titlebar). No-ops when there is
+    // no settings window; main process validates the sender.
+    windowControls: {
+        minimize: () => ipcRenderer.invoke('win:minimize'),
+        maximize: () => ipcRenderer.invoke('win:maximize-toggle'),
+        close: () => ipcRenderer.invoke('win:close'),
+        isMaximized: () => ipcRenderer.invoke('win:is-maximized'),
+        onMaximizeChange: (cb) => {
+            const handler = (_e, maximized) => cb(!!maximized);
+            ipcRenderer.on('win:maximized-changed', handler);
+            return () => ipcRenderer.removeListener('win:maximized-changed', handler);
+        },
+    },
     onShortcut: (cb) => ipcRenderer.on('shiru:shortcut', (_e, s) => cb(s)),
     _mock_ping: () => ipcRenderer.invoke('shiru:ping'),
 });
