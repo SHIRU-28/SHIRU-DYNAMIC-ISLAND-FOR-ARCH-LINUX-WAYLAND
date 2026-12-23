@@ -1,3 +1,11 @@
+## Settings composite layer - phase A (2026-12-23)
+14 composites added on top of existing leaves (never replacing them):
+section displays (common density, notif, media, agenda, bt, sys, sto, xf,
+priv, focus, clip), pill content, face content, system details. Presets
+write leaves atomically; resolveComposite derives the active preset or
+'custom'. Registry tests cover shape, leaf existence, no double ownership,
+valid preset values and derivation. Audit unchanged: 500/500 resolve.
+The settings window renders them in the redesign phase.
 ## Final integration - Part 7 final test gate (2026-12-23)
 Fully integrated tree: unit suite `node --test test/*.test.js` = 112/112
 pass; visual/behavioural harness = 255/255 checks PASS on a clean tree
