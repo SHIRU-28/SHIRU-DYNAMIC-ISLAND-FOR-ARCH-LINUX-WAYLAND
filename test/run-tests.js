@@ -134,6 +134,9 @@ async function main() {
   };
   await freeze();
 
+  // keep the island visible across the long visual-capture run: auto-hide timing is covered explicitly below
+  await win.webContents.executeJavaScript(`C.HIDE = 600000; clearTimeout(hideT); hideT = 0; true`);
+
   // high contrast: the hc class brightens the secondary text tokens, then resets
   const hcFacts = await win.webContents.executeJavaScript(`(() => {
     const t2 = () => getComputedStyle(document.documentElement).getPropertyValue('--t2').trim();
@@ -2025,6 +2028,27 @@ async function main() {
       JSON.stringify(f));
   }
 
+  // periodic state refreshes (media position ticks, sysmon, clock sync) must not defer auto-hide forever
+  const periodicHideFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const isl = document.getElementById('isl');
+    const prev = { HIDE: C.HIDE, banner: S.banner, panel: S.panel, q: S.q, hover: S.hover };
+    S.banner = null; S.panel = null; S.q = []; S.hover = false; S.vis = true; S.lock = false; C.HIDE = 600; clearTimeout(hideT); hideT = 0;
+    try {
+      refresh();
+      const t = setInterval(() => refresh(), 150);
+      await sleep(1150);
+      clearInterval(t);
+      return { hid: isl.classList.contains('hid'), vis: S.vis };
+    } finally {
+      C.HIDE = prev.HIDE; S.banner = prev.banner; S.panel = prev.panel; S.q = prev.q; S.hover = prev.hover;
+      S.vis = true; S._ch = ''; S._sq = undefined; refresh(); chrome();
+    }
+  })()`);
+  check('periodic refresh ticks do not defer auto-hide',
+    periodicHideFacts.hid === true && periodicHideFacts.vis === false,
+    JSON.stringify(periodicHideFacts));
+
   // motion system: the tokens resolve on the island root ...
   const motionFacts = await win.webContents.executeJavaScript(`(() => {
     const cs = getComputedStyle(document.documentElement);
@@ -2208,6 +2232,7 @@ async function main() {
     const top = getComputedStyle(document.querySelector('#isl')).top;
     const out = { top, hide: C.HIDE };
     applyPillOpts({ offsetY: 0, hideDelay: 1000 });
+    C.HIDE = 600000; clearTimeout(hideT); hideT = 0;
     return out;
   })()`);
   check('pill offset and auto-hide delay apply', optFacts.top === '46px' && optFacts.hide === 2500, JSON.stringify(optFacts));

@@ -1396,7 +1396,10 @@ function log(m){S.log=m}
 /* ===== VISIBILITY / HIDE RULES ===== */
 function reveal(){if(S.lock)return;if(!S.vis){if(now()-S.lastRev<C.GAP){setTimeout(reveal,C.GAP);return}S.lastRev=now()}S.vis=true;refresh()}
 const held=()=>((S.hover&&PLV.pinOnHover!==false)||(S.panel&&ISLAND.stickyOnOpen)||S.banner||S.q.length||(anyPv()&&FACE.privacyFace));/* media/transients auto-hide like peek; privacy indicators stay safety-pinned; pinOnHover=false lets a hovered pill auto-hide; stickyOnOpen=false lets the pill auto-hide while the dropdown is open */
-function scheduleHide(){clearTimeout(hideT);if(S.vis&&!held())hideT=setTimeout(()=>{S.vis=false;refresh()},C.HIDE)}
+/* The deadline is anchored to reveal / hover-leave: periodic state updates (media
+   position ticks, sysmon, clock sync) call refresh() and must not push it out
+   forever. Held states cancel it; when they clear, refresh() starts a fresh one. */
+function scheduleHide(){if(!S.vis||held()){clearTimeout(hideT);hideT=0;return}if(hideT)return;hideT=setTimeout(()=>{hideT=0;if(!S.vis||held())return;S.vis=false;refresh()},C.HIDE)}
 const anyPv=()=>S.pv.mic||S.pv.cam||S.pv.scr;
 /* One padded hover/capture zone around the island (+ the hidden hint line),
    shared by the hover logic here and the click-bounds reporter below. The old
