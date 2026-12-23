@@ -2386,7 +2386,7 @@ async function main() {
       tprev: !!document.querySelector('#tprev'),
     };
   })()`);
-  check('settings window renders one nav and one control per registry entry', swFacts.navs === swFacts.sections && swFacts.navs >= 12 && swFacts.ctls === swFacts.settings && swFacts.registryIds === swFacts.settings && swFacts.ctls > 300, JSON.stringify({ navs: swFacts.navs, sections: swFacts.sections, ctls: swFacts.ctls, settings: swFacts.settings }));
+  check('settings window renders one nav and one control per registry entry', swFacts.navs === swFacts.sections && swFacts.navs === 13 && swFacts.ctls === swFacts.settings && swFacts.registryIds === swFacts.settings && swFacts.ctls > 300, JSON.stringify({ navs: swFacts.navs, sections: swFacts.sections, ctls: swFacts.ctls, settings: swFacts.settings }));
   check('every rendered control resolves in the registry and has an input', swFacts.unresolved.length === 0 && swFacts.emptyRows === 0, JSON.stringify({ unresolved: swFacts.unresolved, emptyRows: swFacts.emptyRows }));
   check('settings debug API is exposed and the window starts clean', swFacts.api === 'apply,draft,isDirty,resetSection,saved,sectionIds,set' && swFacts.apiSections === swFacts.sections && swFacts.clean === false && swFacts.dirtyHidden, JSON.stringify({ api: swFacts.api, apiSections: swFacts.apiSections, clean: swFacts.clean }));
   check('pill and table preview surfaces exist with a broad preview map', swFacts.mini && swFacts.tprev && swFacts.pmap >= 80, 'pmap=' + swFacts.pmap);

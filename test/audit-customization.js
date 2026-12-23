@@ -92,11 +92,15 @@ const registeredTotal = [...registryPaths].filter((p) => getAt(DEFAULTS, p) !== 
 console.log('');
 console.log(`Option leaves: ${allPaths.length - internal.length} (+${internal.length} internal state)   registry entries: ${registryPaths.size}   resolving: ${registeredTotal}`);
 console.log(`Registry sections: ${REG.SECTIONS.map((s) => s.id + '(' + s.settings.length + ')').join(' ')}`);
-/* settings groups whose controls render under differently-named registry sections */
-const GROUP_SECTIONS = { general: ['a11y', 'advanced'], notifications: ['notif'], calendar: ['system'], shortcuts: ['dock'], notifMedia: ['notif'] };
-const unregisteredGroups = Object.keys(DEFAULTS).filter((g) => g !== 'version' && !REG.SECTIONS.some((s) => s.id === g) && !GROUP_SECTIONS[g]);
-if (unregisteredGroups.length) console.log(`Groups with no matching registry section id: ${unregisteredGroups.join(', ')}`);
-else console.log('Every settings group maps to a registry section (directly or via GROUP_SECTIONS).');
+/* Derive group->section mapping from the registry (a group resolves if any
+   registry entry's path starts with `${group}.` or equals the group). */
+const GROUP_SECTIONS = {};
+for (const g of Object.keys(DEFAULTS).filter((x) => x !== 'version')) {
+  GROUP_SECTIONS[g] = REG.SECTIONS.filter((sec) => sec.settings.some((e) => e.id === g || e.id.startsWith(g + '.'))).map((s) => s.id);
+}
+const unregisteredGroups = Object.keys(GROUP_SECTIONS).filter((g) => GROUP_SECTIONS[g].length === 0);
+if (unregisteredGroups.length) console.log(`Groups with no matching registry section: ${unregisteredGroups.join(', ')}`);
+else console.log('Every settings group maps to a registry section (derived from registry).');
 console.log(gaps ? `${gaps} area(s) below the spec floor - see PROGRESS.md for the owning-part gaps` : 'every spec area meets its floor');
 
-if (process.argv.includes('--strict') && gaps) process.exitCode = 1;
+if (process.argv.includes('--strict') && (gaps || unregisteredGroups.length)) process.exitCode = 1;
