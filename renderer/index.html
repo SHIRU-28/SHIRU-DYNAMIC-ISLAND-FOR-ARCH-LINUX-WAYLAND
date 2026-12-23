@@ -353,7 +353,7 @@ body:has(#isl.hid) #strip i em b{will-change:transform}
 body{font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 #clock b,.pv,.bdg,#sysb,.dim,.kv{font-variant-numeric:tabular-nums}
 /* island: springy width morph (liquid), content comes into focus on reveal */
-#isl{transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp),width 560ms var(--spr)}
+#isl{transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
 #inner{transition:filter .45s var(--ez),opacity .35s}
 .hid #inner{filter:blur(6px);opacity:0}
 /* pill transform origin for the compositor width morph */
@@ -410,12 +410,11 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 
 /* ===== v7: AMBIENT LIQUID, DIRECTIONAL PANELS, SMOOTHER LISTS ===== */
 /* reveal: the island drops out of the top edge like a bead, then settles (spring overshoot comes from --sp) */
-#isl{transition:opacity var(--revealD) var(--sp),transform 420ms var(--spr),width 560ms var(--spr)}
+#isl{transition:opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
 #isl.hid{transform:translateY(-8px) scale(var(--wk,.412),.065)}
 #inner{position:relative;z-index:1}
 /* panels: slide with the direction of travel; the old panel slides out as a ghost */
 #pnc{position:relative}
-.pw.gh{position:absolute;left:0;right:0;top:0;pointer-events:none;animation:pwout 260ms var(--ez) forwards}
 
 /* icons: spring on hover/press, play/pause pops, close turns */
 .ib svg{transition:transform var(--m-base) var(--e-emph)}.ib:hover svg{transform:scale(1.14)}.ib:active svg{transform:scale(.86)}
@@ -465,7 +464,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 @keyframes pin{from{opacity:0;transform:translateX(26px) scale(.7,.55)}}
 @keyframes pout{to{opacity:0;transform:scale(.72)}}
 @keyframes pwin{from{opacity:0;transform:translateX(calc(var(--dir,1)*16px))}}
-@keyframes pwout{to{opacity:0;transform:translateX(calc(var(--dir,1)*-16px))}}
+}
 @keyframes rcin{from{opacity:0;transform:translateY(8px)}}
 @keyframes ckin{from{opacity:0;transform:translateY(7px)}}
 .hid #inner{filter:none}#inner{transition:opacity .3s}.pl:hover{filter:none}
@@ -2215,7 +2214,7 @@ const wm = (() => {
        ~200ms where nothing visible changed, which read as mush */
     const dur = closing ? 340 : 460;
     cancelAll();
-    if (Math.abs(from - to) < 0.5) { clear(); M.target = to; return; }
+    if (Math.abs(from - to) < 0.5) { clear(); M.target = to; try { syncGlow(); } catch (_) {} return; }
     { const rb = $id('btw'); if (rb) { clearTimeout(hitFixT); rb.style.translate = ''; } }
     /* Lay out at the wider endpoint and clip/scale the pill glass down to the narrower window;
        #inner counter-scales so text stays 1:1, edge-anchored controls follow the visible frame. */

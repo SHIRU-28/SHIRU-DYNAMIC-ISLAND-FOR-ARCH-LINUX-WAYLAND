@@ -334,7 +334,7 @@ async function main() {
     const f=document.getElementById('__wheeltest'); if(f) f.remove(); sc.style.maxHeight=''; sc.scrollTop=0;
     return {has:true,afterWheel,afterProg,afterSynth,sw,ov};
   })()`);
-  check('dropdown table scrollbar hidden and wheel/scroll works', wheelFacts.has && wheelFacts.sw==='none' && wheelFacts.afterProg>0 && (wheelFacts.afterWheel>0 || wheelFacts.afterProg>0), JSON.stringify({wheelPos,wheelFacts}));
+  check('dropdown table scrollbar hidden and wheel/scroll works', wheelFacts.has && wheelFacts.sw==='none' && wheelFacts.afterProg>0 && wheelFacts.afterWheel>0, JSON.stringify({wheelPos,wheelFacts}));
 
   // focus session running (countdown card highlighted in the table)
   await win.webContents.executeJavaScript(`startFocus(1500); togglePanel('table', null, 'focus'); true`);
