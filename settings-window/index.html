@@ -405,9 +405,25 @@ footer{
 #status.err{color:#FCA5A5}
 #status.warn{color:#FCD34D}
 
-/* composite placeholder (future composite-control layer) */
+/* composite controls (preset + fine-tune leaves) */
 .composite-slot{min-height:0}
-.composite-slot[data-composite="pending"]:empty{display:none}
+.composite-slot[data-composite="pending"]:empty,.composite-slot[data-composite="ready"]:empty{display:none}
+.composite-seg{margin-top:6px}
+.ctl[data-ctl-type="composite"] .lbl .val{margin-left:auto;font-size:11px;color:var(--t3);font-variant-numeric:tabular-nums}
+.ctl[data-ctl-type="composite"][data-composite-state="custom"] .lbl .val{color:#FCD34D}
+.fine-tune{margin:-2px 0 2px;padding:0 2px}
+.fine-tune-toggle{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;font-size:11.5px;color:var(--t2);background:rgba(255,255,255,.03)}
+.fine-tune-toggle:hover{color:var(--t1)}
+.fine-tune-toggle .ft-chev{font-size:10px;line-height:1;transition:transform var(--m-fast) var(--e-enter);color:var(--t3)}
+.fine-tune[data-open="1"] .fine-tune-toggle .ft-chev{transform:rotate(180deg)}
+.fine-tune-body{display:none;padding:8px 0 0 10px;margin-top:8px;border-left:1px solid var(--line2)}
+.fine-tune[data-open="1"] .fine-tune-body{display:block}
+.fine-tune-body .ctl{padding:8px 0}
+.fine-tune-body .ctl:first-child{padding-top:2px}
+.fine-tune-body .ctl:last-child{padding-bottom:2px;border-bottom:0}
+@media (prefers-reduced-motion: reduce){
+  .fine-tune-toggle .ft-chev{transition:none}
+}
 
 /* no-match */
 #nomatch{margin:18px 22px;border:1px dashed var(--line2);border-radius:14px;background:rgba(255,255,255,.02)}
@@ -520,9 +536,15 @@ const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; 
 
 /* ===== registry ========================================================== */
 const REG = window.SettingsRegistry && Array.isArray(window.SettingsRegistry.SECTIONS) ? window.SettingsRegistry.SECTIONS : [];
+const resolveComposite = window.SettingsRegistry && typeof window.SettingsRegistry.resolveComposite === 'function'
+  ? window.SettingsRegistry.resolveComposite
+  : () => 'custom';
 const SECTIONS = [];
 const ALL = [];
 const BY_ID = new Map();
+const COMPOSITE_BY_ID = new Map();
+const COMPOSITES = [];
+const COMPOSITE_BY_LEAF = new Map();
 REG.forEach((raw, i) => {
   if (!raw || typeof raw !== 'object') return;
   const sec = {
@@ -532,6 +554,7 @@ REG.forEach((raw, i) => {
     description: String(raw.description || ''),
     groups: Array.isArray(raw.groups) ? raw.groups : [],
     settings: Array.isArray(raw.settings) ? raw.settings.filter((s) => s && s.id) : [],
+    composites: Array.isArray(raw.composites) ? raw.composites.filter((c) => c && c.id) : [],
     editors: [],
   };
   SECTIONS.push(sec);
@@ -540,6 +563,21 @@ REG.forEach((raw, i) => {
     const st = Object.assign({}, s, { section: String(s.section || sec.id), group: s.group || '', _sec: sec });
     ALL.push(st);
     if (!BY_ID.has(st.id)) BY_ID.set(st.id, st);
+  }
+  for (const c of sec.composites) {
+    if (!c || typeof c !== 'object' || !c.id) continue;
+    const cc = Object.assign({}, c, {
+      kind: 'composite',
+      type: 'composite',
+      section: String(c.section || sec.id),
+      group: c.group || '',
+      leaves: Array.isArray(c.leaves) ? c.leaves.slice() : [],
+      presets: Array.isArray(c.presets) ? c.presets.map((p) => ({ value: String(p && p.value || ''), label: String(p && (p.label || p.value) || ''), sets: Object.assign({}, p && p.sets) })) : [],
+      _sec: sec,
+    });
+    COMPOSITES.push(cc);
+    if (!COMPOSITE_BY_ID.has(cc.id)) COMPOSITE_BY_ID.set(cc.id, cc);
+    for (const leaf of cc.leaves) if (!COMPOSITE_BY_LEAF.has(leaf)) COMPOSITE_BY_LEAF.set(leaf, cc.id);
   }
 });
 
@@ -555,6 +593,8 @@ let draft = clone(DEFAULTS);
 let activeSection = '';
 let applying = false;
 let pendingIncoming = null;
+const fineTuneOpen = new Map(); // composite id -> boolean (user/auto disclosure state)
+const customForced = new Set(); // composite ids where user explicitly selected Custom
 
 /* Map-valued settings hold user data (a saved layout may be called
    "My.Preset"): they are opaque, never flattened or nested inside. */
@@ -842,6 +882,16 @@ function status(text, kind) {
 const cleanErr = (e) => String((e && e.message) || e || 'Unknown error').replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
 function setSetting(id, value) {
   draft[id] = value;
+  const cid = COMPOSITE_BY_LEAF.get(id);
+  if (cid) {
+    customForced.delete(cid);
+    const c = COMPOSITE_BY_ID.get(cid);
+    if (c) {
+      const v = resolveComposite(c, draft);
+      if (v === 'custom') fineTuneOpen.set(cid, true);
+      else fineTuneOpen.delete(cid);
+    }
+  }
   paint();
 }
 /* After an Apply, keep edits made while the write was in flight: a key that
@@ -897,6 +947,8 @@ async function applyDraft() {
 }
 function cancelDraft() {
   draft = clone(saved);
+  fineTuneOpen.clear();
+  customForced.clear();
   paint();
   status('Changes reverted.', '');
 }
@@ -907,17 +959,22 @@ function resetSection(secId) {
   const prefixes = new Set([...ids].map((id) => id.split('.')[0]));
   for (const id of ids) if (id in DEFAULTS) draft[id] = clone(DEFAULTS[id]);
   for (const id of Object.keys(EXTRA_DEFAULTS)) if (prefixes.has(id.split('.')[0]) && id in DEFAULTS) draft[id] = clone(DEFAULTS[id]);
+  for (const c of COMPOSITES) { if (c.section === secId) { fineTuneOpen.delete(c.id); customForced.delete(c.id); } }
   paint();
   status('Reset "' + sec.label + '" to its defaults.', '');
 }
 function resetAll() {
   draft = clone(DEFAULTS);
+  fineTuneOpen.clear();
+  customForced.clear();
   paint();
   status('Every setting is back to its default (draft - Apply to keep).', '');
 }
 function adopt(flatIncoming) {
   saved = withDefaults(flatIncoming);
   draft = clone(saved);
+  fineTuneOpen.clear();
+  customForced.clear();
   paint();
   refreshExport();
 }
@@ -945,13 +1002,21 @@ function fmtValue(s, v) {
   }
   return v == null ? '' : String(v);
 }
+function compositeSearchBlob(c, sec) {
+  const leafBlobs = (c.leaves || []).map((lid) => {
+    const s = BY_ID.get(lid);
+    return s ? searchBlob(s, sec) : String(lid);
+  }).join(' ');
+  return [c.id, c.keywords, c.label, c.description, sec && sec.label, c.group, 'composite', 'preset', 'custom', leafBlobs].filter(Boolean).join(' ').toLowerCase();
+}
 function controlHTML(s, sec) {
   const id = esc(s.id);
   const label = esc(s.label || s.id);
   const desc = esc(s.description || '');
   const hint = s.hint ? `<div class="hint">${esc(s.hint)}</div>` : '';
-  const search = esc(searchBlob(s, sec));
-  const type = String(s.type || 'text');
+  const isComposite = String(s.type || s.kind || '') === 'composite';
+  const search = esc(isComposite ? compositeSearchBlob(s, sec) : searchBlob(s, sec));
+  const type = isComposite ? 'composite' : String(s.type || 'text');
   let body = '';
   if (type === 'toggle') {
     body = `<div class="tog"><div class="tt"><label for="c-${id}"><b>${label}</b></label><span>${desc}</span></div><input class="sw2" id="c-${id}" type="checkbox" data-sid="${id}" aria-label="${label}"></div>`;
@@ -978,18 +1043,20 @@ function controlHTML(s, sec) {
     body = `<div class="lbl"><label for="c-${id}">${label}</label></div><input class="kin mono" id="c-${id}" type="text" data-sid="${id}" aria-label="${label}" placeholder="${esc(s.default)}" spellcheck="false" autocomplete="off">`
       + (desc ? `<div class="hint">${desc}</div>` : '') + `<div class="hint warn" data-conflict="${id}" hidden></div>` + hint;
   } else if (type === 'composite') {
-    /* Reserved for the composite-control layer (settings-registry/settings.js).
-       Renders a stable container; a future renderer can hydrate it by [data-sid]. */
-    body = `<div class="lbl"><b id="lb-${id}">${label}</b></div>`
+    const presets = Array.isArray(s.presets) ? s.presets : [];
+    const seg = presets.map((p) => `<button type="button" class="btn segbtn" data-composite-pick="${id}" data-val="${esc(p.value)}" aria-pressed="false">${esc(p.label || p.value)}</button>`).join('')
+      + `<button type="button" class="btn segbtn custom-opt" data-composite-pick="${id}" data-val="custom" aria-pressed="false">Custom</button>`;
+    body = `<div class="lbl"><b id="lb-${id}">${label}</b><span class="val" data-composite-state="${id}">Custom</span></div>`
       + (desc ? `<div class="hint">${desc}</div>` : '')
-      + `<div class="composite-slot" data-sid="${id}" data-composite="pending" aria-labelledby="lb-${id}"></div>`
+      + `<div class="seg composite-seg" role="group" aria-labelledby="lb-${id}">${seg}</div>`
+      + `<div class="composite-slot" data-composite="ready" aria-labelledby="lb-${id}"></div>`
       + hint;
   } else {
     const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s.default || ''));
     body = `<div class="lbl"><label for="c-${id}">${label}</label></div><input class="kin${time ? ' time' : ''}" id="c-${id}" type="${time ? 'time' : 'text'}" data-sid="${id}" aria-label="${label}" placeholder="${esc(s.default)}" autocomplete="off">`
       + (desc ? `<div class="hint">${desc}</div>` : '') + hint;
   }
-  return `<div class="ctl" data-sid="${id}" data-search="${search}" data-ctl-type="${esc(type)}">${body}</div>`;
+  return `<div class="ctl" data-sid="${id}" data-search="${search}" data-ctl-type="${esc(type)}"${isComposite ? ` data-composite-id="${id}"` : ''}>${body}</div>`;
 }
 
 /* ===== sections, nav, editors =========================================== */
@@ -1014,7 +1081,26 @@ function groupsOf(sec) {
 function sectionHTML(sec) {
   const cards = groupsOf(sec).map((g) => {
     const items = sec.settings.filter((s) => (s.group || 'general') === g.id);
-    return `<div class="card" data-group="${esc(g.id)}"><h3 class="ghead">${esc(g.label)}</h3>${items.map((s) => controlHTML(s, sec)).join('')}</div>`;
+    const composites = (sec.composites || []).filter((c) => (c.group || 'general') === g.id);
+    const owned = new Set();
+    let out = '';
+    for (const comp of composites) {
+      const leaves = (comp.leaves || []).map((lid) => BY_ID.get(lid)).filter((s) => s && (s.group || 'general') === g.id);
+      for (const l of leaves) owned.add(l.id);
+      out += controlHTML(comp, sec);
+      if (leaves.length) {
+        out += `<div class="fine-tune" data-fine-tune-for="${esc(comp.id)}" data-open="0">`
+          + `<button type="button" class="fine-tune-toggle btn" data-fine-tune-toggle="${esc(comp.id)}" aria-expanded="false" aria-controls="ft-${esc(comp.id)}">`
+          + `<span class="ft-label">Fine-tune</span><span class="ft-chev" aria-hidden="true">▾</span></button>`
+          + `<div class="fine-tune-body" id="ft-${esc(comp.id)}">${leaves.map((s) => controlHTML(s, sec)).join('')}</div>`
+          + `</div>`;
+      }
+    }
+    for (const s of items) {
+      if (owned.has(s.id)) continue;
+      out += controlHTML(s, sec);
+    }
+    return `<div class="card" data-group="${esc(g.id)}"><h3 class="ghead">${esc(g.label)}</h3>${out}</div>`;
   }).join('');
   const eds = (sec.editors || []).map((ed) => `<div class="editor" data-editor="${esc(ed.id)}" data-search="${esc(((ed.title || '') + ' ' + (ed.search || '')).toLowerCase())}">${ed.html()}</div>`).join('');
   return `<div class="pstrip-slot"></div><div class="sechead"><h2>${esc(sec.label)}</h2>${sec.description ? `<p class="secdesc">${esc(sec.description)}</p>` : ''}</div><div class="cards">${cards}</div>${eds ? `<div class="editors">${eds}</div>` : ''}`;
@@ -1468,6 +1554,35 @@ function paintControls() {
   }
   for (const el of $$('[data-swatch]')) el.setAttribute('aria-pressed', String(el.dataset.val) === String(draft[el.dataset.swatch]));
 }
+function compositeState(id) {
+  const c = COMPOSITE_BY_ID.get(id);
+  if (!c) return { value: 'custom', label: 'Custom' };
+  if (customForced.has(id)) return { value: 'custom', label: 'Custom' };
+  const v = resolveComposite(c, draft);
+  if (v === 'custom') return { value: 'custom', label: 'Custom' };
+  const p = (c.presets || []).find((x) => String(x.value) === String(v));
+  return { value: String(v), label: p ? String(p.label || p.value) : String(v) };
+}
+function paintComposites() {
+  const searching = !!(($('#q') && $('#q').value) || '').trim();
+  for (const c of COMPOSITES) {
+    const st = compositeState(c.id);
+    const stateEl = document.querySelector('[data-composite-state="' + c.id + '"]');
+    if (stateEl) stateEl.textContent = st.label;
+    const ctl = document.querySelector('.ctl[data-composite-id="' + c.id + '"]');
+    if (ctl) ctl.dataset.compositeState = st.value;
+    for (const btn of document.querySelectorAll('[data-composite-pick="' + c.id + '"]')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.val === st.value));
+    }
+    const ft = document.querySelector('[data-fine-tune-for="' + c.id + '"]');
+    if (ft && !searching) {
+      const open = fineTuneOpen.has(c.id) ? !!fineTuneOpen.get(c.id) : (st.value === 'custom');
+      ft.dataset.open = open ? '1' : '0';
+      const tog = ft.querySelector('[data-fine-tune-toggle="' + c.id + '"]');
+      if (tog) tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+}
 function paintDirty() {
   const d = isDirty();
   const el = $('#dirty');
@@ -1477,6 +1592,7 @@ function paintDirty() {
 }
 function paint() {
   paintControls();
+  paintComposites();
   paintPreview();
   paintEditors();
   paintDirty();
@@ -1510,8 +1626,7 @@ function onField(el) {
       const s = BY_ID.get(id);
       const def = s ? s.default : '';
       if (JSON.stringify(draft[id]) !== JSON.stringify(def)) {
-        draft[id] = def;
-        paint();
+        setSetting(id, def);
         status('Cleared - restored the default' + (s ? ' (' + fmtValue(s, def) + ')' : '') + '.', '');
       }
       return;
@@ -1526,6 +1641,34 @@ function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const ds = b.dataset;
+  if (ds.compositePick !== undefined && ds.val !== undefined) {
+    const comp = COMPOSITE_BY_ID.get(ds.compositePick);
+    if (!comp) return;
+    if (ds.val === 'custom') {
+      customForced.add(comp.id);
+      fineTuneOpen.set(comp.id, true);
+      paint();
+      return;
+    }
+    const preset = (comp.presets || []).find((p) => String(p.value) === String(ds.val));
+    if (!preset) return;
+    let n = 0;
+    for (const [k, v] of Object.entries(preset.sets || {})) {
+      if (k in DEFAULTS) { draft[k] = clone(v); n++; }
+    }
+    customForced.delete(comp.id);
+    fineTuneOpen.set(comp.id, false);
+    paint();
+    if (n) status('Preset "' + (preset.label || preset.value) + '" applied to ' + comp.label + '.', 'ok');
+    return;
+  }
+  if (ds.fineTuneToggle) {
+    const id = ds.fineTuneToggle;
+    const cur = fineTuneOpen.has(id) ? !!fineTuneOpen.get(id) : (compositeState(id).value === 'custom');
+    fineTuneOpen.set(id, !cur);
+    paintComposites();
+    return;
+  }
   if (ds.sid !== undefined && ds.val !== undefined) { setSetting(ds.sid, coerceOption(BY_ID.get(ds.sid), ds.val)); return; }
   if (ds.swatch) { setSetting(ds.swatch, ds.val); return; }
   if (ds.clear) { setSetting(ds.clear, ''); return; }
@@ -1556,10 +1699,31 @@ function runSearch() {
   let any = false;
   for (const secEl of $$('#content section[data-sec]')) {
     let secHit = false;
+    // First pass: decide matches for non-leaf-inside-fine-tune / normal controls.
     for (const ctl of $$('.ctl', secEl)) {
       const hit = !searching || (ctl.dataset.search || '').includes(q);
       ctl.style.display = hit ? '' : 'none';
       if (hit) { any = true; secHit = true; }
+    }
+    // Composite rule: a matching composite shows its leaves as well.
+    for (const compCtl of $$('.ctl[data-ctl-type="composite"]', secEl)) {
+      const compMatch = !searching || (compCtl.dataset.search || '').includes(q);
+      if (compMatch && searching) {
+        const cid = compCtl.dataset.compositeId;
+        const ft = secEl.querySelector('[data-fine-tune-for="' + cid + '"]');
+        if (ft) {
+          ft.style.display = '';
+          ft.dataset.open = '1';
+          const tog = ft.querySelector('[data-fine-tune-toggle="' + cid + '"]');
+          if (tog) tog.setAttribute('aria-expanded', 'true');
+          for (const leafCtl of $$('.ctl', ft)) { leafCtl.style.display = ''; any = true; secHit = true; }
+        }
+      }
+    }
+    // When not searching, restore fine-tune visibility/state (paint owns open/closed).
+    if (!searching) {
+      for (const ft of $$('.fine-tune', secEl)) { ft.style.display = ''; }
+      paintComposites();
     }
     for (const ed of $$('.editor', secEl)) {
       const hit = !searching || (ed.dataset.search || '').includes(q);

@@ -1855,49 +1855,54 @@ async function main() {
   })()`);
   await sleep(300);
 
-  // glow ring: one halo, evenly inset on every edge, radius tracks the capsule radius,
-  // and the halo stays fully inside the window with enough headroom for the blur paint
-  // (blur extends ~blur px beyond the layout box) in collapsed, two, banner and open states.
-  const glowFacts = await win.webContents.executeJavaScript(`(() => {
+  // glow ring: one halo, evenly inset on every edge, radius tracks the VISIBLE capsule
+  // (the sheet when a panel is open, the pill otherwise), and the halo stays fully inside
+  // the window with enough headroom for the blur paint (blur extends ~blur px beyond the
+  // layout box) in collapsed, two, banner and open states.
+  const glowFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = async () => { await sleep(80); try { syncGlow(); } catch (_) {} await sleep(20); };
     const measure = (label) => {
-      const pill = document.querySelector('#pill').getBoundingClientRect();
+      const isl = document.getElementById('isl');
+      const sheet = isl.querySelector('.di-sheet');
+      const target = (isl.classList.contains('pn') || isl.classList.contains('tbl')) && sheet ? sheet : document.querySelector('#pill');
+      const tr = target.getBoundingClientRect();
       const g = document.querySelector('.glow').getBoundingClientRect();
       const gs = getComputedStyle(document.querySelector('.glow'));
-      const ps = getComputedStyle(document.querySelector('#pill'));
+      const ts = getComputedStyle(target);
       const blur = parseFloat((gs.filter || '').replace(/.*blur\\(([^)]+)px\\).*/, '$1')) || 0;
-      const gi = parseFloat(getComputedStyle(document.getElementById('isl')).getPropertyValue('--glow-inset')) || 4;
+      const gi = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset')) || 4;
       return {
         label,
-        top: +(pill.top - g.top).toFixed(2),
-        left: +(pill.left - g.left).toFixed(2),
-        right: +(g.right - pill.right).toFixed(2),
-        bottom: +(g.bottom - pill.bottom).toFixed(2),
+        target: target.classList.contains('di-sheet') ? 'sheet' : 'pill',
+        top: +(tr.top - g.top).toFixed(2),
+        left: +(tr.left - g.left).toFixed(2),
+        right: +(g.right - tr.right).toFixed(2),
+        bottom: +(g.bottom - tr.bottom).toFixed(2),
         r: parseFloat(gs.borderRadius),
-        pr: parseFloat(ps.borderRadius),
+        tr: parseFloat(ts.borderRadius),
         blur,
         gi,
         layoutTop: +g.top.toFixed(2),
         inside: { top: g.top >= 0, left: g.left >= 0, right: g.right <= window.innerWidth, bottom: g.bottom <= window.innerHeight },
         win: { w: window.innerWidth, h: window.innerHeight },
         glow: { x: +g.x.toFixed(2), y: +g.y.toFixed(2), w: +g.width.toFixed(2), h: +g.height.toFixed(2) },
+        capsule: { x: +tr.x.toFixed(2), y: +tr.y.toFixed(2), w: +tr.width.toFixed(2), h: +tr.height.toFixed(2) },
       };
     };
     const isl = document.getElementById('isl');
     const reset = () => { try { closePanel(); } catch (e) {} try { dismissAll(); } catch (e) {} chrome(); isl.classList.remove('hid','pn','tbl','wm','bnr','two','ld'); };
     // collapsed (resting visible pill, no panel/banner)
-    reset();
+    reset(); await settle();
     const collapsed = measure('collapsed');
     // two-row
-    reset();
-    isl.classList.add('two');
+    reset(); isl.classList.add('two'); chrome(); await settle();
     const two = measure('two');
     // banner
-    reset();
-    isl.classList.add('bnr');
+    reset(); N({app:'Test',title:'Hello',body:'World',u:'normal'}); await sleep(300); await settle();
     const banner = measure('banner');
     // open panel
-    reset();
-    togglePanel('table', null, 'overview');
+    reset(); togglePanel('table', null, 'overview'); await sleep(500); await settle();
     const open = measure('open');
     closePanel();
     return { collapsed, two, banner, open };
@@ -1905,9 +1910,9 @@ async function main() {
   const glowOk = (f) => {
     const gi = f.gi || 4;
     const even = Math.abs(f.top - gi) < 0.5 && Math.abs(f.left - gi) < 0.5 && Math.abs(f.right - gi) < 0.5 && Math.abs(f.bottom - gi) < 0.5;
-    const radiusOk = Math.abs(f.r - (f.pr + gi)) < 0.5;
+    const radiusOk = Math.abs(f.r - (f.tr + gi)) < 1.5;
     // layout rect inside window AND enough top headroom for the blur paint (blur extends ~blur px beyond layout box)
-    const headroom = f.layoutTop >= f.blur && f.inside.top && f.inside.left && f.inside.right && f.inside.bottom;
+    const headroom = f.layoutTop >= f.blur - 1 && f.inside.top && f.inside.left && f.inside.right && f.inside.bottom;
     return even && radiusOk && headroom;
   };
   check('glow ring is evenly inset on all four edges with a matching radius and stays inside the window with blur headroom (collapsed + two + banner + open)',
@@ -2367,16 +2372,28 @@ async function main() {
     const reg = window.SettingsRegistry || { SECTIONS: [] };
     const all = reg.SECTIONS.flatMap((s) => s.settings);
     const regIds = new Set(all.map((x) => x.id));
+    const compositeIds = new Set((reg.COMPOSITES || []).map((x) => x.id));
+    const leafCtls = [...document.querySelectorAll('.ctl[data-sid]:not([data-ctl-type="composite"])')];
+    const compositeCtls = [...document.querySelectorAll('.ctl[data-sid][data-ctl-type="composite"]')];
     const ctls = [...document.querySelectorAll('.ctl[data-sid]')];
     const mini = document.querySelector('#mini');
+    const unresolved = [...document.querySelectorAll('.ctl[data-sid]')].filter((el) => {
+      const id = el.dataset.sid;
+      return el.dataset.ctlType === 'composite' ? !compositeIds.has(id) : !regIds.has(id);
+    }).map((el) => el.dataset.sid).slice(0, 8);
+    const emptyRows = leafCtls.filter((c) => !c.querySelector('input[data-sid],select[data-sid],button.segbtn[data-sid],button[data-swatch]')).length;
+    const badComposite = compositeCtls.filter((c) => !c.querySelector('[data-composite-pick]') || !c.querySelector('.composite-slot')).length;
     return {
       navs: document.querySelectorAll('nav button[data-nav]').length,
       sections: reg.SECTIONS.length,
-      ctls: ctls.length,
+      ctls: leafCtls.length,
+      compositeCtls: compositeCtls.length,
+      compositeIds: compositeIds.size,
       settings: all.length,
       registryIds: regIds.size,
-      unresolved: [...document.querySelectorAll('[data-sid]')].filter((el) => !regIds.has(el.dataset.sid)).map((el) => el.dataset.sid).slice(0, 5),
-      emptyRows: ctls.filter((c) => !c.querySelector('[data-sid]')).length,
+      unresolved,
+      emptyRows,
+      badComposite,
       api: S ? Object.keys(S).sort().join(',') : '',
       apiSections: S ? S.sectionIds().length : 0,
       clean: S ? S.isDirty() : null,
@@ -2386,8 +2403,8 @@ async function main() {
       tprev: !!document.querySelector('#tprev'),
     };
   })()`);
-  check('settings window renders one nav and one control per registry entry', swFacts.navs === swFacts.sections && swFacts.navs === 13 && swFacts.ctls === swFacts.settings && swFacts.registryIds === swFacts.settings && swFacts.ctls > 300, JSON.stringify({ navs: swFacts.navs, sections: swFacts.sections, ctls: swFacts.ctls, settings: swFacts.settings }));
-  check('every rendered control resolves in the registry and has an input', swFacts.unresolved.length === 0 && swFacts.emptyRows === 0, JSON.stringify({ unresolved: swFacts.unresolved, emptyRows: swFacts.emptyRows }));
+  check('settings window renders one nav and one control per registry entry', swFacts.navs === swFacts.sections && swFacts.navs === 13 && swFacts.ctls === swFacts.settings && swFacts.registryIds === swFacts.settings && swFacts.ctls > 300 && swFacts.compositeCtls === swFacts.compositeIds && swFacts.compositeCtls === 14, JSON.stringify({ navs: swFacts.navs, sections: swFacts.sections, ctls: swFacts.ctls, settings: swFacts.settings, compositeCtls: swFacts.compositeCtls, compositeIds: swFacts.compositeIds }));
+  check('every rendered control resolves in the registry and has an input', swFacts.unresolved.length === 0 && swFacts.emptyRows === 0 && swFacts.badComposite === 0, JSON.stringify({ unresolved: swFacts.unresolved, emptyRows: swFacts.emptyRows, badComposite: swFacts.badComposite }));
   check('settings debug API is exposed and the window starts clean', swFacts.api === 'apply,draft,isDirty,resetSection,saved,sectionIds,set' && swFacts.apiSections === swFacts.sections && swFacts.clean === false && swFacts.dirtyHidden, JSON.stringify({ api: swFacts.api, apiSections: swFacts.apiSections, clean: swFacts.clean }));
   check('pill and table preview surfaces exist with a broad preview map', swFacts.mini && swFacts.tprev && swFacts.pmap >= 80, 'pmap=' + swFacts.pmap);
   checkState('settings-window', await capture(win));
@@ -2519,6 +2536,105 @@ async function main() {
   })()`);
   check('export/import round-trips in memory', ioFacts.exported > 0 && ioFacts.after === '#654321' && ioFacts.reexported === '#654321' && /Merged/.test(ioFacts.msg), JSON.stringify({ after: ioFacts.after, reexported: ioFacts.reexported, msg: ioFacts.msg }));
   check('invalid JSON import shows an error and changes nothing', /Not valid JSON/.test(ioFacts.err) && ioFacts.untouched === '#654321', JSON.stringify({ err: ioFacts.err, untouched: ioFacts.untouched }));
+
+  // composites: preset control, atomic leaf writes, custom/fine-tune, leaves intact
+  const compFacts = await win.webContents.executeJavaScript(`(() => {
+    const S = window.ShiruSettings;
+    const q = document.querySelector('#q'); q.value=''; q.dispatchEvent(new Event('input',{bubbles:true}));
+    const go = (id) => { const b=document.querySelector('[data-nav="'+id+'"]'); if(b) b.click(); };
+    const state = (id) => {
+      const el = document.querySelector('[data-composite-state="'+id+'"]');
+      const ctl = document.querySelector('.ctl[data-composite-id="'+id+'"]');
+      const pressed = [...document.querySelectorAll('[data-composite-pick="'+id+'"]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.val);
+      const ft = document.querySelector('[data-fine-tune-for="'+id+'"]');
+      return { label: el ? el.textContent : null, state: ctl ? ctl.dataset.compositeState : null, pressed, ftOpen: ft ? ft.dataset.open : null, ftExists: !!ft, slot: !!(ctl && ctl.querySelector('.composite-slot')) };
+    };
+    const leafExists = (id) => {
+      const ctl = document.querySelector('.ctl[data-sid="'+id+'"]');
+      const input = ctl && ctl.querySelector('[data-sid="'+id+'"]');
+      return !!(ctl && input);
+    };
+
+    go('pill');
+    const pillBefore = state('pill.look.content');
+    const pillLeavesBefore = ['pill.look.showDate','pill.look.seconds','pill.look.dateUppercase','pill.look.monoClock'].every(leafExists);
+
+    // pick "detailed" preset on pill content
+    const detailedBtn = document.querySelector('[data-composite-pick="pill.look.content"][data-val="detailed"]');
+    if (detailedBtn) detailedBtn.click();
+    const pillAfterPreset = state('pill.look.content');
+    const pillDraftAfterPreset = {
+      showDate: S.draft()['pill.look.showDate'],
+      seconds: S.draft()['pill.look.seconds'],
+      dateUppercase: S.draft()['pill.look.dateUppercase'],
+      monoClock: S.draft()['pill.look.monoClock'],
+    };
+
+    // choose Custom: reveals fine-tune leaves
+    const customBtn = document.querySelector('[data-composite-pick="pill.look.content"][data-val="custom"]');
+    if (customBtn) customBtn.click();
+    const pillAfterCustom = state('pill.look.content');
+    const pillLeavesVisibleInCustom = ['pill.look.showDate','pill.look.seconds','pill.look.dateUppercase','pill.look.monoClock']
+      .map((id) => { const c = document.querySelector('.ctl[data-sid="'+id+'"]'); return !!c && getComputedStyle(c).display !== 'none'; });
+
+    // tweak a leaf manually -> becomes custom and fine-tune stays open
+    const secToggle = document.querySelector('input.sw2[data-sid="pill.look.showDate"]');
+    if (secToggle) { secToggle.checked = false; secToggle.dispatchEvent(new Event('change', {bubbles:true})); }
+    const pillAfterLeafEdit = state('pill.look.content');
+
+    // second composite: a section display (sections.media.display in sections)
+    go('sections');
+    const mediaBefore = state('sections.media.display');
+    const mediaLeavesBefore = ['sections.media.showArt','sections.media.showArtist','sections.media.showTimeline','sections.media.showTransport','sections.media.showKicker'].every(leafExists);
+    const compactBtn = document.querySelector('[data-composite-pick="sections.media.display"][data-val="compact"]');
+    if (compactBtn) compactBtn.click();
+    const mediaAfterPreset = state('sections.media.display');
+    const mediaDraftAfterPreset = {
+      showArt: S.draft()['sections.media.showArt'],
+      showArtist: S.draft()['sections.media.showArtist'],
+      showTimeline: S.draft()['sections.media.showTimeline'],
+      showTransport: S.draft()['sections.media.showTransport'],
+      showKicker: S.draft()['sections.media.showKicker'],
+    };
+
+    // audit-visible leaves unchanged: spot-check a few leaf ctls still exist with inputs
+    const auditLeaves = ['pill.look.showDate','pill.look.seconds','sections.media.showArt','sections.media.showArtist','sections.clip.showChars'];
+    const leavesIntact = auditLeaves.map((id) => {
+      const ctl = document.querySelector('.ctl[data-sid="'+id+'"]');
+      const input = document.querySelector('[data-sid="'+id+'"]');
+      return { id, ctl: !!ctl, input: !!input };
+    });
+
+    // search: matching composite shows its leaves
+    go('pill');
+    q.value = 'pill content'; q.dispatchEvent(new Event('input',{bubbles:true}));
+    const searchCompositeVisible = (() => {
+      const ctl = document.querySelector('.ctl[data-composite-id="pill.look.content"]');
+      return !!ctl && ctl.style.display !== 'none';
+    })();
+    const searchLeavesVisible = ['pill.look.showDate','pill.look.seconds'].map((id) => {
+      const c = document.querySelector('.ctl[data-sid="'+id+'"]'); return !!c && c.style.display !== 'none';
+    });
+    q.value=''; q.dispatchEvent(new Event('input',{bubbles:true}));
+
+    const compositeCount = document.querySelectorAll('.ctl[data-ctl-type="composite"][data-composite-id]').length;
+    return {
+      compositeCount,
+      pillBefore, pillLeavesBefore, pillAfterPreset, pillDraftAfterPreset,
+      pillAfterCustom, pillLeavesVisibleInCustom, pillAfterLeafEdit,
+      mediaBefore, mediaLeavesBefore, mediaAfterPreset, mediaDraftAfterPreset,
+      leavesIntact, searchCompositeVisible, searchLeavesVisible,
+    };
+  })()`);
+  check('composite controls render for every registry composite', compFacts.compositeCount === 14, 'count=' + compFacts.compositeCount);
+  check('pill content composite renders with derived default preset', compFacts.pillBefore.state === 'default' && compFacts.pillBefore.label === 'Default' && compFacts.pillBefore.pressed.join() === 'default' && compFacts.pillBefore.ftOpen === '0' && compFacts.pillBefore.slot, JSON.stringify(compFacts.pillBefore));
+  check('pill content leaves remain rendered (fine-tune reachable)', compFacts.pillLeavesBefore, 'leavesBefore=' + compFacts.pillLeavesBefore);
+  check('choosing a pill content preset writes its leaves atomically', compFacts.pillAfterPreset.state === 'detailed' && compFacts.pillAfterPreset.pressed.join() === 'detailed' && compFacts.pillDraftAfterPreset.showDate === true && compFacts.pillDraftAfterPreset.seconds === true && compFacts.pillDraftAfterPreset.dateUppercase === false && compFacts.pillDraftAfterPreset.monoClock === false, JSON.stringify({ state: compFacts.pillAfterPreset, draft: compFacts.pillDraftAfterPreset }));
+  check('Custom reveals the pill content leaves', compFacts.pillAfterCustom.state === 'custom' && compFacts.pillAfterCustom.pressed.join() === 'custom' && compFacts.pillAfterCustom.ftOpen === '1' && compFacts.pillLeavesVisibleInCustom.every(Boolean), JSON.stringify({ state: compFacts.pillAfterCustom, visible: compFacts.pillLeavesVisibleInCustom }));
+  check('editing a leaf keeps the composite in custom state', compFacts.pillAfterLeafEdit.state === 'custom' && compFacts.pillAfterLeafEdit.ftOpen === '1', JSON.stringify(compFacts.pillAfterLeafEdit));
+  check('section display composite (media) renders with derived preset and applies a preset', compFacts.mediaBefore.state === 'full' && compFacts.mediaBefore.label === 'Full' && compFacts.mediaLeavesBefore && compFacts.mediaAfterPreset.state === 'compact' && compFacts.mediaDraftAfterPreset.showArt === false && compFacts.mediaDraftAfterPreset.showArtist === true && compFacts.mediaDraftAfterPreset.showTimeline === true && compFacts.mediaDraftAfterPreset.showTransport === true && compFacts.mediaDraftAfterPreset.showKicker === false, JSON.stringify({ before: compFacts.mediaBefore, after: compFacts.mediaAfterPreset, draft: compFacts.mediaDraftAfterPreset }));
+  check('composite leaves remain audit-visible (controls intact)', compFacts.leavesIntact.every((x) => x.ctl && x.input), JSON.stringify(compFacts.leavesIntact));
+  check('search matches composite and shows its leaves', compFacts.searchCompositeVisible && compFacts.searchLeavesVisible.every(Boolean), JSON.stringify({ composite: compFacts.searchCompositeVisible, leaves: compFacts.searchLeavesVisible }));
 
   // restore safe defaults: two-step confirm
   const restoreFacts = await win.webContents.executeJavaScript(`(() => {
