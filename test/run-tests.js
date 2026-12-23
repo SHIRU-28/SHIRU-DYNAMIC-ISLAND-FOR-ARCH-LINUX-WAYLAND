@@ -1920,6 +1920,82 @@ async function main() {
     glowOk(glowFacts.collapsed) && glowOk(glowFacts.two) && glowOk(glowFacts.banner) && glowOk(glowFacts.open),
     JSON.stringify(glowFacts));
 
+  // Regression: while hidden the glow must not be resynced by chrome(), and on reveal the
+  // transitionend resync must correct it (no manual syncGlow() call in the probe).
+  const glowHiddenFacts = await win.webContents.executeJavaScript(`(() => {
+    const freeze = document.getElementById('test-freeze');
+    const prev = freeze ? freeze.sheet.disabled : undefined;
+    if (freeze) freeze.sheet.disabled = true; // lift freeze so animation values are real
+    try {
+      try { closePanel(); } catch (_) {}
+      try { dismissAll(); } catch (_) {}
+      S.banner = null; S.q = []; S.panel = null; S.pv = { mic: 0, cam: 0, scr: 0 };
+      S.vis = false; S.lock = false; S._sq = undefined; S._ch = '';
+      refresh(); chrome();
+      const isl = document.getElementById('isl');
+      const hidden = isl.classList.contains('hid');
+      const glow = getComputedStyle(document.querySelector('.glow')).animationPlayState;
+      const clockU = getComputedStyle(document.querySelector('#clock u')).animationPlayState;
+      const pillAfter = getComputedStyle(document.querySelector('#pill'), '::after').animationPlayState;
+      return { hidden, glow, clockU, pillAfter };
+    } finally {
+      if (freeze) freeze.sheet.disabled = prev;
+    }
+  })()`);
+  check('hidden island pauses gated infinite animations (glow/clock/pill)',
+    !!glowHiddenFacts.hidden && glowHiddenFacts.glow === 'paused' && glowHiddenFacts.clockU === 'paused' && glowHiddenFacts.pillAfter === 'paused',
+    JSON.stringify(glowHiddenFacts));
+
+  const glowRevealFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const freeze = document.getElementById('test-freeze');
+    const prev = freeze ? freeze.sheet.disabled : undefined;
+    // Unfreeze ONLY this probe so the reveal transform transition fires and transitionend resync runs.
+    if (freeze) freeze.sheet.disabled = true;
+    try {
+      try { closePanel(); } catch (_) {}
+      try { dismissAll(); } catch (_) {}
+      S.banner = null; S.q = []; S.panel = null; S.pv = { mic: 0, cam: 0, scr: 0 };
+      // 1) visible collapsed baseline (normal code paths only)
+      S.vis = true; S.lock = false; S._sq = undefined; S._ch = '';
+      refresh(); chrome();
+      await sleep(450);
+      const isl = document.getElementById('isl');
+      // 2) hide
+      S.vis = false; refresh(); chrome();
+      await sleep(450);
+      // 3) change state while hidden (makes capsule geometry differ) WITHOUT syncGlow
+      S.pv.mic = Date.now();
+      // 4) reveal (no manual syncGlow) - transitionend handler must resync after transform transition
+      S.vis = true; refresh();
+      await sleep(500);
+      const g = document.querySelector('.glow').getBoundingClientRect();
+      const sheet = isl.querySelector('.di-sheet');
+      const target = (isl.classList.contains('pn') || isl.classList.contains('tbl')) && sheet ? sheet : document.querySelector('#pill');
+      const tr = target.getBoundingClientRect();
+      const giRaw = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'));
+      const gi = Number.isFinite(giRaw) ? giRaw : 0;
+      const top = +(tr.top - g.top).toFixed(2);
+      const left = +(tr.left - g.left).toFixed(2);
+      const right = +(g.right - tr.right).toFixed(2);
+      const bottom = +(g.bottom - tr.bottom).toFixed(2);
+      // cleanup
+      S.pv.mic = 0; S.vis = true; S._sq = undefined; S._ch = '';
+      refresh(); chrome();
+      return { target: target.classList.contains('di-sheet') ? 'sheet' : 'pill', gi, top, left, right, bottom, capW: +tr.width.toFixed(2), glowW: +g.width.toFixed(2) };
+    } finally {
+      if (freeze) freeze.sheet.disabled = prev;
+    }
+  })()`);
+  {
+    const f = glowRevealFacts;
+    const gi = Number.isFinite(f.gi) ? f.gi : 0;
+    const even = Math.abs(f.top - gi) < 1.5 && Math.abs(f.left - gi) < 1.5 && Math.abs(f.right - gi) < 1.5 && Math.abs(f.bottom - gi) < 1.5;
+    check('reveal transition resyncs glow to capsule without manual syncGlow',
+      even && f.capW > 0 && f.glowW > 0,
+      JSON.stringify(f));
+  }
+
   // motion system: the tokens resolve on the island root ...
   const motionFacts = await win.webContents.executeJavaScript(`(() => {
     const cs = getComputedStyle(document.documentElement);

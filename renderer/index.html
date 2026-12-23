@@ -1155,6 +1155,7 @@ function applyPillLook(look){if(!look||typeof look!=='object')return;
   else if(t==='s'){if(!PILL_ENUM[k].includes(v))continue;if(el)el.dataset['pl'+k[0].toUpperCase()+k.slice(1)]=v;PLV[k]=v}
   else if(t==='c'){if(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))root.setProperty(prop,v.toUpperCase());else root.removeProperty(prop)}
  }
+ try{syncGlow()}catch(_){}
 }
 /* ===== T4 ENGINES: pill.faces, modules, motion, a11y, appearance.look =====
    Same contract as PILL_LOOK: every group keeps a full live value (defaults
@@ -1334,7 +1335,8 @@ const APPEARANCE={...DEFAULTS,
   r.setProperty('--pill-edge-k',(APPEARANCE.edge/100).toFixed(2));r.setProperty('--icon-k',(APPEARANCE.iconSize/100).toFixed(2));r.setProperty('--font-k',(APPEARANCE.fontScale/100).toFixed(2));
   /* the icon scale rule only exists while customized, so the default look is untouched */
   document.body.classList.toggle('ick',APPEARANCE.iconSize!==DEFAULTS.iconSize);
-  applyAppearanceLook(APPEARANCE.look)},
+  applyAppearanceLook(APPEARANCE.look);
+  try{syncGlow()}catch(_){}},
  reset(){Object.assign(APPEARANCE,DEFAULTS);APPEARANCE.apply();APPEARANCE.save();restartGlow()}};
 APPEARANCE.load();APPEARANCE.apply();
 /* ===== SECTION DISPLAY OPTIONS (Part 3) =====
@@ -1384,7 +1386,7 @@ const isl=$('#isl'),top_=$('#top');
 let snapX=0;
 function snap(){const c=getComputedStyle(isl);if(c.transform!=='none'||isl.classList.contains('wm'))return;const r=isl.getBoundingClientRect(),d=Math.round(r.left)-r.left;if(Math.abs(d)>.01){snapX+=d;isl.style.translate=snapX+'px 0'}}
 addEventListener('resize',()=>requestAnimationFrame(snap));
-isl.addEventListener('transitionend',e=>{if(e.target===isl&&(e.propertyName==='width'||e.propertyName==='transform'))snap()});
+isl.addEventListener('transitionend',e=>{if(e.target!==isl)return;if(e.propertyName==='width'||e.propertyName==='transform')snap();if(e.propertyName==='transform'&&!isl.classList.contains('hid')){try{syncGlow()}catch(_){} }});
 isl.addEventListener('transitioncancel',e=>{if(e.target===isl&&e.propertyName==='width')snap()});
 snap();
 let hideT,dwellT,banT,unreadT,undoSnap=null;
@@ -1517,7 +1519,7 @@ function chrome(){const n=new Date(),two=list0()||anyPv();
  const btH=ic('bt',18,dv.length?'#38BDF8':'rgba(255,255,255,.45)')+(dv.some(d=>d.b<=20)?'<span class="ud" style="background:#EF4444;top:-1px;bottom:auto;right:-1px"></span>':'');if(S._btH!==btH){S._btH=btH;html($('#btb'),btH)}
  ringUpdate()}
 const list0=()=>Object.keys(S.map).length;
-function refresh(){sync();chrome();scheduleHide();patchPanel()}
+function refresh(){const hidden=(!S.vis||S.lock)&&!S.panel&&!S.banner;if(hidden){scheduleHide();return}sync();chrome();scheduleHide();patchPanel()}
 /* QML: minute-boundary single-shot timer instead of 1s interval */
 setInterval(()=>{if(S.dnd&&S.muteUntil&&now()>=S.muteUntil)unmute();focusTick();liveTick();
  if(!(window.shiru&&window.shiru.mediaCommand)&&S.media&&!S.media.playing&&now()-S.media.ps>C.PAUSE_HIDE)stopMedia();
@@ -2050,7 +2052,7 @@ const tg=k=>{if(k==='lock'&&window.shiru&&window.shiru.onLockState)return;S[k]=!
  if(k==='share'&&S.banner)renderBanner();if(k==='rm')document.body.classList.toggle('rm',S.rm);if(k==='dbgStrip')$('#strip').classList.toggle('dbg',S.dbgStrip);if(k==='dnd')saveDnd();refresh()};
 /* ===== NEW: system status, device detail, seek/volume drag, focus ===== */
 const batSvg=()=>{const y=S.sys;if(!y.hasBattery)return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x=".7" y=".7" width="18" height="10.6" rx="3" fill="none" style="stroke:var(--t1)" stroke-opacity=".6"/><rect x="2.5" y="2.5" width="14" height="7" rx="1.5" style="fill:var(--t1);opacity:.85"/><path d="M20.5 4v4" style="stroke:var(--t1)" stroke-opacity=".6" stroke-linecap="round"/><path d="M10.5 2.5L7.5 6.5h2.5l-.5 3 3-4H10z" fill="#111827"/></svg>`;const c=y.chg?'#00D100':y.bat<=15?'#EF4444':'var(--t1)',w=Math.round(y.bat/100*14);return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x=".7" y=".7" width="18" height="10.6" rx="3" fill="none" style="stroke:${c}" stroke-opacity=".6"/><rect x="2.5" y="2.5" width="${w}" height="7" rx="1.5" style="fill:${c};transition:width .6s"/><path d="M20.5 4v4" style="stroke:${c}" stroke-opacity=".6" stroke-linecap="round"/>${y.chg?'<path d="M10.5 2.5L7.5 6.5h2.5l-.5 3 3-4H10z" fill="#111827"/>':''}</svg><span>${y.bat}%</span>`};
-setInterval(()=>{if(window.shiru&&window.shiru.onSysState)return;const y=S.sys;y.bat=Math.max(3,Math.min(100,y.bat+(y.chg?1:-1)));chrome();patchPanel()},10000);
+setInterval(()=>{if(window.shiru&&window.shiru.onSysState)return;const y=S.sys;y.bat=Math.max(3,Math.min(100,y.bat+(y.chg?1:-1)));if((!S.vis||S.lock)&&!S.panel&&!S.banner)return;chrome();patchPanel()},10000);
 /* global shortcuts (main registers them and sends { action }) */
 function handleShortcut(msg){const a=msg&&msg.action;
  if(a==='mute'){S.dnd?unmute():setMute(0)}
@@ -2401,7 +2403,13 @@ chrome = function () {
   // And on strip (hidden/visible toggle not needed but cheap)
   new MutationObserver(scheduleReport).observe(strip, { attributes: true, attributeFilter: ['class', 'style'] });
   // Poll as a safety net (resizes, animations that don't flip class). Skip when hidden with no toast.
-  setInterval(() => { if(!isl.classList.contains('hid') || document.querySelector('#toast #undo')) scheduleReport(); }, 400);
+  // Track Undo toast presence so its disappearance triggers one final bounds report (main must stop capturing).
+  let hadUndo = !!document.querySelector('#toast #undo');
+  setInterval(() => {
+    const hasUndo = !!document.querySelector('#toast #undo');
+    if (!isl.classList.contains('hid') || hasUndo || hadUndo) scheduleReport();
+    hadUndo = hasUndo;
+  }, 400);
   // Fire once on load
   scheduleReport();
 })();
