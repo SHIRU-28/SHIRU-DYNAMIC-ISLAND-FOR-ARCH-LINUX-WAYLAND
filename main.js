@@ -39,6 +39,7 @@ ipcMain.handle('shiru:ping', () => 'pong');
 const { SettingsStore, defaultPath, normalize, atomicWrite } = require('./settings');
 const settingsGuard = require('./daemon/settings-guard');
 const logbus = require('./daemon/logbus');
+const settingsWindow = require('./daemon/settings-window');
 const fsTop = require('fs');
 const settings = new SettingsStore(defaultPath());
 try {
@@ -257,32 +258,40 @@ ipcMain.handle('shiru:restart-island', () => {
   return { ok: true };
 });
 
-// Settings window: a separate, normal, resizable window (not the dock window).
+// Settings window: a normal application window (native frame, taskbar, Alt-Tab).
 let settingsWin = null;
 function openSettingsWindow() {
   if (settingsWin && !settingsWin.isDestroyed()) {
+    if (settingsWin.isMinimized()) settingsWin.restore();
     settingsWin.show();
     settingsWin.focus();
     return;
   }
-  settingsWin = new BrowserWindow({
-    width: 880,
-    height: 640,
-    minWidth: 620,
-    minHeight: 420,
-    title: 'Shiru Island Settings',
-    backgroundColor: '#05080a',
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const workArea = (display && display.workArea) ? display.workArea : null;
+  const saved = settingsWindow.readSavedBounds(settingsDir);
+  const opts = settingsWindow.buildSettingsWindowOptions(
+    workArea,
+    saved,
+    path.join(__dirname, 'preload.js')
+  );
+  settingsWin = new BrowserWindow(opts);
   settingsWin.loadFile(path.join(__dirname, 'settings-window', 'index.html'));
+  settingsWin.once('ready-to-show', () => {
+    if (!settingsWin || settingsWin.isDestroyed()) return;
+    settingsWin.show();
+    settingsWin.focus();
+  });
   if (settings.get().advanced && settings.get().advanced.devTools) {
     settingsWin.webContents.openDevTools({ mode: 'detach' });
   }
+  const saveBounds = () => {
+    if (!settingsWin || settingsWin.isDestroyed()) return;
+    if (settingsWin.isMinimized() || settingsWin.isFullScreen()) return;
+    const b = settingsWin.getBounds();
+    settingsWindow.writeSavedBounds(settingsDir, b);
+  };
+  settingsWin.on('close', saveBounds);
   settingsWin.on('closed', () => {
     settingsWin = null;
   });
