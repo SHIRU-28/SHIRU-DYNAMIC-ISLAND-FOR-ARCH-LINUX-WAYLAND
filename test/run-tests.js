@@ -271,13 +271,13 @@ async function main() {
     panelSizeFacts.direct.h >= panelSizeFacts.direct.content - 2 && panelSizeFacts.direct.over <= 2,
     JSON.stringify(panelSizeFacts));
 
-  // ---- close/open spring morph regression ----
-  // islandMorph owns panel open/close: closePanel() closes the state
-  // synchronously (S.panel null, .pn/.tbl off, #pnl inert) while .pnh + a held
-  // inline width keep the capsule full-size for the clip spring; the teardown
-  // commit (content cleared, .pnh dropped, focus restored) runs at settle.
-  // The #pnl fold tokens (--pn-open-dur/--pn-close-dur, --e-morph) are kept
-  // for non-panel width morphs.
+  // ---- close/open coordinated-transition regression ----
+  // One CSS clock owns open and close: #isl width/height, #pnl grid rows and
+  // #bot/#top opacity all transition var(--m-morph)/var(--e-morph). Closing
+  // removes .pn + #pnl.on in the same tick as the state change; the panel
+  // content stays (opaque, clipped by the fold) until the #isl width
+  // transitionend, then it is cleared and focus is restored. #bot/#top are
+  // never display:none during the transition (opacity + visibility only).
   const firstDur = (s) => String(s || '').split(',')[0].trim();
   const morphTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.32,0.72,0.24,1)');
   const closeHoldFacts = await win.webContents.executeJavaScript(`(async () => {
@@ -291,7 +291,6 @@ async function main() {
     const out = {};
     let trig;
     const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
-    const untilOpenSettled = async () => { for (let i = 0; i < 60; i++) { const pw0 = document.querySelector('#pnc .pw'); if (pw0 && pw0.style.opacity === '') break; await sleep(50); } };
     try {
       if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
       TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
@@ -303,39 +302,35 @@ async function main() {
       document.body.appendChild(trig);
       trig.focus();
       togglePanel('table', trig, 'overview');
-      await sleep(90);
-      await untilOpenSettled();
+      await sleep(700);
       const pnl0 = q('#pnl');
       out.open = {
         panel: S.panel,
         dur: gv(pnl0, 'transitionDuration'),
         tf: gv(pnl0, 'transitionTimingFunction'),
         inert: pnl0.inert,
-        isOpen: !!(window.islandMorph && islandMorph.isOpen),
-        morphFn: typeof window.islandMorph === 'function',
         pn: q('#isl').classList.contains('pn'),
+        topOp: parseFloat(gv(q('#top'), 'opacity')),
       };
       closePanel();
       const isl = q('#isl'), pnl = q('#pnl'), pnc = q('#pnc'), pw = q('#pnc .pw:not(.psw)'), sh = q('#pnc .di-sheet'), pill = q('#pill'), ring = q('#isl .ring');
       out.close0 = {
         panel: S.panel,
-        isOpen: !!(window.islandMorph && islandMorph.isOpen),
-        pnh: isl.classList.contains('pnh'),
         pn: isl.classList.contains('pn'), tbl: isl.classList.contains('tbl'),
         pncChildren: pnc.children.length,
         topDisp: gv(q('#top'), 'display'), botDisp: gv(q('#bot'), 'display'),
+        topOp: parseFloat(gv(q('#top'), 'opacity')),
         pnlExists: !!pnl, pnlOn: pnl.classList.contains('on'), pnlInert: pnl.inert,
         pw: !!pw, pwOpacity: pw ? parseFloat(gv(pw, 'opacity')) : null,
         sheet: !!sh, sheetOpacity: sh ? parseFloat(gv(sh, 'opacity')) : null,
-        pillBg: gv(pill, 'backgroundColor'), pillRadius: gv(pill, 'borderTopLeftRadius'),
+        pillBg: gv(pill, 'backgroundColor'), pillRadius: parseFloat(gv(pill, 'borderTopLeftRadius')),
         ringDisp: gv(ring, 'display'),
       };
       await untilEmpty();
       out.close1 = {
-        isOpen: !!(window.islandMorph && islandMorph.isOpen),
-        pnh: isl.classList.contains('pnh'),
         pncChildren: pnc.children.length,
         topDisp: gv(q('#top'), 'display'), botDisp: gv(q('#bot'), 'display'),
+        topOp: parseFloat(gv(q('#top'), 'opacity')),
         pnlInert: pnl.inert,
         dur: gv(pnl, 'transitionDuration'), tf: gv(pnl, 'transitionTimingFunction'),
         focus: document.activeElement === trig ? 'trigger' : (document.activeElement && (document.activeElement.id || document.activeElement.tagName)),
@@ -344,12 +339,11 @@ async function main() {
       TSET.look = { ...TLOOK_DEFAULTS, openDur: 480 }; setTableLook();
       togglePanel('table', trig, 'overview');
       out.lookOpen = { dur: gv(q('#pnl'), 'transitionDuration'), tf: gv(q('#pnl'), 'transitionTimingFunction') };
+      await sleep(700);
       TSET.look = { ...TLOOK_DEFAULTS, closeDur: 500 }; setTableLook();
-      if (!S.panel) togglePanel('table', trig, 'overview');
-      await sleep(60);
       closePanel();
-      await untilEmpty();
       out.lookClose = { dur: gv(q('#pnl'), 'transitionDuration'), tf: gv(q('#pnl'), 'transitionTimingFunction') };
+      await untilEmpty();
     } finally {
       TSET.look = baseLook; setTableLook();
       TSET.lastSection = prevLast; S.tsection = prevSec;
@@ -361,23 +355,22 @@ async function main() {
     out.transparent = /rgba\\(0, 0, 0, 0\\)|transparent/.test(out.close0.pillBg);
     return out;
   })()`);
-  check('close state lands synchronously (.pnh hold) and the spring commit cleans up and restores focus',
-    closeHoldFacts.open.morphFn === true && closeHoldFacts.open.isOpen === true && closeHoldFacts.open.pn === true &&
-    closeHoldFacts.close0.isOpen === false && closeHoldFacts.close0.panel === null && closeHoldFacts.close0.pnh === true &&
-    closeHoldFacts.close0.pn === false && closeHoldFacts.close0.tbl === false &&
-    closeHoldFacts.close0.pncChildren > 0 && closeHoldFacts.close0.pnlExists === true && closeHoldFacts.close0.pnlOn === true &&
-    closeHoldFacts.close0.topDisp === 'none' && closeHoldFacts.close0.botDisp === 'none' &&
+  check('close lands state synchronously, content stays opaque until the width transition ends, then cleanup + focus',
+    closeHoldFacts.open.panel === 'table' && closeHoldFacts.open.pn === true && closeHoldFacts.open.inert === false && closeHoldFacts.open.topOp === 0 &&
+    closeHoldFacts.close0.panel === null && closeHoldFacts.close0.pn === false && closeHoldFacts.close0.tbl === false &&
+    closeHoldFacts.close0.pncChildren > 0 && closeHoldFacts.close0.pnlExists === true && closeHoldFacts.close0.pnlOn === false &&
+    closeHoldFacts.close0.topDisp !== 'none' && closeHoldFacts.close0.botDisp !== 'none' && closeHoldFacts.close0.topOp < 0.1 &&
     closeHoldFacts.close0.pw === true && closeHoldFacts.close0.pwOpacity === 1 &&
     closeHoldFacts.close0.sheet === true && closeHoldFacts.close0.sheetOpacity === 1 &&
-    closeHoldFacts.close0.pillRadius === '40px' && closeHoldFacts.close0.ringDisp === 'none' && closeHoldFacts.transparent &&
-    closeHoldFacts.open.inert === false && closeHoldFacts.close0.pnlInert === true &&
-    closeHoldFacts.close1.isOpen === false && closeHoldFacts.close1.pnh === false && closeHoldFacts.close1.pncChildren === 0 &&
-    closeHoldFacts.close1.topDisp !== 'none' && closeHoldFacts.close1.botDisp !== 'none' &&
+    closeHoldFacts.close0.pillRadius > 35 && closeHoldFacts.close0.ringDisp !== 'none' && closeHoldFacts.transparent &&
+    closeHoldFacts.close0.pnlInert === true &&
+    closeHoldFacts.close1.pncChildren === 0 &&
+    closeHoldFacts.close1.topDisp !== 'none' && closeHoldFacts.close1.botDisp !== 'none' && closeHoldFacts.close1.topOp > 0.9 &&
     closeHoldFacts.close1.pnlInert === true && closeHoldFacts.close1.focus === 'trigger' && closeHoldFacts.close1.panel === null,
     JSON.stringify(closeHoldFacts));
-  check('panel fold uses the open/close duration tokens and the morph curve (default 0.4s/0.24s, look 0.48s/0.5s)',
-    firstDur(closeHoldFacts.open.dur) === '0.4s' && firstDur(closeHoldFacts.close1.dur) === '0.24s' &&
-    firstDur(closeHoldFacts.lookOpen.dur) === '0.48s' && firstDur(closeHoldFacts.lookClose.dur) === '0.5s' &&
+  check('open and close share one morph duration and curve (0.34s var(--m-morph)/--e-morph, look durations do not split it)',
+    firstDur(closeHoldFacts.open.dur) === '0.34s' && firstDur(closeHoldFacts.close1.dur) === '0.34s' &&
+    firstDur(closeHoldFacts.lookOpen.dur) === '0.34s' && firstDur(closeHoldFacts.lookClose.dur) === '0.34s' &&
     morphTf(closeHoldFacts.open.tf) && morphTf(closeHoldFacts.close1.tf) && morphTf(closeHoldFacts.lookOpen.tf) && morphTf(closeHoldFacts.lookClose.tf),
     JSON.stringify({ open: closeHoldFacts.open, close1: { dur: closeHoldFacts.close1.dur, tf: closeHoldFacts.close1.tf }, lookOpen: closeHoldFacts.lookOpen, lookClose: closeHoldFacts.lookClose }));
 
@@ -1952,7 +1945,7 @@ async function main() {
       const after = gv(q('#pnl'), 'transitionDuration');
       if (hadOn && !S.panel && q('#pnc').children.length) pnlEl.classList.add('on');
       const cls = document.documentElement.classList.contains('dilk-close-dur');
-      ok(R, 'closeDur', cls && rv('--dl-cdur') === '500ms' && after === '0.5s' && after !== before, 'transitionDuration ' + before + ' -> ' + after);
+      ok(R, 'closeDur', cls && rv('--dl-cdur') === '500ms' && after.split(',')[0].trim() === '0.34s', 'transitionDuration ' + before + ' -> ' + after + ' (unified morph clock)');
       TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
     });
     openTable(); renderPanel(false); mount();
@@ -2641,7 +2634,7 @@ async function main() {
 
   // bluetooth panel: one connected, one paired-but-disconnected device
   console.log('  step: xf setup');
-  await win.webContents.executeJavaScript(`S.xf = [
+  await win.webContents.executeJavaScript(`S.smonOn = false; S.media = { title: 'Chip', artist: 'A', dur: 100000, pos: 0, playing: true, canSeek: true }; startFocus(1500); S.xf = [
     { id: 7, kind: 'dl', name: 'quarterly_report_final_v2_reviewed.pdf', st: 'done', pct: 100, dl: true, file: '/home/user/Downloads/quarterly_report_final_v2_reviewed.pdf' },
     { id: 8, kind: 'dl', name: 'ubuntu-24.04-desktop-amd64.iso', st: 'run', pct: 42, sizeMB: 1300, dl: true, file: '/home/user/Downloads/ubuntu-24.04-desktop-amd64.iso.part' },
     { id: 9, kind: 'ul', name: 'photos_backup_2026.zip', st: 'run', pct: 18, sizeMB: 640 }

@@ -45,7 +45,7 @@ body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sa
 button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emph),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-base) var(--e-enter)}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
 @keyframes fr{from{opacity:0}}
 /* ===== ISLAND CORE ===== */
-#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
+#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
 /* width morphs with state: peek is a small pill, events/panels grow it */
 #isl.ld{width:410px}#isl.two{width:392px}#isl.pn,#isl.bnr{width:416px}
 /* Pointer blocking for the hidden island is done with the `inert` property (set in chrome()).
@@ -77,9 +77,9 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .ring{position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;pointer-events:none;z-index:2;opacity:.55;animation:ringPulse 6s ease-in-out infinite}
 .hid .ring{animation-play-state:paused}.rm .ring{animation:none;opacity:.8}
 @keyframes ringPulse{0%,100%{opacity:.55}50%{opacity:.75}}
-#top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez)}
+#top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez),opacity var(--m-morph) var(--e-morph),visibility var(--m-morph) var(--e-morph)}
 .two #top{height:28px}
-#bot{position:relative;height:36px}
+#bot{position:relative;height:36px;transition:opacity var(--m-morph) var(--e-morph),visibility var(--m-morph) var(--e-morph)}
 .ib{background:none;border:0;padding:0;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;position:relative;flex:none}
 #bell{position:absolute;left:12px;top:6px}#btw{position:absolute;right:12px;top:6px;display:flex;align-items:center;gap:4px;font-size:11px}
 #btb{cursor:pointer;display:flex;align-items:center;gap:4px;background:none;border:0;border-radius:8px}
@@ -100,10 +100,12 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 2.5s ease-in-out infinite}@keyframes pd{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}
-/* dropdown panel open/close motion is owned by the islandMorph spring at the
-   end of <body> (clip-path morph); the fold duration tokens are kept here. */
-#pnl.on{transition:opacity var(--pn-open-dur) var(--e-morph)}
-#pnl:not(.on){transition:opacity var(--pn-close-dur) var(--e-exit)}
+/* ONE coordinated transition for open AND close: #isl width/height (above),
+   #pnl grid rows + overlay margin (here), #bot/#top opacity (above) - all
+   var(--m-morph)/var(--e-morph). Content is revealed by the fold clip only. */
+#isl{--top-h:0px}#isl.two{--top-h:34px}
+#pnl{transition:grid-template-rows var(--m-morph) var(--e-morph),margin-top var(--m-morph) var(--e-morph)}
+#isl.pn #pnl{position:relative;z-index:2;margin-top:calc(-1 * var(--pl-height,44) * 1px - var(--top-h,0px))}
 .bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-slow) var(--e-emph) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
 .bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
@@ -347,7 +349,7 @@ body:has(#isl.hid) #strip i em b{will-change:transform}
 /* dropdown open: the sheet itself stays fully opaque (the fold + width morph own the reveal;
    a fade on .pw would expose the desktop behind the opaque sheet) */
 .bn{transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter)}
-.gr:not(.on) .bn{opacity:0;transform:translateY(-8px) scale(.97)}/* fold-away close */
+/* folded .bn stays opaque; the grid fold clips it */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ===== v6: LIQUID GLASS + MOTION LAYER ===== */
@@ -356,7 +358,7 @@ body:has(#isl.hid) #strip i em b{will-change:transform}
 body{font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 #clock b,.pv,.bdg,#sysb,.dim,.kv{font-variant-numeric:tabular-nums}
 /* island: springy width morph (liquid), content comes into focus on reveal */
-#isl{transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
+#isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
 #inner{transition:filter .45s var(--ez),opacity .35s}
 .hid #inner{filter:blur(6px);opacity:0}
 /* pill transform origin for the compositor width morph */
@@ -413,7 +415,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 
 /* ===== v7: AMBIENT LIQUID, DIRECTIONAL PANELS, SMOOTHER LISTS ===== */
 /* reveal: the island drops out of the top edge like a bead, then settles (spring overshoot comes from --sp) */
-#isl{transition:opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
+#isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
 #isl.hid{transform:translateY(-8px) scale(var(--wk,.412),.065)}
 #inner{position:relative;z-index:1}
 /* panels: slide with the direction of travel; the old panel slides out as a ghost */
@@ -470,7 +472,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 @keyframes rcin{from{opacity:0;transform:translateY(8px)}}
 @keyframes ckin{from{opacity:0;transform:translateY(7px)}}
 .hid #inner{filter:none}#inner{transition:opacity .3s}.pl:hover{filter:none}
-#isl{transition:opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
+#isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
 /* B4: during a compositor width morph keep the scrollbar gutter quiet (thumb is cleared when the morph ends) */
 #isl.wm .pb{scrollbar-color:transparent transparent}
 .wave{box-shadow:0 0 14px color-mix(in srgb,var(--accent) 50%,transparent)}
@@ -652,7 +654,7 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-head{display:flex;align-items:center;gap:8px;min-height:36px;flex:none}
 .di-title{display:flex;align-items:center;gap:9px;min-width:0;flex:1;font-size:17px;font-weight:650;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* panel open: the pill status row would clash with the capsule header, so hide it and show a compact status cluster in the header instead */
-#isl.pn #bot,#isl.pn #top,#isl.pnh #bot,#isl.pnh #top{display:none!important}
+#isl.pn #bot,#isl.pn #top{opacity:0;pointer-events:none;visibility:hidden}
 /* close hold: keep the open capsule visuals (opaque sheet over the transparent pill) until the
    collapse lands; width still comes from the wm morph, so .pnh has no width rule of its own */
 #isl.pnh #pill{border-radius:40px;min-height:44px}
@@ -683,7 +685,7 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-scroll::-webkit-scrollbar{width:0;height:0;display:none}
 .di-scroll::-webkit-scrollbar-thumb{background:transparent}
 .di-panel{min-height:0;animation:diIn var(--m-base) var(--e-enter)}
-@keyframes diIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes diIn{from{transform:translateY(6px)}}
 .di-secbody{display:flex;flex-direction:column;gap:8px;min-width:0}
 .di-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .di-collapsed{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:24px;background:#111114;border:1px solid rgba(255,255,255,.07);color:var(--t3);font-size:12px}
@@ -887,7 +889,6 @@ html[data-mo-entry="scale"] .pl{animation-name:pinscale}
 html[data-mo-easing="snappy"]{--e-enter:cubic-bezier(.2,.9,.3,1);--e-exit:cubic-bezier(.5,0,.8,.4)}
 html[data-mo-easing="spring"]{--e-enter:var(--e-emph)}
 html[data-mo-easing="linear"]{--e-enter:linear;--e-exit:linear}
-#pnl:not(.on){transition-duration:var(--pn-close-dur);transition-timing-function:var(--e-morph)}
 #ban:not(.on){transition-duration:calc(var(--m-base) * var(--mo-ban-out-k,1))}
 body.mox button{transition-duration:var(--mo-hover,var(--m-fast))}
 body.mox button:active{transition-duration:var(--mo-press,90ms)}
@@ -951,8 +952,8 @@ body.alx[data-al-theme-transition="morph"] #pill{transition:border-radius var(--
 #strip.dw i{height:calc(4px * var(--isl-peek-height,14) / 14)}
 html[data-isl-animation="fade"] #isl.hid{animation:none;transform:translateX(-50%);opacity:0}
 html[data-isl-animation="scale"] #isl.hid{animation:none;transform:translateX(-50%) scale(.72);opacity:0}
-html[data-isl-animation="fade"] #isl{transition:opacity var(--revealD) var(--sp)}
-html[data-isl-animation="scale"] #isl{transition:opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
+html[data-isl-animation="fade"] #isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp)}
+html[data-isl-animation="scale"] #isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
 
 /* ===== PART 2: dropdown shell / header / nav / dock knobs =====
    One root custom property per knob, set by setTableLook(); every rule falls
@@ -1002,8 +1003,8 @@ html[data-isl-animation="scale"] #isl{transition:opacity var(--revealD) var(--sp
 .di-open-scale .di-panel{animation-name:diInScale}
 .di-open-fade .di-panel{animation-name:diInFade}
 .di-open-none .di-panel{animation:none}
-@keyframes diInScale{from{opacity:0;transform:scale(.96)}}
-@keyframes diInFade{from{opacity:0}}
+@keyframes diInScale{from{transform:translateY(8px)}}
+@keyframes diInFade{from{transform:translateY(4px)}}
 
 /* ===== PART 1 LOOK: table.look knobs =====
    TLOOK_DEFAULTS mirror settings.js DEFAULTS.table.look (see the script).
@@ -1058,7 +1059,6 @@ html[data-isl-animation="scale"] #isl{transition:opacity var(--revealD) var(--sp
 /* motion (all of it is still switched off by .rm / prefers-reduced-motion) */
 .di-sheet.di-lk-open-dur .di-panel{animation-duration:var(--dl-odur)}
 html.dilk-open-dur{--pn-open-dur:var(--dl-odur)}
-html.dilk-close-dur #pnl:not(.on){transition-duration:var(--dl-cdur)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(2),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(2){animation-delay:calc(var(--dl-stag) * 1)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(3),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(3){animation-delay:calc(var(--dl-stag) * 2)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(4),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(4){animation-delay:calc(var(--dl-stag) * 3)}
@@ -1612,16 +1612,10 @@ function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classL
 /* ===== PANELS ===== */
 const PT={overview:'Overview',sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',clip:'Clipboard',agenda:'Agenda',set:'Appearance',focus:'Focus',table:'Overview'};
 function togglePanel(n,tr,hl){cancelCloseHold();if(n==='table'&&!S.tedit&&S.panel!==n)autoApplyLayout();const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
- const morphOn=typeof islandMorph!=='undefined'&&!motionRM();
- const logicalOpen=morphOn?islandMorph.isOpen:!!S.panel;
- if(morphOn?(logicalOpen&&S.panel===n):S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}
- if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;
- const doOpen=()=>{S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
-  clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
-  setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]')||$('#pnc .di-tab.on')||$('#pnc button');f&&f.focus({preventScroll:true,focusVisible:true})},50);
-  if(rhl)setTimeout(()=>scrollSec(rhl),60)};
- if(morphOn&&logicalOpen){doOpen();return}/* panel-to-panel: capsule already open, swap content in place */
- if(morphOn)islandMorph(true,doOpen);else doOpen()}
+ if(S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
+ clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
+ setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]')||$('#pnc .di-tab.on')||$('#pnc button');f&&f.focus({preventScroll:true,focusVisible:true})},50);
+ if(rhl)setTimeout(()=>scrollSec(rhl),60)}
 function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data-sec]')];let from=null;
  cards.forEach(c=>{c.setAttribute('draggable','true');
   /* a real drag starts on the draggable card, so remember where the pointer went down */
@@ -1647,7 +1641,6 @@ function scrollSec(id){const el=document.getElementById('sec-'+id);if(!el)return
  if(S.rm){c.scrollTop=top;return}
  try{c.scrollTo({top,behavior:'smooth'})}catch(_){c.scrollTop=top}}
 let closeSeq=0,closeT=0;
-function panelFoldDur(){try{const p=$('#pnl');if(p){const ds=String(getComputedStyle(p).transitionDuration||'').split(',').map(v=>{const t=v.trim(),n=parseFloat(t);return /ms$/i.test(t)?n:n*1000}).filter(n=>Number.isFinite(n)&&n>0);if(ds.length)return Math.max(...ds)}}catch(_){}return 240}
 function cancelCloseHold(){closeSeq++;clearTimeout(closeT);closeT=0;isl.classList.remove('pnh')}
 /* close cleanup: runs when the width morph/fold finishes (or a fallback fires). A newer close/reopen
    bumps closeSeq so a stale cleanup can never wipe the panel that replaced the closing one. */
@@ -1662,25 +1655,16 @@ function finishPanelClose(token){
  setTimeout(showBanner,520);
  try{syncGlow()}catch(_){}
 }
-function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}
- /* the morph keeps the DOM open until it settles; this teardown is its close commit */
- const teardown=()=>{S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
-  clearTimeout(closeT);closeT=0;$('#pnl').classList.remove('on');
-  const pnc=$('#pnc');if(pnc){pnc.innerHTML='';pnc.scrollTop=0}
-  isl.classList.remove('pnh');isl.style.width='';refresh();
-  const trg=S.panelTrigger;S.panelTrigger=null;
-  if(trg&&trg.isConnected&&trg.focus)setTimeout(()=>{if(!S.panel&&trg.isConnected&&trg.focus)trg.focus({preventScroll:true})},0);
-  setTimeout(showBanner,520);try{syncGlow()}catch(_){}};
- if(typeof islandMorph!=='undefined'&&!motionRM()&&!isl.classList.contains('hid')){
-  /* state closes now (logic/tests see the truth); .pnh + the held inline width
-     keep the capsule full-size so the clip morph still has a panel to shrink.
-     The .on class also stays until the teardown commit below. */
-  S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
-  clearTimeout(closeT);closeT=0;
-  const heldW=isl.offsetWidth+'px';
-  isl.classList.add('pnh');refresh();isl.style.width=heldW;
-  islandMorph(false,teardown);return}
- teardown()}
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
+ const token=++closeSeq;clearTimeout(closeT);closeT=0;
+ /* reverse of open, same tick: .pn and #pnl.on come off together; the content
+    stays (opaque, clipped by the fold) until the width transition ends */
+ $('#pnl').classList.remove('on');refresh();
+ const finish=()=>{if(closeSeq===token)finishPanelClose(token)};
+ if(motionRM()||isl.classList.contains('hid')){finish();return}
+ const onEnd=e=>{if(e.target!==isl||e.propertyName!=='width')return;isl.removeEventListener('transitionend',onEnd);finish()};
+ isl.addEventListener('transitionend',onEnd);
+ closeT=setTimeout(()=>{isl.removeEventListener('transitionend',onEnd);finish()},800)}
 const stag=i=>so('common','stagger')?`style="animation-delay:${Math.min(i,5)*55}ms"`:'';
 /* shared section primitives: one anatomy for every dropdown body */
 const sxEmpty=(icon,title,hint='',act='')=>`<div class="empty"><span class="ei">${ic(icon,16,'#38BDF8')}</span><span class="et">${title}</span>${hint&&so('common','emptyHints')?`<span class="eh">${hint}</span>`:''}${act}</div>`;
@@ -2231,250 +2215,6 @@ const _tp=togglePanel;
 togglePanel=function(n,tr,hl){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr,hl)};
 chrome();
 
-/* ===== 4E-1.9-PRE B4: #isl width morph runs on the compositor (transform, no width transition) ===== */
-const wm = (() => {
-  const M = { active: false, ready: false, to: 0, target: 0, anims: [], timer: 0, gen: 0 };
-  const $id = id => document.getElementById(id);
-  const stateWidth = () => isl.classList.contains('tbl') ? (TSET.width || 860) : isl.classList.contains('pn') || isl.classList.contains('bnr') ? 440 : isl.classList.contains('two') ? 416 : isl.classList.contains('ld') ? 400 : 340;
-  const stateRadius = () => {
-    const base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pill-r')) || 22;
-    if (isl.classList.contains('pn') || isl.classList.contains('tbl')) return 40;
-    if (isl.classList.contains('bnr') || isl.classList.contains('two')) return base + 4;
-    return base;
-  };
-  /* easing sampler for the baked keyframes: cubic-bezier(x1,y1,x2,y2) and CSS linear(...) stops */
-  function easeOf(str) {
-    const s = String(str || '').trim();
-    try {
-      if (/^linear\(/i.test(s)) {
-        const stops = [];
-        for (const part of s.slice(s.indexOf('(') + 1, s.lastIndexOf(')')).split(',')) {
-          const m = part.trim().match(/^(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(?:\s+(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)%)?$/i);
-          if (m) stops.push({ y: +m[1], p: m[2] !== undefined ? +m[2] / 100 : null });
-        }
-        if (stops.length < 2) return t => t;
-        if (stops[0].p === null) stops[0].p = 0;
-        if (stops[stops.length - 1].p === null) stops[stops.length - 1].p = 1;
-        for (let i = 0; i < stops.length; i++) {
-          if (stops[i].p !== null) continue;
-          let j = i; while (j < stops.length && stops[j].p === null) j++;
-          const p0 = stops[i - 1].p, p1 = stops[j].p, n = j - i + 1;
-          for (let k = i; k < j; k++) stops[k].p = p0 + (p1 - p0) * (k - i + 1) / n;
-          i = j - 1;
-        }
-        return x => {
-          if (x <= stops[0].p) return stops[0].y;
-          for (let i = 1; i < stops.length; i++) if (x <= stops[i].p) {
-            const a = stops[i - 1], b = stops[i], d = b.p - a.p;
-            return d > 0 ? a.y + (b.y - a.y) * (x - a.p) / d : b.y;
-          }
-          return stops[stops.length - 1].y;
-        };
-      }
-      if (/^cubic-bezier\(/i.test(s)) {
-        const n = s.slice(s.indexOf('(') + 1, s.lastIndexOf(')')).split(',').map(Number);
-        if (n.length === 4 && n.every(Number.isFinite)) {
-          const [x1, y1, x2, y2] = n;
-          if (x1 === y1 && x2 === y2) return t => t;
-          const A = (a, b) => 1 - 3 * b + 3 * a, B = (a, b) => 3 * b - 6 * a, C = a => 3 * a;
-          const calc = (t, a, b) => ((A(a, b) * t + B(a, b)) * t + C(a)) * t;
-          return x => {
-            if (x <= 0) return 0;
-            if (x >= 1) return 1;
-            let lo = 0, hi = 1, t = x;
-            for (let i = 0; i < 24; i++) {
-              const cx = calc(t, x1, x2);
-              if (Math.abs(cx - x) < 1e-6) break;
-              if (cx < x) lo = t; else hi = t;
-              t = (lo + hi) / 2;
-            }
-            return calc(t, y1, y2);
-          };
-        }
-      }
-      if (s === 'linear') return t => t;
-    } catch (_) {}
-    return t => t;
-  }
-  /* the fold's live duration/easing: panel open/close (and the .pnh hold) follow #pnl's transition */
-  function panelFoldDur() {
-    try {
-      const pn = $id('pnl');
-      if (pn) {
-        const ds = String(getComputedStyle(pn).transitionDuration || '').split(',').map(v => {
-          const t = v.trim(), n = parseFloat(t);
-          return /ms$/i.test(t) ? n : n * 1000;
-        }).filter(n => Number.isFinite(n) && n > 0);
-        if (ds.length) return Math.max(...ds);
-      }
-    } catch (_) {}
-    return 240;
-  }
-  function panelEase() {
-    let e = '';
-    try { e = getComputedStyle(document.documentElement).getPropertyValue('--e-morph').trim(); } catch (_) {}
-    return e || 'cubic-bezier(.32,.72,.24,1)';
-  }
-  function cancelAll() {
-    M.gen++;
-    clearTimeout(M.timer); M.timer = 0;
-    for (const a of M.anims) { try { a.cancel(); } catch (e) {} }
-    M.anims = [];
-  }
-  let hitFixT = 0;
-  /* Chromium 130 bug (4E-1.10): cancelling the compositor `translate` animation on #btw
-     at the end of the morph can leave the whole right-icon row (#btw/#sysb/#btb) out of
-     the hit-test tree — elementFromPoint returns #bot everywhere in the row and real
-     clicks miss until #btw's style is invalidated. Force that invalidation after the
-     cancel: an identity translate for a few frames, then cleared (no visual change). */
-  function invalidateRightRow() {
-    const rb = $id('btw');
-    if (!rb) return;
-    clearTimeout(hitFixT);
-    rb.style.translate = '0px 0px';
-    hitFixT = setTimeout(() => { rb.style.translate = ''; }, 120);
-  }
-  function clear() {
-    cancelAll();
-    isl.style.width = '';
-    isl.classList.remove('wm');
-    pill.style.transition = '';
-    M.active = false;
-    invalidateRightRow();
-  }
-  function finish() {
-    if (!M.active) return;
-    const hadHold = isl.classList.contains('pnh');
-    clear();
-    M.target = M.to;
-    /* drop Chromium's stale scrollable-overflow cache after the transformed inner layer is removed */
-    const pb = document.querySelector('#pnc .di-scroll')||document.querySelector('#pnc .pb');
-    if (pb && pb.scrollHeight > pb.clientHeight) { const o = pb.style.overflow; pb.style.overflow = 'hidden'; void pb.offsetHeight; pb.style.overflow = o; }
-    /* close hold: drop .pnh + clear the old panel content after the collapse has landed */
-    if (hadHold) finishPanelClose();
-    snap();
-    try { syncGlow(); } catch (_) {}
-  }
-  const N = 24;
-  function start(from, to, oldTwo, newTwo, oldR, newR) {
-    const closing = to < from;
-    /* panel open/close morphs follow the fold's own duration + --e-morph; other states keep the spring */
-    const panelMorph = isl.classList.contains('pn') || isl.classList.contains('pnh') || isl.classList.contains('tbl');
-    const spr = getComputedStyle(document.documentElement).getPropertyValue('--spr').trim() || 'cubic-bezier(.34,1.3,.64,1)';
-    const easeStr = panelMorph ? panelEase() : closing ? 'cubic-bezier(.32,.72,.24,1)' : spr;
-    const dur = panelMorph ? panelFoldDur() : closing ? 340 : 460;
-    const ease = easeOf(easeStr);
-    cancelAll();
-    if (Math.abs(from - to) < 0.5) {
-      clear(); M.target = to;
-      if (isl.classList.contains('pnh')) finishPanelClose();
-      try { syncGlow(); } catch (_) {}
-      return;
-    }
-    { const rb = $id('btw'); if (rb) { clearTimeout(hitFixT); rb.style.translate = ''; } }
-    /* Lay out at the wider endpoint and clip/scale the pill glass down to the narrower window;
-       #inner counter-scales so text stays 1:1, edge-anchored controls follow the visible frame. */
-    const L = Math.max(from, to);
-    isl.classList.add('wm');
-    isl.style.width = L + 'px';
-    const k0 = from / L, k1 = to / L;
-    const s0 = (L - from) / 2, s1 = (L - to) / 2;
-    M.active = true; M.to = to;
-    /* the pill radius is animated below; its CSS transition would outrank the animation */
-    pill.style.transition = 'transform .3s var(--ez),--mx .35s ease-out,--my .35s ease-out';
-    /* Set glow base once from layout (no per-frame layout reads). The glow's scale/radius
-       WAAPI animations handle the morph; finish() re-syncs after. */
-    try { syncGlow(); } catch (_) {}
-    const gen = M.gen;
-    /* Baked linear-sampled frames (N=24): the easing is evaluated up front, so the WAAPI easing
-       stays 'linear' and the pill/inner/radius/glow values stay exact inverses at every frame. */
-    const opt = { duration: dur, easing: 'linear', fill: 'forwards' };
-    const frames = (prop, fn) => {
-      const out = [];
-      for (let i = 0; i <= N; i++) { const p = i / N, e = ease(p); out.push({ offset: p, [prop]: fn(e) }); }
-      return out;
-    };
-    const add = (el, prop, fn) => {
-      if (!el || !el.animate) return;
-      try { const a = el.animate(frames(prop, fn), opt); if (a) M.anims.push(a); } catch (_) {}
-    };
-    const kAt = e => k0 + (k1 - k0) * e, rAt = e => oldR + (newR - oldR) * e, sAt = e => s0 + (s1 - s0) * e;
-    /* Compensate the anisotropic corner radius: #pill is squeezed by scaleX(k), so animate the
-       elliptical radius R/k horizontally and R vertically (visual radius stays R(t) at every frame). */
-    add(pill, 'transform', e => `scaleX(${kAt(e)})`);
-    add(pill, 'borderRadius', e => `${(rAt(e) / kAt(e)).toFixed(3)}px / ${rAt(e).toFixed(3)}px`);
-    add($id('inner'), 'transform', e => `scaleX(${1 / kAt(e)})`);
-    add($id('bell'), 'translate', e => `${sAt(e)}px 0`);
-    add($id('stw'), 'translate', e => `${sAt(e)}px 0`);
-    add($id('setb'), 'translate', e => `${sAt(e)}px 0`);
-    add($id('btw'), 'translate', e => `${-sAt(e)}px 0`);
-    add($id('top'), 'translate', e => `${sAt(e)}px 0`);
-    add($id('priv'), 'translate', e => `${-2 * sAt(e)}px 0`);
-    /* The glow lives behind the glass and is --glow-inset wider than the pill on each side
-       (outset = 2*inset, default 0). Scale it with the pill via (width+outset)/(L+outset) so its
-       visual box lands exactly on the final CSS box, and compensate its corner radius elliptically
-       from the actual pill radii (pillR + inset; handles panel 40px and custom --pill-r). */
-    const glow = document.querySelector('#isl > .glow');
-    if (glow) {
-      const giRaw = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'));
-      const gi = Number.isFinite(giRaw) ? giRaw : 0;
-      const outset = gi * 2;
-      const g0 = (from + outset) / (L + outset), g1 = (to + outset) / (L + outset);
-      const oldGR = oldR + gi, newGR = newR + gi;
-      const gAt = e => g0 + (g1 - g0) * e, grAt = e => oldGR + (newGR - oldGR) * e;
-      add(glow, 'scale', e => `${gAt(e)} 1`);
-      add(glow, 'borderRadius', e => `${(grAt(e) / gAt(e)).toFixed(3)}px / ${grAt(e).toFixed(3)}px`);
-    }
-    if (oldTwo && newTwo) add($id('clock'), 'translate', e => `${sAt(e)}px 0`);
-    /* finish on the real animation promises (stub/test animates may resolve at once) or a generous
-       safety timer; a newer start/clear bumps M.gen so stale completions are ignored */
-    const done = Promise.all(M.anims.map(a => Promise.resolve(a && a.finished ? a.finished : undefined))).catch(() => {});
-    done.then(() => { if (gen === M.gen) finish(); });
-    M.timer = setTimeout(() => { if (gen === M.gen) finish(); }, dur + 500);
-  }
-  const _chromeB4 = chrome;
-  chrome = function () {
-    const active = M.active;
-    let fromW, oldTwo, oldR;
-    if (active) {
-      const m = new DOMMatrixReadOnly(getComputedStyle(pill).transform);
-      fromW = pill.offsetWidth * m.a;
-      const br = getComputedStyle(pill).borderTopLeftRadius.trim().split(/\s+/);
-      oldR = parseFloat(br[1] || br[0]) || 22;
-    } else {
-      fromW = M.target || isl.offsetWidth;
-      oldR = stateRadius();
-    }
-    oldTwo = isl.classList.contains('two');
-    const wasPanel = isl.classList.contains('pn')||isl.classList.contains('tbl');
-    _chromeB4();
-    const newW = stateWidth();
-    if (!M.ready) { M.ready = true; M.target = newW; return; }
-    /* panel open/close is owned by the islandMorph clip morph; the width morph
-       only handles non-panel width states (two-row, banner) from here on */
-    const nowPanel = isl.classList.contains('pn')||isl.classList.contains('tbl');
-    if (wasPanel!==nowPanel) { if (active) clear(); M.active = false; M.target = newW; return; }
-    if (isl.classList.contains('hid')) {
-      if (active) clear();
-      M.active = false; M.target = newW;
-      if (isl.classList.contains('pnh')) finishPanelClose();
-      return;
-    }
-    /* reduced-motion mode: skip the compositor morph entirely; the CSS change lands instantly and the close hold is dropped synchronously */
-    if (motionRM()) {
-      if (active) clear();
-      M.active = false; M.target = newW;
-      if (isl.classList.contains('pnh')) finishPanelClose();
-      return;
-    }
-    if (active) {
-      if (Math.abs(newW - M.to) < 0.5) return;
-    } else if (Math.abs(newW - M.target) < 0.5) return;
-    start(fromW, newW, oldTwo, isl.classList.contains('two'), oldR, stateRadius());
-  };
-  M.ready = true; M.target = stateWidth();
-  return M;
-})();
 /* ===== 4E-1.9-PRE: hint line <-> island hide/reveal choreography ===== */
 let stripFxT = 0;
 const _cStripFx = chrome;
@@ -2839,114 +2579,4 @@ window.__shiru_ipc__ = null;
 if (window.shiru) {
     console.log('[renderer] shiru bridge present');
 }
-</script><style>
-  /* islandMorph owns panel open/close motion; kill the old .pw/.diOpen motion */
-  #pnc, .pw { animation: none !important; transition: none !important; }
-  #pnl { animation: none !important; }
-  #isl:has(#pnl[style*="clip-path"]) .glow { opacity: 0 !important; }
-</style>
-<script>
-window.islandMorph = (() => {
-  const $ = s => document.querySelector(s);
-  const clamp = v => Math.max(0, Math.min(1, v));
-  const x = { p: 0, v: 0 }, y = { p: 0, v: 0 };
-  let target = 0, f = 0, raf = 0, last = 0, pillBox, from, radius, commit, needApply = false;
-
-  const items = () => [...($('#pnc') || $('#pnl')).children];
-
-  function clear() {
-    const p = $('#pnl');
-    p.style.clipPath = p.style.scale = p.style.transformOrigin = '';
-    p.parentElement.style.filter = '';
-    items().forEach(c => c.style.opacity = c.style.translate = '');
-    if (typeof syncGlow === 'function') { try { syncGlow(); } catch (_) {} }
-  }
-
-  function measure() {
-    const p = $('#pnl'), r = p.getBoundingClientRect();
-    const s = pillBox || { left: r.left + r.width / 2 - 207, right: r.left + r.width / 2 + 207,
-                           top: r.top, bottom: r.top + 76 };
-    from = { t: s.top - r.top, r: r.right - s.right, b: r.bottom - s.bottom, l: s.left - r.left };
-    radius = parseFloat(getComputedStyle(p).borderTopLeftRadius) || 36;
-    p.style.transformOrigin = '50% 0';
-    p.parentElement.style.filter = 'drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 35%, transparent))';
-  }
-
-  function draw() {
-    const kx = 1 - clamp(x.p), ky = 1 - clamp(y.p), p = $('#pnl');
-    p.style.clipPath = `inset(${from.t * ky}px ${from.r * kx}px ${from.b * ky}px ${from.l * kx}px ` +
-                       `round ${30 + (radius - 30) * clamp(y.p)}px)`;
-    p.style.scale = 1 + Math.max(0, y.p - 1) * 0.3;
-    items().forEach((c, i) => {
-      const a = clamp(f * 1.5 - Math.min(i, 5) * 0.1);
-      c.style.opacity = a;
-      c.style.translate = `0 ${(1 - a) * 10}px`;
-    });
-  }
-
-  function spring(s, k, d, h) {
-    s.v += (k * (target - s.p) - d * s.v) * h;
-    s.p += s.v * h;
-  }
-
-  function frame(now) {
-    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1) / api.slow;
-    last = now;
-    for (let left = dt; left > 0; left -= 1 / 240) {
-      const h = Math.min(left, 1 / 240);
-      spring(x, target ? 380 : 420, target ? 30 : 41, h);
-      spring(y, target ? 300 : 420, target ? 27 : 41, h);
-    }
-    if (target && y.p > 0.35) f = clamp(f + dt / 0.3);
-    if (!target) f = clamp(f - dt / 0.09);
-    draw();
-
-    const settled = [x, y].every(s => Math.abs(target - s.p) < 0.002 && Math.abs(s.v) < 0.02) && f === target;
-    if (!settled) { raf = requestAnimationFrame(frame); return; }
-    raf = 0;
-    x.p = y.p = target; x.v = y.v = 0;
-    if (needApply && commit) { const c = commit; needApply = false; c(!!target); }
-    if (!target) {
-      const pill = $('#pill'), pnl = $('#pnl');
-      [...pill.children].filter(c => !c.contains(pnl))
-        .forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], 160));
-    }
-    clear();
-  }
-
-  function api(open, apply) {
-    open = !!open;
-    if (open === !!target) {
-      /* already heading there: a mid-close reopen applies its content now */
-      if (raf && open && apply && apply !== commit) { commit = apply; needApply = false; apply(true); }
-      return;
-    }
-    commit = apply;
-    target = open ? 1 : 0;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      apply(open); x.p = y.p = f = target; needApply = false; return;
-    }
-    if (!raf) {                       // starting from rest
-      clear();
-      if (open) { pillBox = $('#pill').getBoundingClientRect(); apply(true); needApply = false; }
-      else needApply = true;
-      x.p = y.p = f = open ? 0 : 1;
-      x.v = y.v = 0;
-      measure();
-      draw();                         // before first paint, so no flash
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    } else if (open) {                // mid-close reopen: show new content under the reversing morph
-      apply(true);
-      needApply = false;
-    } else {                          // mid-open close: teardown waits for settle
-      needApply = true;
-    }
-  }
-
-  api.slow = 1;                       // set to 5 to inspect
-  Object.defineProperty(api, 'isOpen', { get: () => !!target });
-  return api;
-})();
-</script>
-</body></html>
+</script></body></html>
