@@ -36,7 +36,7 @@
  --line1:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
  --hi1:inset 0 1px 0 rgba(255,255,255,.06);--shadow1:0 14px 30px -22px rgba(0,0,0,.9);
  --fs-1:10px;--fs-2:11px;--fs-3:12px;--fs-4:13px;--fs-5:15px;--fs-6:19px;--fs-7:26px;--rail-w:112px;
- --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--pn-open-dur:var(--pnD);--pn-close-dur:calc(var(--m-base) * var(--mo-pn-close-k,1));--e-morph:cubic-bezier(.32,.72,0,1);
+ --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--pn-open-dur:var(--pnD);--pn-close-dur:calc(var(--m-base) * var(--mo-pn-close-k,1));--e-morph:cubic-bezier(.32,.72,0,1);--e-open:cubic-bezier(.22,1,.36,1);--e-close:cubic-bezier(.4,0,.7,.2);
  --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
  --sp:var(--e-emph);--ez:var(--e-enter)}
 body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sans-serif;color:var(--t1);background:transparent}
@@ -45,7 +45,8 @@ body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sa
 button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emph),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-base) var(--e-enter)}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
 @keyframes fr{from{opacity:0}}
 /* ===== ISLAND CORE ===== */
-#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;contain:layout;transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
+#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;contain:layout;transition:width var(--pn-close-dur) var(--e-close),height var(--pn-close-dur) var(--e-close),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
+#isl.pn,#isl.pnh{transition:width var(--pn-open-dur) var(--e-open),height var(--pn-open-dur) var(--e-open),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
 /* width morphs with state: peek is a small pill, events/panels grow it */
 #isl.ld{width:410px}#isl.two{width:392px}#isl.pn,#isl.bnr{width:416px}
 /* Pointer blocking for the hidden island is done with the `inert` property (set in chrome()).
@@ -77,9 +78,13 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .ring{position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;pointer-events:none;z-index:2;opacity:.55;animation:ringPulse 6s ease-in-out infinite}
 .hid .ring{animation-play-state:paused}.rm .ring{animation:none;opacity:.8}
 @keyframes ringPulse{0%,100%{opacity:.55}50%{opacity:.75}}
-#top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez),opacity var(--m-morph) var(--e-morph),visibility var(--m-morph) var(--e-morph)}
+#top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez),opacity var(--pn-close-dur) var(--e-close),visibility var(--pn-close-dur) var(--e-close)}
 .two #top{height:28px}
-#bot{position:relative;height:36px;transition:opacity var(--m-morph) var(--e-morph),visibility var(--m-morph) var(--e-morph)}
+#bot{position:relative;height:36px;transition:opacity var(--pn-close-dur) var(--e-close),visibility var(--pn-close-dur) var(--e-close)}
+/* clean open: pill status clears promptly before the capsule unfolds */
+#isl.pn #top,#isl.pn #bot{transition-duration:calc(var(--pn-open-dur) * .32),calc(var(--pn-open-dur) * .32),calc(var(--pn-open-dur) * .32);transition-delay:0s}
+/* better close: pill icons only appear once the sheet has mostly folded away */
+#isl:not(.pn):not(.hid) #top,#isl:not(.pn):not(.hid) #bot{transition-duration:calc(var(--pn-close-dur) * .5);transition-delay:calc(var(--pn-close-dur) * .5)}
 .ib{background:none;border:0;padding:0;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;position:relative;flex:none}
 #bell{position:absolute;left:12px;top:6px}#btw{position:absolute;right:12px;top:6px;display:flex;align-items:center;gap:4px;font-size:11px}
 #btb{cursor:pointer;display:flex;align-items:center;gap:4px;background:none;border:0;border-radius:8px}
@@ -100,11 +105,14 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 2.5s ease-in-out infinite}@keyframes pd{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}
-/* ONE coordinated transition for open AND close: #isl width/height (above),
-   #pnl grid rows + overlay margin (here), #bot/#top opacity (above) - all
-   var(--m-morph)/var(--e-morph). Content is revealed by the fold clip only. */
+/* ONE coordinated clock per direction: #isl width/height (above), #pnl grid
+   rows + overlay margin (here) all share --pn-open-dur/--e-open on open and
+   --pn-close-dur/--e-close on close. The sheet stays opaque; only its inner
+   content lifts/fades first on close, then the shell folds and pill icons enter. */
 #isl{--top-h:0px}#isl.two{--top-h:34px}
-#pnl{transition:grid-template-rows var(--m-morph) var(--e-morph),margin-top var(--m-morph) var(--e-morph)}
+#pnl{transition:grid-template-rows var(--pn-close-dur) var(--e-close),margin-top var(--pn-close-dur) var(--e-close)}
+#pnl.on{transition:grid-template-rows var(--pn-open-dur) var(--e-open),margin-top var(--pn-open-dur) var(--e-open)}
+#pnl:not(.on) .di-sheet>*{opacity:0;transform:translateY(-5px);transition:opacity calc(var(--pn-close-dur) * .42) var(--e-close),transform calc(var(--pn-close-dur) * .42) var(--e-close)}
 #isl.pn #pnl{position:relative;z-index:2;margin-top:calc(-1 * var(--pl-height,44) * 1px - var(--top-h,0px))}
 .bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-base) var(--e-enter) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
@@ -1059,6 +1067,7 @@ html[data-isl-animation="scale"] #isl{transition:width var(--m-morph) var(--e-mo
 /* motion (all of it is still switched off by .rm / prefers-reduced-motion) */
 .di-sheet.di-lk-open-dur .di-panel{animation-duration:var(--dl-odur)}
 html.dilk-open-dur{--pn-open-dur:var(--dl-odur)}
+html.dilk-close-dur{--pn-close-dur:var(--dl-cdur)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(2),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(2){animation-delay:calc(var(--dl-stag) * 1)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(3),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(3){animation-delay:calc(var(--dl-stag) * 2)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(4),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(4){animation-delay:calc(var(--dl-stag) * 3)}

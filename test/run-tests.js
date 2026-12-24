@@ -272,15 +272,16 @@ async function main() {
     panelSizeFacts.direct.h >= panelSizeFacts.direct.content - 2 && panelSizeFacts.direct.over <= 2,
     JSON.stringify(panelSizeFacts));
 
-  // ---- close/open coordinated-transition regression ----
-  // One CSS clock owns open and close: #isl width/height, #pnl grid rows and
-  // #bot/#top opacity all transition var(--m-morph)/var(--e-morph). Closing
-  // removes .pn + #pnl.on in the same tick as the state change; the panel
-  // content stays (opaque, clipped by the fold) until the #isl width
-  // transitionend, then it is cleared and focus is restored. #bot/#top are
-  // never display:none during the transition (opacity + visibility only).
+  // ---- open/close staged coordinated-transition regression ----
+  // Open: #isl width/height + #pnl fold share --pn-open-dur/--e-open (0.4s
+  // default, look openDur 480 -> 0.48s), pill status clears quickly.
+  // Close: content lifts/fades inside the still-opaque sheet first, then the
+  // shell folds on --pn-close-dur/--e-close (0.24s default, look closeDur 500
+  // -> 0.5s) while pill icons are delayed until the sheet has mostly folded;
+  // content is cleared on the #isl width transitionend and focus restored.
   const firstDur = (s) => String(s || '').split(',')[0].trim();
-  const morphTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.32,0.72,0,1)');
+  const openTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.22,1,0.36,1)');
+  const closeTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.4,0,0.7,0.2)');
   const closeHoldFacts = await win.webContents.executeJavaScript(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const q = (s) => document.querySelector(s);
@@ -369,11 +370,38 @@ async function main() {
     closeHoldFacts.close1.topDisp !== 'none' && closeHoldFacts.close1.botDisp !== 'none' && closeHoldFacts.close1.topOp > 0.9 &&
     closeHoldFacts.close1.pnlInert === true && closeHoldFacts.close1.focus === 'trigger' && closeHoldFacts.close1.panel === null,
     JSON.stringify(closeHoldFacts));
-  check('open and close share one morph duration and curve (0.34s var(--m-morph)/--e-morph, look durations do not split it)',
-    firstDur(closeHoldFacts.open.dur) === '0.34s' && firstDur(closeHoldFacts.close1.dur) === '0.34s' &&
-    firstDur(closeHoldFacts.lookOpen.dur) === '0.34s' && firstDur(closeHoldFacts.lookClose.dur) === '0.34s' &&
-    morphTf(closeHoldFacts.open.tf) && morphTf(closeHoldFacts.close1.tf) && morphTf(closeHoldFacts.lookOpen.tf) && morphTf(closeHoldFacts.lookClose.tf),
+  check('open and close use clean dedicated durations and curves (0.4s --e-open / 0.24s --e-close, look durations)',
+    firstDur(closeHoldFacts.open.dur) === '0.4s' && firstDur(closeHoldFacts.close1.dur) === '0.24s' &&
+    firstDur(closeHoldFacts.lookOpen.dur) === '0.48s' && firstDur(closeHoldFacts.lookClose.dur) === '0.5s' &&
+    openTf(closeHoldFacts.open.tf) && openTf(closeHoldFacts.lookOpen.tf) &&
+    closeTf(closeHoldFacts.close1.tf) && closeTf(closeHoldFacts.lookClose.tf),
     JSON.stringify({ open: closeHoldFacts.open, close1: { dur: closeHoldFacts.close1.dur, tf: closeHoldFacts.close1.tf }, lookOpen: closeHoldFacts.lookOpen, lookClose: closeHoldFacts.lookClose }));
+  const stagedClose = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const gv = (s, p) => { const el = document.querySelector(s); return el ? getComputedStyle(el)[p] : null; };
+    const freeze = document.getElementById('test-freeze');
+    const freezePrev = freeze && freeze.sheet ? freeze.sheet.disabled : undefined;
+    if (freeze && freeze.sheet) freeze.sheet.disabled = true;
+    try {
+    if (S.panel !== 'table') togglePanel('table', null, 'overview');
+    await sleep(120);
+    closePanel();
+    await sleep(120);
+    const out = { headDelay: gv('#pnl:not(.on) .di-sheet>*', 'transitionDelay'),
+                  topDelay: gv('#isl:not(.pn):not(.hid) #top', 'transitionDelay'),
+                  botDelay: gv('#isl:not(.pn):not(.hid) #bot', 'transitionDelay'),
+                  headTarget: gv('#pnl:not(.on) .di-sheet>*', 'opacity') };
+    /* sample again if the first landed at the start of a rAF-paused frame */
+    await sleep(60);
+    out.headMid = gv('#pnl:not(.on) .di-sheet>*', 'opacity');
+    for (let i = 0; i < 40 && document.querySelector('#pnc').children.length; i++) await sleep(50);
+    return out;
+    } finally { if (freeze && freeze.sheet) freeze.sheet.disabled = freezePrev; }
+  })()`);
+  check('close stages content exit before pill icon return',
+    parseFloat(stagedClose.headDelay) >= 0 && parseFloat(stagedClose.topDelay) > 0 &&
+    parseFloat(stagedClose.botDelay) > 0 && Math.min(parseFloat(stagedClose.headTarget), parseFloat(stagedClose.headMid)) < 0.5,
+    JSON.stringify(stagedClose));
 
   const rapidReopenFacts = await win.webContents.executeJavaScript(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1946,7 +1974,7 @@ async function main() {
       const after = gv(q('#pnl'), 'transitionDuration');
       if (hadOn && !S.panel && q('#pnc').children.length) pnlEl.classList.add('on');
       const cls = document.documentElement.classList.contains('dilk-close-dur');
-      ok(R, 'closeDur', cls && rv('--dl-cdur') === '500ms' && after.split(',')[0].trim() === '0.34s', 'transitionDuration ' + before + ' -> ' + after + ' (unified morph clock)');
+      ok(R, 'closeDur', cls && rv('--dl-cdur') === '500ms' && after.split(',')[0].trim() === '0.5s' && before.split(',')[0].trim() === '0.24s', 'transitionDuration ' + before + ' -> ' + after);
       TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
     });
     openTable(); renderPanel(false); mount();
