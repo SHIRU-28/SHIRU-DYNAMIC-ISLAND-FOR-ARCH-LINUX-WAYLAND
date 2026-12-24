@@ -100,24 +100,23 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 2.5s ease-in-out infinite}@keyframes pd{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}
-/* dropdown panel open/close - pill scales up into the table capsule (macOS Spotlight style),
-   all transform/opacity = compositor-only, zero layout thrash */
+/* dropdown panel open/close - pill scales up into the table capsule with a
+   springy wall-hit feel: overshoots past the final size then settles.
+   All transform/opacity = compositor-only, zero layout thrash */
 #pnl.on .pw:not(.noanim):not(.psw){animation:diOpen var(--pn-open-dur) var(--e-morph) both}
 #pnl:not(.on) .pw:not(.noanim):not(.psw){animation:diClose var(--pn-close-dur) var(--e-exit) both}
 #pnl.on{transition:opacity var(--pn-open-dur) var(--e-morph)}
 #pnl:not(.on){transition:opacity var(--pn-close-dur) var(--e-exit)}
 @keyframes diOpen{
-  0%{transform:scale(0.395);opacity:0}
-  65%{transform:scale(1.03);opacity:1}
+  0%{transform:scale(0.4);opacity:0}
+  55%{transform:scale(1.06);opacity:1}
+  80%{transform:scale(0.97);opacity:1}
   100%{transform:scale(1);opacity:1}
 }
 @keyframes diClose{
   0%{transform:scale(1);opacity:1}
+  40%{transform:scale(1.04);opacity:1}
   100%{transform:scale(0.395);opacity:0}
-}
-@keyframes diClose{
-  0%{clip-path:inset(0 0 0 0);opacity:1;transform:scaleY(1) translateY(0)}
-  100%{clip-path:inset(100% 0 0 0);opacity:0;transform:scaleY(0.85) translateY(4px);transform-origin:top}
 }
 .bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-slow) var(--e-emph) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
