@@ -100,27 +100,10 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 2.5s ease-in-out infinite}@keyframes pd{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}
-/* dropdown panel open/close - elastic jelly morph: the capsule unfurls down
-   from the pill, lands wide & flat (squashed), bounces tall, wobbles once,
-   then settles. Alternating scaleX/scaleY = a liquid blob, not a stiff zoom.
-   All transform/opacity = compositor-only, zero layout thrash. Close gives a
-   tiny anticipation squash first, then snaps back into the pill. */
-#pnl.on .pw:not(.noanim):not(.psw){animation:diOpen var(--pn-open-dur) var(--e-morph) both;transform-origin:top center}
-#pnl:not(.on) .pw:not(.noanim):not(.psw){animation:diClose var(--pn-close-dur) var(--e-exit) both;transform-origin:top center}
+/* dropdown panel open/close motion is owned by the islandMorph spring at the
+   end of <body> (clip-path morph); the fold duration tokens are kept here. */
 #pnl.on{transition:opacity var(--pn-open-dur) var(--e-morph)}
 #pnl:not(.on){transition:opacity var(--pn-close-dur) var(--e-exit)}
-@keyframes diOpen{
-  0%{transform:scale(0.42,0.58);opacity:0}
-  38%{transform:scale(1.07,0.90);opacity:1}
-  62%{transform:scale(0.96,1.06)}
-  80%{transform:scale(1.03,0.98)}
-  100%{transform:scale(1,1);opacity:1}
-}
-@keyframes diClose{
-  0%{transform:scale(1,1);opacity:1}
-  30%{transform:scale(1.06,0.92);opacity:1}
-  100%{transform:scale(0.42,0.58);opacity:0}
-}
 .bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-slow) var(--e-emph) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
 .bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
@@ -1629,10 +1612,16 @@ function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classL
 /* ===== PANELS ===== */
 const PT={overview:'Overview',sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',clip:'Clipboard',agenda:'Agenda',set:'Appearance',focus:'Focus',table:'Overview'};
 function togglePanel(n,tr,hl){cancelCloseHold();if(n==='table'&&!S.tedit&&S.panel!==n)autoApplyLayout();const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
- if(S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
- clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
- setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]')||$('#pnc .di-tab.on')||$('#pnc button');f&&f.focus({preventScroll:true,focusVisible:true})},50);
- if(rhl)setTimeout(()=>scrollSec(rhl),60)}
+ const morphOn=typeof islandMorph!=='undefined'&&!motionRM();
+ const logicalOpen=morphOn?islandMorph.isOpen:!!S.panel;
+ if(morphOn?(logicalOpen&&S.panel===n):S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}
+ if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;
+ const doOpen=()=>{S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
+  clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
+  setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]')||$('#pnc .di-tab.on')||$('#pnc button');f&&f.focus({preventScroll:true,focusVisible:true})},50);
+  if(rhl)setTimeout(()=>scrollSec(rhl),60)};
+ if(morphOn&&logicalOpen){doOpen();return}/* panel-to-panel: capsule already open, swap content in place */
+ if(morphOn)islandMorph(true,doOpen);else doOpen()}
 function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data-sec]')];let from=null;
  cards.forEach(c=>{c.setAttribute('draggable','true');
   /* a real drag starts on the draggable card, so remember where the pointer went down */
@@ -1673,15 +1662,25 @@ function finishPanelClose(token){
  setTimeout(showBanner,520);
  try{syncGlow()}catch(_){}
 }
-function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
- const token=++closeSeq;clearTimeout(closeT);closeT=0;
- /* hold the open capsule visuals (.pnh) while the fold + width morph collapse, then clean up */
- $('#pnl').classList.remove('on');
- const rm=motionRM();
- if(!rm)isl.classList.add('pnh');
- refresh();
- if(rm||isl.classList.contains('hid')){finishPanelClose(token);return}
- closeT=setTimeout(()=>{if(closeSeq===token)finishPanelClose(token)},panelFoldDur()+180)}
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}
+ /* the morph keeps the DOM open until it settles; this teardown is its close commit */
+ const teardown=()=>{S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
+  clearTimeout(closeT);closeT=0;$('#pnl').classList.remove('on');
+  const pnc=$('#pnc');if(pnc){pnc.innerHTML='';pnc.scrollTop=0}
+  isl.classList.remove('pnh');isl.style.width='';refresh();
+  const trg=S.panelTrigger;S.panelTrigger=null;
+  if(trg&&trg.isConnected&&trg.focus)setTimeout(()=>{if(!S.panel&&trg.isConnected&&trg.focus)trg.focus({preventScroll:true})},0);
+  setTimeout(showBanner,520);try{syncGlow()}catch(_){}};
+ if(typeof islandMorph!=='undefined'&&!motionRM()&&!isl.classList.contains('hid')){
+  /* state closes now (logic/tests see the truth); .pnh + the held inline width
+     keep the capsule full-size so the clip morph still has a panel to shrink.
+     The .on class also stays until the teardown commit below. */
+  S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
+  clearTimeout(closeT);closeT=0;
+  const heldW=isl.offsetWidth+'px';
+  isl.classList.add('pnh');refresh();isl.style.width=heldW;
+  islandMorph(false,teardown);return}
+ teardown()}
 const stag=i=>so('common','stagger')?`style="animation-delay:${Math.min(i,5)*55}ms"`:'';
 /* shared section primitives: one anatomy for every dropdown body */
 const sxEmpty=(icon,title,hint='',act='')=>`<div class="empty"><span class="ei">${ic(icon,16,'#38BDF8')}</span><span class="et">${title}</span>${hint&&so('common','emptyHints')?`<span class="eh">${hint}</span>`:''}${act}</div>`;
@@ -2206,7 +2205,7 @@ function syncGlow(yOnly){
 }
 /* resync while the sheet folds/unfolds: vertical-only during the wm width morph (keeps its WAAPI
    transforms untouched), full geometry at rest so width changes outside chrome() still track */
-if(window.ResizeObserver){try{const _gro=new ResizeObserver(()=>{try{syncGlow(isl.classList.contains('wm'))}catch(_){}});_gro.observe(document.getElementById('pill'));const _pnc0=document.getElementById('pnc');if(_pnc0)_gro.observe(_pnc0)}catch(_){}}
+if(window.ResizeObserver){try{const _gro=new ResizeObserver(()=>{try{const _mp=document.getElementById('pnl');if(_mp&&_mp.style.clipPath)return;syncGlow(isl.classList.contains('wm'))}catch(_){}});_gro.observe(document.getElementById('pill'));const _pnc0=document.getElementById('pnc');if(_pnc0)_gro.observe(_pnc0)}catch(_){}}
 /* jelly squash when the island changes shape (uses the independent 'scale' property so snap() is unaffected) */
 const _chrome=chrome;
 chrome=function(){_chrome();const crit=!!(S.banner&&S.banner.u==='critical');if(isl.classList.contains('crit')!==crit)isl.classList.toggle('crit',crit);
@@ -2447,9 +2446,14 @@ const wm = (() => {
       oldR = stateRadius();
     }
     oldTwo = isl.classList.contains('two');
+    const wasPanel = isl.classList.contains('pn')||isl.classList.contains('tbl');
     _chromeB4();
     const newW = stateWidth();
     if (!M.ready) { M.ready = true; M.target = newW; return; }
+    /* panel open/close is owned by the islandMorph clip morph; the width morph
+       only handles non-panel width states (two-row, banner) from here on */
+    const nowPanel = isl.classList.contains('pn')||isl.classList.contains('tbl');
+    if (wasPanel!==nowPanel) { if (active) clear(); M.active = false; M.target = newW; return; }
     if (isl.classList.contains('hid')) {
       if (active) clear();
       M.active = false; M.target = newW;
@@ -2835,4 +2839,114 @@ window.__shiru_ipc__ = null;
 if (window.shiru) {
     console.log('[renderer] shiru bridge present');
 }
-</script></body></html>
+</script><style>
+  /* islandMorph owns panel open/close motion; kill the old .pw/.diOpen motion */
+  #pnc, .pw { animation: none !important; transition: none !important; }
+  #pnl { animation: none !important; }
+  #isl:has(#pnl[style*="clip-path"]) .glow { opacity: 0 !important; }
+</style>
+<script>
+window.islandMorph = (() => {
+  const $ = s => document.querySelector(s);
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const x = { p: 0, v: 0 }, y = { p: 0, v: 0 };
+  let target = 0, f = 0, raf = 0, last = 0, pillBox, from, radius, commit, needApply = false;
+
+  const items = () => [...($('#pnc') || $('#pnl')).children];
+
+  function clear() {
+    const p = $('#pnl');
+    p.style.clipPath = p.style.scale = p.style.transformOrigin = '';
+    p.parentElement.style.filter = '';
+    items().forEach(c => c.style.opacity = c.style.translate = '');
+    if (typeof syncGlow === 'function') { try { syncGlow(); } catch (_) {} }
+  }
+
+  function measure() {
+    const p = $('#pnl'), r = p.getBoundingClientRect();
+    const s = pillBox || { left: r.left + r.width / 2 - 207, right: r.left + r.width / 2 + 207,
+                           top: r.top, bottom: r.top + 76 };
+    from = { t: s.top - r.top, r: r.right - s.right, b: r.bottom - s.bottom, l: s.left - r.left };
+    radius = parseFloat(getComputedStyle(p).borderTopLeftRadius) || 36;
+    p.style.transformOrigin = '50% 0';
+    p.parentElement.style.filter = 'drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 35%, transparent))';
+  }
+
+  function draw() {
+    const kx = 1 - clamp(x.p), ky = 1 - clamp(y.p), p = $('#pnl');
+    p.style.clipPath = `inset(${from.t * ky}px ${from.r * kx}px ${from.b * ky}px ${from.l * kx}px ` +
+                       `round ${30 + (radius - 30) * clamp(y.p)}px)`;
+    p.style.scale = 1 + Math.max(0, y.p - 1) * 0.3;
+    items().forEach((c, i) => {
+      const a = clamp(f * 1.5 - Math.min(i, 5) * 0.1);
+      c.style.opacity = a;
+      c.style.translate = `0 ${(1 - a) * 10}px`;
+    });
+  }
+
+  function spring(s, k, d, h) {
+    s.v += (k * (target - s.p) - d * s.v) * h;
+    s.p += s.v * h;
+  }
+
+  function frame(now) {
+    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1) / api.slow;
+    last = now;
+    for (let left = dt; left > 0; left -= 1 / 240) {
+      const h = Math.min(left, 1 / 240);
+      spring(x, target ? 380 : 420, target ? 30 : 41, h);
+      spring(y, target ? 300 : 420, target ? 27 : 41, h);
+    }
+    if (target && y.p > 0.35) f = clamp(f + dt / 0.3);
+    if (!target) f = clamp(f - dt / 0.09);
+    draw();
+
+    const settled = [x, y].every(s => Math.abs(target - s.p) < 0.002 && Math.abs(s.v) < 0.02) && f === target;
+    if (!settled) { raf = requestAnimationFrame(frame); return; }
+    raf = 0;
+    x.p = y.p = target; x.v = y.v = 0;
+    if (needApply && commit) { const c = commit; needApply = false; c(!!target); }
+    if (!target) {
+      const pill = $('#pill'), pnl = $('#pnl');
+      [...pill.children].filter(c => !c.contains(pnl))
+        .forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], 160));
+    }
+    clear();
+  }
+
+  function api(open, apply) {
+    open = !!open;
+    if (open === !!target) {
+      /* already heading there: a mid-close reopen applies its content now */
+      if (raf && open && apply && apply !== commit) { commit = apply; needApply = false; apply(true); }
+      return;
+    }
+    commit = apply;
+    target = open ? 1 : 0;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      apply(open); x.p = y.p = f = target; needApply = false; return;
+    }
+    if (!raf) {                       // starting from rest
+      clear();
+      if (open) { pillBox = $('#pill').getBoundingClientRect(); apply(true); needApply = false; }
+      else needApply = true;
+      x.p = y.p = f = open ? 0 : 1;
+      x.v = y.v = 0;
+      measure();
+      draw();                         // before first paint, so no flash
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    } else if (open) {                // mid-close reopen: show new content under the reversing morph
+      apply(true);
+      needApply = false;
+    } else {                          // mid-open close: teardown waits for settle
+      needApply = true;
+    }
+  }
+
+  api.slow = 1;                       // set to 5 to inspect
+  Object.defineProperty(api, 'isOpen', { get: () => !!target });
+  return api;
+})();
+</script>
+</body></html>
