@@ -270,6 +270,243 @@ async function main() {
     panelSizeFacts.direct.h >= panelSizeFacts.direct.content - 2 && panelSizeFacts.direct.over <= 2,
     JSON.stringify(panelSizeFacts));
 
+  // ---- close/open motion hold regression ----
+  // closePanel() must add .pnh synchronously (holding transparent pill/radius 40/
+  // no ring, hiding #top/#bot) and remove .pn/.tbl, keep #pnc content through the
+  // close visuals, then clear #pnc/.pnh and restore focus. The harness WAAPI stub
+  // resolves instantly, so cleanup is async (never before the synchronous hold);
+  // reduced motion cleans up synchronously with no hold. The fold uses the
+  // --pn-open-dur/--pn-close-dur tokens with the --e-morph curve.
+  const firstDur = (s) => String(s || '').split(',')[0].trim();
+  const morphTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.32,0.72,0.24,1)');
+  const closeHoldFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const gv = (el, p) => el ? getComputedStyle(el)[p] : null;
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection;
+    const out = {};
+    let trig;
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await sleep(190); }
+      trig = document.createElement('button');
+      trig.id = '__anim_trig';
+      trig.textContent = 'trigger';
+      trig.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99';
+      document.body.appendChild(trig);
+      trig.focus();
+      togglePanel('table', trig, 'overview');
+      await sleep(90);
+      const pnl0 = q('#pnl');
+      out.open = {
+        panel: S.panel,
+        dur: gv(pnl0, 'transitionDuration'),
+        tf: gv(pnl0, 'transitionTimingFunction'),
+        inert: pnl0.inert,
+        pnh: q('#isl').classList.contains('pnh'),
+        pn: q('#isl').classList.contains('pn'),
+      };
+      const activeBeforeClose = document.activeElement ? (document.activeElement.id || document.activeElement.dataset.a || document.activeElement.tagName) : '';
+      closePanel();
+      const isl = q('#isl'), pnl = q('#pnl'), pnc = q('#pnc'), pw = q('#pnc .pw:not(.psw)'), sh = q('#pnc .di-sheet'), pill = q('#pill'), ring = q('#isl .ring');
+      out.close0 = {
+        activeBeforeClose,
+        pnh: isl.classList.contains('pnh'),
+        pn: isl.classList.contains('pn'), tbl: isl.classList.contains('tbl'),
+        pncChildren: pnc.children.length, pncLen: pnc.innerHTML.length,
+        topDisp: gv(q('#top'), 'display'), botDisp: gv(q('#bot'), 'display'),
+        pnlExists: !!pnl, pnlOn: pnl.classList.contains('on'), pnlInert: pnl.inert,
+        pnlDur: gv(pnl, 'transitionDuration'), pnlTf: gv(pnl, 'transitionTimingFunction'),
+        pw: !!pw, pwOpacity: pw ? parseFloat(gv(pw, 'opacity')) : null,
+        sheet: !!sh, sheetOpacity: sh ? parseFloat(gv(sh, 'opacity')) : null,
+        pillBg: gv(pill, 'backgroundColor'), pillRadius: gv(pill, 'borderTopLeftRadius'),
+        ringDisp: gv(ring, 'display'),
+      };
+      await sleep(140);
+      out.close1 = {
+        pnh: isl.classList.contains('pnh'),
+        pncChildren: pnc.children.length,
+        topDisp: gv(q('#top'), 'display'), botDisp: gv(q('#bot'), 'display'),
+        pnlInert: pnl.inert,
+        focus: document.activeElement === trig ? 'trigger' : (document.activeElement && (document.activeElement.id || document.activeElement.tagName)),
+        panel: S.panel,
+      };
+      TSET.look = { ...TLOOK_DEFAULTS, openDur: 480 }; setTableLook();
+      togglePanel('table', trig, 'overview');
+      out.lookOpen = { dur: gv(q('#pnl'), 'transitionDuration'), tf: gv(q('#pnl'), 'transitionTimingFunction') };
+      await sleep(90);
+      TSET.look = { ...TLOOK_DEFAULTS, closeDur: 500 }; setTableLook();
+      closePanel();
+      out.lookClose = { dur: gv(q('#pnl'), 'transitionDuration'), tf: gv(q('#pnl'), 'transitionTimingFunction') };
+      await sleep(160);
+    } finally {
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await sleep(180);
+      if (trig) trig.remove();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+    }
+    out.transparent = /rgba\\(0, 0, 0, 0\\)|transparent/.test(out.close0.pillBg);
+    return out;
+  })()`);
+  check('close holds the capsule chrome synchronously (.pnh) and cleans up asynchronously',
+    closeHoldFacts.close0.pnh === true && closeHoldFacts.close0.pn === false && closeHoldFacts.close0.tbl === false &&
+    closeHoldFacts.close0.pncChildren > 0 && closeHoldFacts.close0.pnlExists === true && closeHoldFacts.close0.pnlOn === false &&
+    closeHoldFacts.close0.topDisp === 'none' && closeHoldFacts.close0.botDisp === 'none' &&
+    closeHoldFacts.close0.pw === true && closeHoldFacts.close0.pwOpacity === 1 &&
+    closeHoldFacts.close0.sheet === true && closeHoldFacts.close0.sheetOpacity === 1 &&
+    closeHoldFacts.close0.pillRadius === '40px' && closeHoldFacts.close0.ringDisp === 'none' && closeHoldFacts.transparent &&
+    closeHoldFacts.open.inert === false && closeHoldFacts.close0.pnlInert === true &&
+    closeHoldFacts.open.pn === true && closeHoldFacts.open.pnh === false &&
+    closeHoldFacts.close1.pnh === false && closeHoldFacts.close1.pncChildren === 0 &&
+    closeHoldFacts.close1.topDisp !== 'none' && closeHoldFacts.close1.botDisp !== 'none' &&
+    closeHoldFacts.close1.pnlInert === true && closeHoldFacts.close1.focus === 'trigger' && closeHoldFacts.close1.panel === null,
+    JSON.stringify(closeHoldFacts));
+  check('panel fold uses the open/close duration tokens and the morph curve (default 0.4s/0.24s, look 0.48s/0.5s)',
+    firstDur(closeHoldFacts.open.dur) === '0.4s' && firstDur(closeHoldFacts.close0.pnlDur) === '0.24s' &&
+    firstDur(closeHoldFacts.lookOpen.dur) === '0.48s' && firstDur(closeHoldFacts.lookClose.dur) === '0.5s' &&
+    morphTf(closeHoldFacts.open.tf) && morphTf(closeHoldFacts.close0.pnlTf) && morphTf(closeHoldFacts.lookOpen.tf) && morphTf(closeHoldFacts.lookClose.tf),
+    JSON.stringify({ open: closeHoldFacts.open, close0: { dur: closeHoldFacts.close0.pnlDur, tf: closeHoldFacts.close0.pnlTf }, lookOpen: closeHoldFacts.lookOpen, lookClose: closeHoldFacts.lookClose }));
+
+  const rapidReopenFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection;
+    const out = {};
+    let trig;
+    const snap = () => { const on = q('#pnc .di-tab.on'); return { pnh: q('#isl').classList.contains('pnh'), panel: S.panel, tab: on ? on.dataset.id : null, children: q('#pnc').children.length, len: q('#pnc').innerHTML.length, scroll: q('#pnc').scrollTop }; };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await sleep(190); }
+      trig = document.createElement('button'); trig.id = '__anim_trig2'; trig.textContent = 'trigger'; trig.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99';
+      document.body.appendChild(trig); trig.focus();
+      togglePanel('table', trig, 'overview');
+      await sleep(80);
+      closePanel();
+      togglePanel('table', trig, 'bt');
+      out.immediate = snap();
+      await sleep(120);
+      out.early = snap();
+      await sleep(380);
+      out.late = snap();
+      out.late.focus = document.activeElement === trig ? 'trigger' : (document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+      closePanel();
+      await sleep(160);
+    } finally {
+      TSET.look = baseLook; setTableLook(); TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await sleep(180);
+      if (trig) trig.remove();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+    }
+    return out;
+  })()`);
+  const reopenOk = (f) => f && f.pnh === false && f.panel === 'table' && f.tab === 'bt' && f.children > 0 && f.len > 0 && f.scroll === 0;
+  check('rapid reopen during a close cancels cleanup and keeps the new panel content',
+    reopenOk(rapidReopenFacts.immediate) && reopenOk(rapidReopenFacts.early) && reopenOk(rapidReopenFacts.late),
+    JSON.stringify(rapidReopenFacts));
+
+  const scrollSecFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevScrollMax = TSET.scrollMax;
+    const out = {};
+    try {
+      TSET.look = { ...TLOOK_DEFAULTS }; TSET.scrollMax = 220; setTableLook();
+      if (S.panel) { closePanel(); await sleep(190); }
+      togglePanel('table', null, 'set');
+      await sleep(90);
+      const pnc = q('#pnc'), ds = q('#pnc .di-scroll');
+      out.direct = { canScroll: !!ds && ds.scrollHeight > ds.clientHeight, secExists: !!q('#sec-set'), dsScrollH: ds ? ds.scrollHeight : 0, dsClientH: ds ? ds.clientHeight : 0 };
+      const oldMax = pnc.style.maxHeight;
+      pnc.style.maxHeight = '40px';
+      pnc.scrollTop = 0;
+      scrollSec('set');
+      await sleep(260);
+      out.direct.pncTop = pnc.scrollTop;
+      out.direct.dsTop = ds ? ds.scrollTop : null;
+      pnc.style.maxHeight = oldMax; pnc.scrollTop = 0;
+      closePanel(); await sleep(170);
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      out.openHl = { maxPncTop: 0, frames: 0 };
+      togglePanel('table', null, 'set');
+      const t0 = performance.now();
+      while (performance.now() - t0 < 520) {
+        const top = q('#pnc').scrollTop;
+        if (top > out.openHl.maxPncTop) out.openHl.maxPncTop = top;
+        out.openHl.frames++;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      out.openHl.finalPncTop = q('#pnc').scrollTop;
+      const on0 = q('#pnc .di-tab.on');
+      out.openHl.tab = on0 ? on0.dataset.id : null;
+      out.openHl.dsTop = q('#pnc .di-scroll') ? q('#pnc .di-scroll').scrollTop : null;
+    } finally {
+      TSET.look = baseLook; TSET.scrollMax = prevScrollMax; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await sleep(180);
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+    }
+    return out;
+  })()`);
+  check('scrollSec never scrolls #pnc (only .di-scroll/.pb) and opening with a section keeps #pnc.scrollTop at 0',
+    scrollSecFacts.direct.canScroll && scrollSecFacts.direct.secExists && scrollSecFacts.direct.pncTop === 0 &&
+    scrollSecFacts.openHl.maxPncTop === 0 && scrollSecFacts.openHl.finalPncTop === 0 && scrollSecFacts.openHl.tab === 'set',
+    JSON.stringify(scrollSecFacts));
+
+  const rmCloseFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection;
+    const out = {};
+    try {
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await sleep(190); }
+      applyGeneral({ reducedMotion: true });
+      togglePanel('table', null, 'overview');
+      out.open = { rm: !!S.rm, bodyRm: document.body.classList.contains('rm'), pnh: q('#isl').classList.contains('pnh') };
+      closePanel();
+      out.close0 = {
+        rm: !!S.rm,
+        pnh: q('#isl').classList.contains('pnh'),
+        pncChildren: q('#pnc').children.length,
+        pncLen: q('#pnc').innerHTML.length,
+        topDisp: getComputedStyle(q('#top')).display,
+        botDisp: getComputedStyle(q('#bot')).display,
+        panel: S.panel,
+        pnlInert: q('#pnl').inert,
+      };
+      await sleep(100);
+      out.close1 = { pnh: q('#isl').classList.contains('pnh'), pncChildren: q('#pnc').children.length };
+    } finally {
+      applyGeneral({ reducedMotion: false });
+      TSET.look = baseLook; setTableLook(); TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await sleep(160);
+    }
+    return out;
+  })()`);
+  check('reduced-motion close cleans up synchronously with no .pnh hold',
+    rmCloseFacts.open.rm && rmCloseFacts.open.bodyRm && rmCloseFacts.open.pnh === false &&
+    rmCloseFacts.close0.rm && rmCloseFacts.close0.pnh === false && rmCloseFacts.close0.pncChildren === 0 && rmCloseFacts.close0.pncLen === 0 &&
+    rmCloseFacts.close0.topDisp !== 'none' && rmCloseFacts.close0.botDisp !== 'none' && rmCloseFacts.close0.panel === null &&
+    rmCloseFacts.close0.pnlInert === true && rmCloseFacts.close1.pnh === false && rmCloseFacts.close1.pncChildren === 0,
+    JSON.stringify(rmCloseFacts));
+
   // click-through contract: with the dropdown open the window forces capture
   // with the expanded bounds; closing reports no capture and shrinks the
   // shape back to the pill-only zone (desktop clicks outside it pass through).

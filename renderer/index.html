@@ -35,7 +35,7 @@
  --line1:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
  --hi1:inset 0 1px 0 rgba(255,255,255,.06);--shadow1:0 14px 30px -22px rgba(0,0,0,.9);
  --fs-1:10px;--fs-2:11px;--fs-3:12px;--fs-4:13px;--fs-5:15px;--fs-6:19px;--fs-7:26px;--rail-w:112px;
- --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--e-morph:cubic-bezier(.32,.72,.24,1);
+ --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--pn-open-dur:var(--pnD);--pn-close-dur:calc(var(--m-base) * var(--mo-pn-close-k,1));--e-morph:cubic-bezier(.32,.72,.24,1);
  --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
  --sp:var(--e-emph);--ez:var(--e-enter)}
 body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sans-serif;color:var(--t1);background:transparent}
@@ -56,7 +56,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
    The glow rect matches the capsule (inset 0 by default) so only the blur fringe peeks out - a smooth, even halo with no solid band. Radius tracks the pill/sheet so the ring reads as one consistent halo. */
 #isl{--glow-inset:0px;--glow-r:calc(var(--pill-r,22px) + var(--glow-inset))}
 #isl.two,#isl.bnr{--glow-r:calc(var(--pill-r,22px) + 4px + var(--glow-inset))}
-#isl.pn{--glow-r:calc(40px + var(--glow-inset))}
+#isl.pn,#isl.pnh{--glow-r:calc(40px + var(--glow-inset))}
 .glow{position:absolute;left:var(--glow-left,calc(var(--glow-inset)*-1));top:var(--glow-top,calc(var(--glow-inset)*-1));width:var(--glow-w,calc(100% + var(--glow-inset)*2));height:var(--glow-h,calc(100% + var(--glow-inset)*2));border-radius:var(--glow-r);background:var(--accent);filter:blur(10px);opacity:var(--glow-op);animation:br 4s ease-in-out infinite;z-index:0;pointer-events:none}
 .hid .glow{animation-play-state:paused}.glow.fl{animation:br 4s ease-in-out infinite,fl 700ms ease-out}
 @keyframes br{0%,100%{opacity:calc(var(--glow-op) * var(--pl-spread-k,1))}50%{opacity:calc(var(--glow-op) * 11 / 7 * var(--pl-spread-k,1))}}@keyframes fl{30%{opacity:.95;transform:scale(1.06)}}
@@ -99,7 +99,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 1.5s ease-in-out infinite}@keyframes pd{50%{transform:scale(1.3)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--banD) var(--e-enter)}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}.gr:not(.on){transition-duration:var(--m-base);transition-timing-function:var(--e-exit)}
-#pnl.on{transition-duration:var(--pnD)}
+#pnl.on{transition-duration:var(--pn-open-dur);transition-timing-function:var(--e-morph)}
 .bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-slow) var(--e-emph) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
 .bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
@@ -340,11 +340,10 @@ body:has(#isl.hid) #strip i em b{will-change:transform}
 /* ===== MOTION POLISH (v4) ===== */
 .pw.psw{animation:pwin var(--m-base) var(--e-enter) both}/* content glide when switching panel-to-panel (psw: never `sw`, that is the accent swatch) */
 
-/* dropdown open: the frame/rail reveals in place (opacity + scale + a nudge, never layout) */
-#pnl.on .pw:not(.noanim):not(.psw){animation:dropdownIn var(--m-base) var(--e-enter) both}
-@keyframes dropdownIn{from{transform:translateY(-6px) scale(.985)}}/* transform-only: an opacity fade would expose the glow/desktop behind the opaque sheet */
-.pw,.bn{transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter)}
-.gr:not(.on) .pw,.gr:not(.on) .bn{opacity:0;transform:translateY(-8px) scale(.97)}/* fold-away close */
+/* dropdown open: the sheet itself stays fully opaque (the fold + width morph own the reveal;
+   a fade on .pw would expose the desktop behind the opaque sheet) */
+.bn{transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter)}
+.gr:not(.on) .bn{opacity:0;transform:translateY(-8px) scale(.97)}/* fold-away close */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ===== v6: LIQUID GLASS + MOTION LAYER ===== */
@@ -639,9 +638,9 @@ body.ick #bot .ib svg,body.ick #top .pl svg{scale:var(--icon-k,1);overflow:visib
    The sheet owns its text/surface tokens so the capsule stays black-on-white type
    even under the light island theme (which darkens --t1 at the root). */
 .di-pw{padding:10px 12px 16px}
-#isl.tbl #pill,#isl.pn #pill{background:transparent;box-shadow:none}
-#isl.pn .ring{display:none}
-#isl.pn .glow{opacity:calc(var(--glow-op)*.45)}
+#isl.tbl #pill,#isl.pn #pill,#isl.pnh #pill{background:transparent;box-shadow:none}
+#isl.pn .ring,#isl.pnh .ring{display:none}
+#isl.pn .glow,#isl.pnh .glow{opacity:calc(var(--glow-op)*.45)}
 .di-sheet{--t1:#FFFFFF;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.58);--surf0:#0C0C10;--surf1:#111114;--surf2:#17171C;--surf3:rgba(255,255,255,.14);--line1:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hi1:inset 0 1px 0 rgba(255,255,255,.07);--card-bg:#111114;--card-hover:#16161B;max-width:560px;margin:0 auto;border-radius:40px;background:linear-gradient(180deg,#040405,#0B0B0F 55%,#070709);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 6px 20px -10px rgba(0,0,0,.38);color:#fff;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
 body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-sheet .dim,.di-sheet .sx-kicker,.di-sheet .sx-meta{color:var(--t3)}
@@ -649,7 +648,11 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-head{display:flex;align-items:center;gap:8px;min-height:36px;flex:none}
 .di-title{display:flex;align-items:center;gap:9px;min-width:0;flex:1;font-size:17px;font-weight:650;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* panel open: the pill status row would clash with the capsule header, so hide it and show a compact status cluster in the header instead */
-#isl.pn #bot,#isl.pn #top{display:none!important}
+#isl.pn #bot,#isl.pn #top,#isl.pnh #bot,#isl.pnh #top{display:none!important}
+/* close hold: keep the open capsule visuals (opaque sheet over the transparent pill) until the
+   collapse lands; width still comes from the wm morph, so .pnh has no width rule of its own */
+#isl.pnh #pill{border-radius:40px;min-height:44px}
+#isl.pnh.two #pill{min-height:64px}
 .di-hstatus{display:inline-flex;align-items:center;gap:8px;margin-left:8px;color:rgba(255,255,255,.58);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .di-hstime{color:rgba(255,255,255,.84);font-weight:600;letter-spacing:.1px}
 .di-hssep{width:1px;height:10px;background:rgba(255,255,255,.16);flex:none}
@@ -824,16 +827,16 @@ html:not([data-face="media"]) #isl[data-pl-show-date="false"] #clock span{displa
 #isl[data-pl-mono-icons="true"] .ib svg [stroke]{stroke:currentColor}
 #isl[data-pl-accent-indicators="false"] .pl{--ac:#9CA3AF!important}
 #isl[data-pl-accent-indicators="false"] .dot,#isl[data-pl-accent-indicators="false"] .bdg{background:#9CA3AF}
-#isl[data-pl-compact-on-idle="true"]:not(.two):not(.pn):not(.tbl):not(.bnr) #clock span,#isl[data-pl-compact-on-idle="true"]:not(.two):not(.pn):not(.tbl):not(.bnr) #clock i{display:none}
+#isl[data-pl-compact-on-idle="true"]:not(.two):not(.pn):not(.pnh):not(.tbl):not(.bnr) #clock span,#isl[data-pl-compact-on-idle="true"]:not(.two):not(.pn):not(.pnh):not(.tbl):not(.bnr) #clock i{display:none}
 #isl[data-pl-hover-reveal="true"]:not(:hover) #bot .ib,#isl[data-pl-hover-reveal="true"]:not(:hover) #btw{opacity:.35}
 /* media marquee (opt-in; reduced motion still switches it off via .rm) */
 #isl[data-pl-media-marquee="true"] #top .pl[data-k="media"] .tx{text-overflow:clip;animation:plmq var(--pl-marquee-speed,8s) linear infinite alternate}
 #isl.hid[data-pl-media-marquee="true"] #top .pl[data-k="media"] .tx{animation-play-state:paused}
 @keyframes plmq{0%{transform:translateX(0)}100%{transform:translateX(calc(var(--pl-marquee-gap,20px) - 100%))}}
 /* enums */
-#isl:not(.pn):not(.tbl)[data-pl-shape="rounded"] #pill{border-radius:14px}
-#isl:not(.pn):not(.tbl)[data-pl-shape="pill"] #pill{border-radius:999px}
-#isl:not(.pn):not(.tbl)[data-pl-shape="square"] #pill{border-radius:6px}
+#isl:not(.pn):not(.tbl):not(.pnh)[data-pl-shape="rounded"] #pill{border-radius:14px}
+#isl:not(.pn):not(.tbl):not(.pnh)[data-pl-shape="pill"] #pill{border-radius:999px}
+#isl:not(.pn):not(.tbl):not(.pnh)[data-pl-shape="square"] #pill{border-radius:6px}
 #isl[data-pl-outline="double"] .ring{border-style:double}
 #isl[data-pl-outline="dashed"] .ring{border-style:dashed}
 #isl[data-pl-outline="dotted"] .ring{border-style:dotted}
@@ -880,7 +883,7 @@ html[data-mo-entry="scale"] .pl{animation-name:pinscale}
 html[data-mo-easing="snappy"]{--e-enter:cubic-bezier(.2,.9,.3,1);--e-exit:cubic-bezier(.5,0,.8,.4)}
 html[data-mo-easing="spring"]{--e-enter:var(--e-emph)}
 html[data-mo-easing="linear"]{--e-enter:linear;--e-exit:linear}
-#pnl:not(.on){transition-duration:calc(var(--m-base) * var(--mo-pn-close-k,1))}
+#pnl:not(.on){transition-duration:var(--pn-close-dur);transition-timing-function:var(--e-morph)}
 #ban:not(.on){transition-duration:calc(var(--m-base) * var(--mo-ban-out-k,1))}
 body.mox button{transition-duration:var(--mo-hover,var(--m-fast))}
 body.mox button:active{transition-duration:var(--mo-press,90ms)}
@@ -915,7 +918,7 @@ body.alx #pill::before{opacity:calc(var(--al-tint-opacity,100)/100);background:l
 body.alx #pill::after{background:radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,calc(.09 * var(--pl-highlight,100) / 100 * var(--al-inner-glow,60) / 60)),transparent 55%)}
 body.alx .ring{opacity:calc(.55 * var(--al-border-alpha,12) / 12);border-color:color-mix(in srgb,var(--accent) calc(var(--al-accent-strength,100) * 1%),transparent)}
 body.alx #isl::before{content:'';position:absolute;inset:0;border-radius:var(--glow-r,26px);background:repeating-conic-gradient(rgba(255,255,255,.06) 0 .8deg,transparent .8deg 1.6deg);opacity:calc(var(--al-glass-noise,0) / 100);pointer-events:none;z-index:0}
-body.alx.alsm:not(.pn):not(.tbl) #pill{border-radius:calc(18px + var(--al-corner-smooth,0) * .12px)}
+body.alx.alsm:not(.pn):not(.tbl):not(.pnh) #pill{border-radius:calc(18px + var(--al-corner-smooth,0) * .12px)}
 body.alx #top .pl{background:rgba(31,41,55,calc(var(--al-card-alpha,100) / 100))}
 body.alx #top .pl.dim{opacity:calc(.55 * var(--al-dim-strength,56) / 56)}
 body.alx #pill .ib svg,body.alx #top .pl svg{stroke-width:calc(2 * var(--al-icon-weight,100) / 100)}
@@ -1050,6 +1053,7 @@ html[data-isl-animation="scale"] #isl{transition:opacity var(--revealD) var(--sp
 .di-sheet.di-lk-dot-gap .tpager,.di-sheet.di-lk-dot-gap .di-editpager{gap:var(--dl-dotg)}
 /* motion (all of it is still switched off by .rm / prefers-reduced-motion) */
 .di-sheet.di-lk-open-dur .di-panel{animation-duration:var(--dl-odur)}
+html.dilk-open-dur{--pn-open-dur:var(--dl-odur)}
 html.dilk-close-dur #pnl:not(.on){transition-duration:var(--dl-cdur)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(2),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(2){animation-delay:calc(var(--dl-stag) * 1)}
 .di-sheet.di-lk-stagger .tgrid>.tcard:nth-child(3),.di-sheet.di-lk-stagger .di-editgrid>.di-editcard:nth-child(3){animation-delay:calc(var(--dl-stag) * 2)}
@@ -1592,7 +1596,7 @@ function notifList(){
 function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)}
 /* ===== PANELS ===== */
 const PT={overview:'Overview',sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',clip:'Clipboard',agenda:'Agenda',set:'Appearance',focus:'Focus',table:'Overview'};
-function togglePanel(n,tr,hl){if(n==='table'&&!S.tedit&&S.panel!==n)autoApplyLayout();const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
+function togglePanel(n,tr,hl){cancelCloseHold();if(n==='table'&&!S.tedit&&S.panel!==n)autoApplyLayout();const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
  if(S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
  clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
  setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]')||$('#pnc .di-tab.on')||$('#pnc button');f&&f.focus({preventScroll:true,focusVisible:true})},50);
@@ -1616,9 +1620,36 @@ function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data
  /* wheel paging: only at the scroll edge and only when it really changes the page */
  if(cv&&EEDIT.wheelPage)cv.addEventListener('wheel',e=>{const n=tablePages(),atTop=cv.scrollTop<=0,atBottom=cv.scrollTop+cv.clientHeight>=cv.scrollHeight-1,d=e.deltaY>0?1:e.deltaY<0?-1:0;if(!d||(d>0&&!atBottom)||(d<0&&!atTop))return;const raw=S.tpage+d,next=EEDIT.pageWrap?((raw-1)%n+n)%n+1:Math.max(1,Math.min(n,raw));if(next===S.tpage)return;e.preventDefault();goPage(next)},{passive:false});
 }
-function scrollSec(id){const el=document.getElementById('sec-'+id);if(el)el.scrollIntoView({block:'start',behavior:S.rm?'auto':'smooth'})}
-function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;$('#pnl').classList.remove('on');setTimeout(()=>{if(!S.panel)$('#pnc').innerHTML=''},T.pnD);refresh();
- const tr=S.panelTrigger;S.panelTrigger=null;if(tr)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);setTimeout(showBanner,520)}
+/* scroll a requested section into view inside its own scroll container only; never scroll #pnc */
+function scrollSec(id){const el=document.getElementById('sec-'+id);if(!el)return;const c=el.closest('.di-scroll')||el.closest('.pb');if(!c||c===el)return;
+ const top=Math.max(0,c.scrollTop+el.getBoundingClientRect().top-c.getBoundingClientRect().top);
+ if(S.rm){c.scrollTop=top;return}
+ try{c.scrollTo({top,behavior:'smooth'})}catch(_){c.scrollTop=top}}
+let closeSeq=0,closeT=0;
+function panelFoldDur(){try{const p=$('#pnl');if(p){const ds=String(getComputedStyle(p).transitionDuration||'').split(',').map(v=>{const t=v.trim(),n=parseFloat(t);return /ms$/i.test(t)?n:n*1000}).filter(n=>Number.isFinite(n)&&n>0);if(ds.length)return Math.max(...ds)}}catch(_){}return 240}
+function cancelCloseHold(){closeSeq++;clearTimeout(closeT);closeT=0;isl.classList.remove('pnh')}
+/* close cleanup: runs when the width morph/fold finishes (or a fallback fires). A newer close/reopen
+   bumps closeSeq so a stale cleanup can never wipe the panel that replaced the closing one. */
+function finishPanelClose(token){
+ if(token!==undefined&&token!==closeSeq)return;
+ if(S.panel)return;
+ clearTimeout(closeT);closeT=0;
+ const pnc=$('#pnc');if(pnc&&(pnc.innerHTML||pnc.children.length)){pnc.innerHTML='';pnc.scrollTop=0}
+ isl.classList.remove('pnh');
+ const tr=S.panelTrigger;S.panelTrigger=null;
+ if(tr&&tr.isConnected&&tr.focus)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);
+ setTimeout(showBanner,520);
+ try{syncGlow()}catch(_){}
+}
+function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
+ const token=++closeSeq;clearTimeout(closeT);closeT=0;
+ /* hold the open capsule visuals (.pnh) while the fold + width morph collapse, then clean up */
+ $('#pnl').classList.remove('on');
+ const rm=motionRM();
+ if(!rm)isl.classList.add('pnh');
+ refresh();
+ if(rm||isl.classList.contains('hid')){finishPanelClose(token);return}
+ closeT=setTimeout(()=>{if(closeSeq===token)finishPanelClose(token)},panelFoldDur()+180)}
 const stag=i=>so('common','stagger')?`style="animation-delay:${Math.min(i,5)*55}ms"`:'';
 /* shared section primitives: one anatomy for every dropdown body */
 const sxEmpty=(icon,title,hint='',act='')=>`<div class="empty"><span class="ei">${ic(icon,16,'#38BDF8')}</span><span class="et">${title}</span>${hint&&so('common','emptyHints')?`<span class="eh">${hint}</span>`:''}${act}</div>`;
@@ -1797,7 +1828,8 @@ function setTableLook(){const T={...SHELL_DEFAULTS,...TSET},L=TL(),on=k=>L[k]!==
  lv('backdropBlur','--dl-bblur',v=>v+'px');lv('backdropOpacity','--dl-bopa',v=>v+'%');
  lv('openDur','--dl-odur',v=>v+'ms');lv('closeDur','--dl-cdur',v=>v+'ms');
  lv('stagger','--dl-stag',v=>v+'ms');lv('pressScale','--dl-press');lv('hoverAlpha','--dl-hova');
- /* closeDur styles #pnl, which outlives the sheet: gate it on the root instead */
+ /* openDur/closeDur style #pnl, which outlives the sheet: gate them on the root instead */
+ document.documentElement.classList.toggle('dilk-open-dur',on('openDur'));
  document.documentElement.classList.toggle('dilk-close-dur',on('closeDur'))}
 /* Part 2 + table.look: classes consumed by the CSS; only non-default values
    appear, so the default capsule has no extra classes (and renders exactly as
@@ -1919,14 +1951,14 @@ function insChip(v){const m=lowb(v),hr=v.rssi<0,[t,c]=m<=20?['Charge soon: '+(v.
 S.dr=(window.shiru&&window.shiru.onStorageState)?[]:[{id:'root',n:'System',m:'/',t:'NVMe',tot:512,used:318,on:1},{id:'home',n:'Home',m:'/home',t:'NVMe',tot:1000,used:742,on:1},{id:'games',n:'Games',m:'/mnt/games',t:'SATA SSD',tot:2000,used:1290,on:1},{id:'usb',n:'USB Drive',m:'/run/media/usb',t:'USB 3.0',tot:128,used:96,on:0}];
 let psig='';
 function renderPanel(first,switching){if(!S.panel)return;const T={...SHELL_DEFAULTS,...TSET};if(sk){sk.classList.remove('drag');sk=null}const oldPb=!first?($('#pnc .di-scroll')||$('#pnc .pb')):null,sc=oldPb?oldPb.scrollTop:0;const f=document.activeElement,fd=f&&f.dataset,fk=fd?(fd.a?fd.a+'|'+fd.id:fd.k?'k|'+fd.k:fd.sk?'sk|'+fd.sk:null):null,b=body(),m=S.media,t=S.panel==='media'&&m?`${esc(m.title)}<small>${esc(m.artist)}</small>`:S.panel==='table'?(S.tedit?'Customize':tableTitle(activeSection())):PT[S.panel]||'Transfers';
- const h0=$('#pill').offsetHeight;
+ const h0=!first?$('#pill').offsetHeight:0;
  const isTbl=S.panel==='table';
  $('#pnc').innerHTML=isTbl?`<div class="pw di-pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet ${S.tedit?'di-sheet-edit':''} ${shellClasses()}">${b.b}</div></div>`:`<div class="pw ${first?'':'noanim'} ${switching?'psw':''}"><div class="di-sheet di-sheet-plain"><div class="ph"><span class="pht"><i class="phm" aria-hidden="true"></i><b id="pnlTitle">${t}</b></span><span class="pha">${headStatus()}${b.x||''}<button class="ib" data-a="close" aria-label="Close">${ic('x',15)}</button></span></div><div class="pb">${b.b}</div></div></div>`;psig=sig();if(S.panel==='sto'||S.panel==='table')requestAnimationFrame(()=>requestAnimationFrame(patchStorage));
  if(!first&&sc&&LB('rememberScroll',T.scrollKeep)){const nb=$('#pnc .di-scroll')||$('#pnc .pb');if(nb)nb.scrollTop=sc}
  requestAnimationFrame(()=>bdSyncAll($('#pnc')));if(S.panel==='table'&&S.tedit)wireTable();
  /* Height changes: compositor-only crossfade (no height/layout animation per frame).
     The grid row (.gr) handles open/close; panel-to-panel size changes snap while content fades in. */
- if(!S.rm&&(switching||!first)&&$('#pnl').classList.contains('on')){
+ if(!motionRM()&&(switching||!first)&&$('#pnl').classList.contains('on')){
    const h1=$('#inner').offsetHeight;
    if(Math.abs(h1-h0)>4){const pnc=$('#pnc');if(pnc&&pnc.animate)pnc.animate([{transform:'translateY(6px)'},{transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(.22,1,.36,1)'})}
  }
@@ -2117,7 +2149,7 @@ function syncGlow(yOnly){
   if(!g||!isl)return;
   if(isl.classList.contains('hid'))return;
   const sheet=isl.querySelector('.di-sheet');
-  const target=(isl.classList.contains('pn')||isl.classList.contains('tbl'))&&sheet?sheet:document.getElementById('pill');
+  const target=(isl.classList.contains('pn')||isl.classList.contains('pnh')||isl.classList.contains('tbl'))&&sheet?sheet:document.getElementById('pill');
   if(!target)return;
   const ir=isl.getBoundingClientRect(), tr=target.getBoundingClientRect();
   if(!ir.width||!ir.height||!tr.width||!tr.height)return;
@@ -2137,15 +2169,18 @@ function syncGlow(yOnly){
   g.style.setProperty('--glow-w',(tr.width+gi*2)+'px');
   g.style.setProperty('--glow-r',(r+gi)+'px');
 }
-/* vertical-only resync while the sheet folds/unfolds (keeps the WAAPI width morph untouched) */
-if(window.ResizeObserver){try{const _gro=new ResizeObserver(()=>{try{syncGlow(true)}catch(_){}});_gro.observe(document.getElementById('pill'));const _pnc0=document.getElementById('pnc');if(_pnc0)_gro.observe(_pnc0)}catch(_){}}
+/* resync while the sheet folds/unfolds: vertical-only during the wm width morph (keeps its WAAPI
+   transforms untouched), full geometry at rest so width changes outside chrome() still track */
+if(window.ResizeObserver){try{const _gro=new ResizeObserver(()=>{try{syncGlow(isl.classList.contains('wm'))}catch(_){}});_gro.observe(document.getElementById('pill'));const _pnc0=document.getElementById('pnc');if(_pnc0)_gro.observe(_pnc0)}catch(_){}}
 /* jelly squash when the island changes shape (uses the independent 'scale' property so snap() is unaffected) */
 const _chrome=chrome;
 chrome=function(){_chrome();const crit=!!(S.banner&&S.banner.u==='critical');if(isl.classList.contains('crit')!==crit)isl.classList.toggle('crit',crit);
  const k=[S.vis&&!S.lock,!!S.panel,!!S.banner,!!(list0()||anyPv()),S.longDate].join();
  if(S._sq===undefined){S._sq=k;syncGlow();return}
- if(k!==S._sq){const was=S._sq.startsWith('true');S._sq=k;if(was&&S.vis&&!S.rm&&pill.animate)pill.animate([{scale:'1 1'},{scale:'1.03 .965',offset:.3},{scale:'.992 1.014',offset:.62},{scale:'1 1'}],{duration:560,easing:'ease-out'});syncGlow();return}
- if(S.panel)syncGlow();};
+ if(k!==S._sq){const prev=S._sq.split(','),nx=k.split(','),was=prev[0]==='true';const panelOnly=prev.length===nx.length&&prev.every((v,i)=>i===1||v===nx[i]);S._sq=k;
+  /* a panel open/close slot change is animated by the fold + width morph: no 560ms jelly squash on top */
+  if(was&&S.vis&&!panelOnly&&!motionRM()&&pill.animate)pill.animate([{scale:'1 1'},{scale:'1.03 .965',offset:.3},{scale:'.992 1.014',offset:.62},{scale:'1 1'}],{duration:560,easing:'ease-out'});syncGlow();return}
+};
 /* shockwave ring on each arrival */
 const _flash=flash;
 flash=function(){_flash();if(S.rm)return;const w=document.createElement('s');w.className='wave';isl.appendChild(w);setTimeout(()=>w.remove(),950)};
@@ -2160,17 +2195,11 @@ chrome();
 const ORD=['table','notif','sto','media','xf','priv','sys','set','bt'];
 const _tp=togglePanel;
 togglePanel=function(n,tr,hl){const o=S.panel;if(o&&o!==n)document.documentElement.style.setProperty('--dir',ORD.indexOf(n)>ORD.indexOf(o)?1:-1);_tp(n,tr,hl)};
-const _rp=renderPanel;
-renderPanel=function(first,switching){
-  _rp(first,switching);
-  /* sync glow once after render (no per-frame measuring). */
-  try{syncGlow();}catch(_){}
-};
 chrome();
 
 /* ===== 4E-1.9-PRE B4: #isl width morph runs on the compositor (transform, no width transition) ===== */
 const wm = (() => {
-  const M = { active: false, ready: false, to: 0, target: 0, anims: [], timer: 0 };
+  const M = { active: false, ready: false, to: 0, target: 0, anims: [], timer: 0, gen: 0 };
   const $id = id => document.getElementById(id);
   const stateWidth = () => isl.classList.contains('tbl') ? (TSET.width || 860) : isl.classList.contains('pn') || isl.classList.contains('bnr') ? 440 : isl.classList.contains('two') ? 416 : isl.classList.contains('ld') ? 400 : 340;
   const stateRadius = () => {
@@ -2179,7 +2208,81 @@ const wm = (() => {
     if (isl.classList.contains('bnr') || isl.classList.contains('two')) return base + 4;
     return base;
   };
+  /* easing sampler for the baked keyframes: cubic-bezier(x1,y1,x2,y2) and CSS linear(...) stops */
+  function easeOf(str) {
+    const s = String(str || '').trim();
+    try {
+      if (/^linear\(/i.test(s)) {
+        const stops = [];
+        for (const part of s.slice(s.indexOf('(') + 1, s.lastIndexOf(')')).split(',')) {
+          const m = part.trim().match(/^(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(?:\s+(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)%)?$/i);
+          if (m) stops.push({ y: +m[1], p: m[2] !== undefined ? +m[2] / 100 : null });
+        }
+        if (stops.length < 2) return t => t;
+        if (stops[0].p === null) stops[0].p = 0;
+        if (stops[stops.length - 1].p === null) stops[stops.length - 1].p = 1;
+        for (let i = 0; i < stops.length; i++) {
+          if (stops[i].p !== null) continue;
+          let j = i; while (j < stops.length && stops[j].p === null) j++;
+          const p0 = stops[i - 1].p, p1 = stops[j].p, n = j - i + 1;
+          for (let k = i; k < j; k++) stops[k].p = p0 + (p1 - p0) * (k - i + 1) / n;
+          i = j - 1;
+        }
+        return x => {
+          if (x <= stops[0].p) return stops[0].y;
+          for (let i = 1; i < stops.length; i++) if (x <= stops[i].p) {
+            const a = stops[i - 1], b = stops[i], d = b.p - a.p;
+            return d > 0 ? a.y + (b.y - a.y) * (x - a.p) / d : b.y;
+          }
+          return stops[stops.length - 1].y;
+        };
+      }
+      if (/^cubic-bezier\(/i.test(s)) {
+        const n = s.slice(s.indexOf('(') + 1, s.lastIndexOf(')')).split(',').map(Number);
+        if (n.length === 4 && n.every(Number.isFinite)) {
+          const [x1, y1, x2, y2] = n;
+          if (x1 === y1 && x2 === y2) return t => t;
+          const A = (a, b) => 1 - 3 * b + 3 * a, B = (a, b) => 3 * b - 6 * a, C = a => 3 * a;
+          const calc = (t, a, b) => ((A(a, b) * t + B(a, b)) * t + C(a)) * t;
+          return x => {
+            if (x <= 0) return 0;
+            if (x >= 1) return 1;
+            let lo = 0, hi = 1, t = x;
+            for (let i = 0; i < 24; i++) {
+              const cx = calc(t, x1, x2);
+              if (Math.abs(cx - x) < 1e-6) break;
+              if (cx < x) lo = t; else hi = t;
+              t = (lo + hi) / 2;
+            }
+            return calc(t, y1, y2);
+          };
+        }
+      }
+      if (s === 'linear') return t => t;
+    } catch (_) {}
+    return t => t;
+  }
+  /* the fold's live duration/easing: panel open/close (and the .pnh hold) follow #pnl's transition */
+  function panelFoldDur() {
+    try {
+      const pn = $id('pnl');
+      if (pn) {
+        const ds = String(getComputedStyle(pn).transitionDuration || '').split(',').map(v => {
+          const t = v.trim(), n = parseFloat(t);
+          return /ms$/i.test(t) ? n : n * 1000;
+        }).filter(n => Number.isFinite(n) && n > 0);
+        if (ds.length) return Math.max(...ds);
+      }
+    } catch (_) {}
+    return 240;
+  }
+  function panelEase() {
+    let e = '';
+    try { e = getComputedStyle(document.documentElement).getPropertyValue('--e-morph').trim(); } catch (_) {}
+    return e || 'cubic-bezier(.32,.72,.24,1)';
+  }
   function cancelAll() {
+    M.gen++;
     clearTimeout(M.timer); M.timer = 0;
     for (const a of M.anims) { try { a.cancel(); } catch (e) {} }
     M.anims = [];
@@ -2207,66 +2310,76 @@ const wm = (() => {
   }
   function finish() {
     if (!M.active) return;
+    const hadHold = isl.classList.contains('pnh');
     clear();
     M.target = M.to;
     /* drop Chromium's stale scrollable-overflow cache after the transformed inner layer is removed */
     const pb = document.querySelector('#pnc .di-scroll')||document.querySelector('#pnc .pb');
     if (pb && pb.scrollHeight > pb.clientHeight) { const o = pb.style.overflow; pb.style.overflow = 'hidden'; void pb.offsetHeight; pb.style.overflow = o; }
+    /* close hold: drop .pnh + clear the old panel content after the collapse has landed */
+    if (hadHold) finishPanelClose();
     snap();
     try { syncGlow(); } catch (_) {}
   }
+  const N = 24;
   function start(from, to, oldTwo, newTwo, oldR, newR) {
-    const spr = getComputedStyle(document.documentElement).getPropertyValue('--spr').trim() || 'cubic-bezier(.34,1.3,.64,1)';
-    /* opening may overshoot (springy), closing must settle cleanly: the spring's
-       undershoot on the way down made the island look like it wobbled back */
     const closing = to < from;
-    const ease = closing ? 'cubic-bezier(.32,.72,.24,1)' : spr;
-    /* the panel height finishes collapsing ~240ms in; a 460ms width tail left
-       ~200ms where nothing visible changed, which read as mush */
-    const dur = closing ? 340 : 460;
+    /* panel open/close morphs follow the fold's own duration + --e-morph; other states keep the spring */
+    const panelMorph = isl.classList.contains('pn') || isl.classList.contains('pnh') || isl.classList.contains('tbl');
+    const spr = getComputedStyle(document.documentElement).getPropertyValue('--spr').trim() || 'cubic-bezier(.34,1.3,.64,1)';
+    const easeStr = panelMorph ? panelEase() : closing ? 'cubic-bezier(.32,.72,.24,1)' : spr;
+    const dur = panelMorph ? panelFoldDur() : closing ? 340 : 460;
+    const ease = easeOf(easeStr);
     cancelAll();
-    if (Math.abs(from - to) < 0.5) { clear(); M.target = to; try { syncGlow(); } catch (_) {} return; }
+    if (Math.abs(from - to) < 0.5) {
+      clear(); M.target = to;
+      if (isl.classList.contains('pnh')) finishPanelClose();
+      try { syncGlow(); } catch (_) {}
+      return;
+    }
     { const rb = $id('btw'); if (rb) { clearTimeout(hitFixT); rb.style.translate = ''; } }
     /* Lay out at the wider endpoint and clip/scale the pill glass down to the narrower window;
        #inner counter-scales so text stays 1:1, edge-anchored controls follow the visible frame. */
     const L = Math.max(from, to);
     isl.classList.add('wm');
     isl.style.width = L + 'px';
-    const k0 = from / L, k1 = to / L, i0 = 1 / k0, i1 = 1 / k1;
+    const k0 = from / L, k1 = to / L;
     const s0 = (L - from) / 2, s1 = (L - to) / 2;
     M.active = true; M.to = to;
     /* the pill radius is animated below; its CSS transition would outrank the animation */
     pill.style.transition = 'transform .3s var(--ez),--mx .35s ease-out,--my .35s ease-out';
-    /* Set glow base once from layout (no WAAPI animations yet). The glow's scale/radius
-       WAAPI animations handle the morph; finish() re-syncs after. No per-frame layout reads. */
+    /* Set glow base once from layout (no per-frame layout reads). The glow's scale/radius
+       WAAPI animations handle the morph; finish() re-syncs after. */
     try { syncGlow(); } catch (_) {}
-    const opt = { duration: dur, easing: ease, fill: 'forwards' };
-    const add = (el, prop, a, b) => { if (el) M.anims.push(el.animate([{ [prop]: a }, { [prop]: b }], opt)); };
-    add(pill, 'transform', `scaleX(${k0})`, `scaleX(${k1})`);
-    /* Compensate the anisotropic corner radius. #pill is squeezed by scaleX(k), so a single
-       radius value turns the corners into tall ellipses and snaps back to circular when the
-       scale is removed at the end (the panel-close corner wobble). Animate the elliptical
-       radius explicitly as R/k horizontally and R vertically: the visual radius stays R(t) (paint-only exception to the compositor rule, bounded and reduced-motion gated)
-       (22px <-> 26px) at every frame and matches the unscaled CSS radius at the endpoint. */
-    const rk = [];
-    for (let i = 0; i <= 4; i++) {
-      const p = i / 4, k = k0 + (k1 - k0) * p, R = oldR + (newR - oldR) * p;
-      rk.push({ offset: p, borderRadius: `${(R / k).toFixed(3)}px / ${R.toFixed(3)}px` });
-    }
-    M.anims.push(pill.animate(rk, opt));
-    add($id('inner'), 'transform', `scaleX(${i0})`, `scaleX(${i1})`);
-    add($id('bell'), 'translate', `${s0}px 0`, `${s1}px 0`);
-    add($id('stw'), 'translate', `${s0}px 0`, `${s1}px 0`);
-    add($id('setb'), 'translate', `${s0}px 0`, `${s1}px 0`);
-    add($id('btw'), 'translate', `${-s0}px 0`, `${-s1}px 0`);
-    add($id('top'), 'translate', `${s0}px 0`, `${s1}px 0`);
-    add($id('priv'), 'translate', `${-2 * s0}px 0`, `${-2 * s1}px 0`);
+    const gen = M.gen;
+    /* Baked linear-sampled frames (N=24): the easing is evaluated up front, so the WAAPI easing
+       stays 'linear' and the pill/inner/radius/glow values stay exact inverses at every frame. */
+    const opt = { duration: dur, easing: 'linear', fill: 'forwards' };
+    const frames = (prop, fn) => {
+      const out = [];
+      for (let i = 0; i <= N; i++) { const p = i / N, e = ease(p); out.push({ offset: p, [prop]: fn(e) }); }
+      return out;
+    };
+    const add = (el, prop, fn) => {
+      if (!el || !el.animate) return;
+      try { const a = el.animate(frames(prop, fn), opt); if (a) M.anims.push(a); } catch (_) {}
+    };
+    const kAt = e => k0 + (k1 - k0) * e, rAt = e => oldR + (newR - oldR) * e, sAt = e => s0 + (s1 - s0) * e;
+    /* Compensate the anisotropic corner radius: #pill is squeezed by scaleX(k), so animate the
+       elliptical radius R/k horizontally and R vertically (visual radius stays R(t) at every frame). */
+    add(pill, 'transform', e => `scaleX(${kAt(e)})`);
+    add(pill, 'borderRadius', e => `${(rAt(e) / kAt(e)).toFixed(3)}px / ${rAt(e).toFixed(3)}px`);
+    add($id('inner'), 'transform', e => `scaleX(${1 / kAt(e)})`);
+    add($id('bell'), 'translate', e => `${sAt(e)}px 0`);
+    add($id('stw'), 'translate', e => `${sAt(e)}px 0`);
+    add($id('setb'), 'translate', e => `${sAt(e)}px 0`);
+    add($id('btw'), 'translate', e => `${-sAt(e)}px 0`);
+    add($id('top'), 'translate', e => `${sAt(e)}px 0`);
+    add($id('priv'), 'translate', e => `${-2 * sAt(e)}px 0`);
     /* The glow lives behind the glass and is --glow-inset wider than the pill on each side
-       (outset = 2*inset; default 0 so only the blur fringe shows). Scale it with the pill so it
-       stays compositor-only, but use (width+outset)/(L+outset) so its visual box lands exactly on
-       the final CSS box when the scale is cleared (no width snap), and compensate its corner radius
-       elliptically from the actual pill radii (pillR + inset; handles panel 40px and custom --pill-r)
-       so the blurred corners keep a circular shape. */
+       (outset = 2*inset, default 0). Scale it with the pill via (width+outset)/(L+outset) so its
+       visual box lands exactly on the final CSS box, and compensate its corner radius elliptically
+       from the actual pill radii (pillR + inset; handles panel 40px and custom --pill-r). */
     const glow = document.querySelector('#isl > .glow');
     if (glow) {
       const giRaw = parseFloat(getComputedStyle(isl).getPropertyValue('--glow-inset'));
@@ -2274,16 +2387,16 @@ const wm = (() => {
       const outset = gi * 2;
       const g0 = (from + outset) / (L + outset), g1 = (to + outset) / (L + outset);
       const oldGR = oldR + gi, newGR = newR + gi;
-      add(glow, 'scale', `${g0} 1`, `${g1} 1`);
-      const grk = [];
-      for (let i = 0; i <= 4; i++) {
-        const p = i / 4, g = g0 + (g1 - g0) * p, GR = oldGR + (newGR - oldGR) * p;
-        grk.push({ offset: p, borderRadius: `${(GR / g).toFixed(3)}px / ${GR.toFixed(3)}px` });
-      }
-      M.anims.push(glow.animate(grk, opt));
+      const gAt = e => g0 + (g1 - g0) * e, grAt = e => oldGR + (newGR - oldGR) * e;
+      add(glow, 'scale', e => `${gAt(e)} 1`);
+      add(glow, 'borderRadius', e => `${(grAt(e) / gAt(e)).toFixed(3)}px / ${grAt(e).toFixed(3)}px`);
     }
-    if (oldTwo && newTwo) add($id('clock'), 'translate', `${s0}px 0`, `${s1}px 0`);
-    M.timer = setTimeout(finish, dur + 20);
+    if (oldTwo && newTwo) add($id('clock'), 'translate', e => `${sAt(e)}px 0`);
+    /* finish on the real animation promises (stub/test animates may resolve at once) or a generous
+       safety timer; a newer start/clear bumps M.gen so stale completions are ignored */
+    const done = Promise.all(M.anims.map(a => Promise.resolve(a && a.finished ? a.finished : undefined))).catch(() => {});
+    done.then(() => { if (gen === M.gen) finish(); });
+    M.timer = setTimeout(() => { if (gen === M.gen) finish(); }, dur + 500);
   }
   const _chromeB4 = chrome;
   chrome = function () {
@@ -2304,12 +2417,16 @@ const wm = (() => {
     if (!M.ready) { M.ready = true; M.target = newW; return; }
     if (isl.classList.contains('hid')) {
       if (active) clear();
-      M.active = false; M.target = newW; return;
+      M.active = false; M.target = newW;
+      if (isl.classList.contains('pnh')) finishPanelClose();
+      return;
     }
-    /* reduced-motion mode: skip the compositor morph entirely and let the CSS width change land instantly */
-    if (S.rm) {
+    /* reduced-motion mode: skip the compositor morph entirely; the CSS change lands instantly and the close hold is dropped synchronously */
+    if (motionRM()) {
       if (active) clear();
-      M.active = false; M.target = newW; return;
+      M.active = false; M.target = newW;
+      if (isl.classList.contains('pnh')) finishPanelClose();
+      return;
     }
     if (active) {
       if (Math.abs(newW - M.to) < 0.5) return;

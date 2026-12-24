@@ -716,3 +716,28 @@ parked for a dedicated part.
 - `export XDG_RUNTIME_DIR=/run/user/1000; electron test/run-tests.js --ozone-platform=headless` => `264/264 visual checks passed`, `RESULT: PASS` (all diffs 0.000%, no baseline changes).
 
 **Honest limitation:** a real screen lock/unlock cannot be reproduced in this headless/no-display environment, so the fix is proven by the pure placement unit tests and by the code path (display-metrics-changed + explicit unlock hook both re-apply computed position). The actual on-desktop lock/unlock behaviour must be verified by the user on their KDE/Wayland session.
+
+## Dropdown table open/close animation polish (2026-12-24)
+
+**Task:** the table dropdown opening/closing felt laggy and buggy; make the motion smooth without changing the V2 dropdown contract or motion knobs.
+
+**Root causes found with offscreen frame probes:**
+- `renderPanel`'s wrapper called `syncGlow()` synchronously after replacing `#pnc`, before `#pnl.on` / `.pn` / `.tbl` were applied. That forced a full style/layout of the new 12KB table (probe: 94-142ms before first paint) and started `.pw` from its folded style.
+- `scrollSec()` used `scrollIntoView`, which scrolled overflow-hidden ancestor `#pnc` (~80-90px) on open, moving the sheet upward then back.
+- Close removed `.pn`/`.tbl` at t=0 via `refresh()`, so `#bot/#top` reappeared while the panel was still tall (`#pnl` y 16->60, pill height 420->464), and `.pw` faded opacity 1->0, exposing the glow/desktop behind the opaque sheet.
+- Width morph animated `#pill scaleX(k)` and `#inner scaleX(1/k)` with independent eased interpolations; their product was not 1 mid-flight (visible content zoom/pan ~25%).
+- `setTimeout(finish, dur+20)` cancelled WAAPI mid-flight when the first frame started late; a 560ms jelly `scale` animation also stacked on the panel morph.
+- Fold (~400/240ms), width morph (460/340ms) and content clear (fixed 400ms) used different clocks.
+
+**Fix (renderer/index.html):**
+- Motion tokens `--pn-open-dur:var(--pnD)` and `--pn-close-dur:calc(var(--m-base) * var(--mo-pn-close-k,1))`; `#pnl` fold uses those and `--e-morph`. `html.dilk-open-dur` (set by `setTableLook`) lets `look.openDur` win; `look.closeDur` keeps its computed override.
+- Close hold `.pnh` on `#isl`: `closePanel()` adds it before `refresh()` and removes `.pn`/`.tbl`; CSS extends the `.pn` visual rules (transparent/no-shadow pill, radius 40, hidden ring, glow follow, hidden `#top/#bot`) plus compact min-height 44/64. The old panel DOM stays until the fold/morph finishes, then `finishPanelClose()` clears `#pnc`, drops `.pnh`, restores trigger focus and syncs glow. Tokenized (`closeSeq`) with fallback timer; rapid reopen cancels it; reduced motion hidden paths clean up synchronously.
+- Removed the `.pw` opacity/transform fade and `dropdownIn` (sheet stays fully opaque); kept `.pw.psw` pwin and `.bn` banner fold rules.
+- `scrollSec()` now scrolls only the section's `.di-scroll`/`.pb` container, never `#pnc`.
+- Removed eager `syncGlow` from the render wrapper and periodic panel sync from the jelly wrapper; RO whole-syncs at rest, y-only during `.wm`; jelly skips panel-slot-only changes and is gated by `motionRM()`.
+- Width morph: baked 24 linear keyframes with a cubic-bezier/`linear()` easing sampler, exact inverse `scaleX(1/k)` for `#inner`, matched radius/glow compensation; panel morph duration/easing read the live fold values. Completion uses `Promise.all(animation.finished)` + generation token + generous safety timer (stub-safe). Hidden/RM branches skip the morph and clean the hold.
+- `renderPanel(first)` skips the unused `#pill.offsetHeight` read on first open; existing scroll/focus/nav autoscroll behavior preserved.
+
+**Tests:** `test/run-tests.js` adds five checks: synchronous close hold + async cleanup, duration/timing tokens (0.4/0.24s, look 0.48/0.5s, morph curve), rapid reopen cancels cleanup, `scrollSec` never scrolls `#pnc`, reduced-motion close cleans up synchronously. `node --test test/*.test.js` = 143/143. Headless harness = 273/273 twice (`RESULT: PASS`), including prior openAnim/sectionAnim/animSpeed/openDur/closeDur/auto-hide/scrollbar/glow checks.
+
+**Independent probe:** `/tmp/opencode/verify-anim-fix.js` observed 0% inverse-scale error, scrollTop 0, opacity 1, no close jump (top stays 16, `.pnh` holds, height non-increasing), cleanup/focus restored. Wall-clock settle in software offscreen is slower than theoretical thresholds due to offscreen frame latency; GPU live feel requires user confirmation after reinstall.
