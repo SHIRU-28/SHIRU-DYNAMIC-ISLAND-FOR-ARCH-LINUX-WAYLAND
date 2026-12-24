@@ -36,7 +36,7 @@
  --line1:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
  --hi1:inset 0 1px 0 rgba(255,255,255,.06);--shadow1:0 14px 30px -22px rgba(0,0,0,.9);
  --fs-1:10px;--fs-2:11px;--fs-3:12px;--fs-4:13px;--fs-5:15px;--fs-6:19px;--fs-7:26px;--rail-w:112px;
- --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--pn-open-dur:var(--pnD);--pn-close-dur:calc(var(--m-base) * var(--mo-pn-close-k,1));--e-morph:cubic-bezier(.32,.72,.24,1);
+ --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--pn-open-dur:var(--pnD);--pn-close-dur:calc(var(--m-base) * var(--mo-pn-close-k,1));--e-morph:cubic-bezier(.32,.72,0,1);
  --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
  --sp:var(--e-emph);--ez:var(--e-enter)}
 body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sans-serif;color:var(--t1);background:transparent}
@@ -45,14 +45,14 @@ body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sa
 button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emph),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-base) var(--e-enter)}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
 @keyframes fr{from{opacity:0}}
 /* ===== ISLAND CORE ===== */
-#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
+#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;contain:layout;transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
 /* width morphs with state: peek is a small pill, events/panels grow it */
 #isl.ld{width:410px}#isl.two{width:392px}#isl.pn,#isl.bnr{width:416px}
 /* Pointer blocking for the hidden island is done with the `inert` property (set in chrome()).
    Do NOT use pointer-events:none here: Chromium 130 intermittently fails to invalidate the
    inherited none on descendants (#btw/#btb) after .hid + B4 width morph, leaving the right
    icons dead while visible (computed pointer-events:none with no matching rule). */
-#isl.hid{opacity:0;transform:translate(-50%,-10px) scale(.95);transition:opacity 180ms var(--e-exit),transform 240ms var(--e-exit)}
+#isl.hid{opacity:0;transform:translate(-50%,-10px) scale(.95);transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity 180ms var(--e-exit),transform 240ms var(--e-exit)}
 /* GLOW: solid #00D100 halo behind the pill, opacity-only breathe 0.35 <-> 0.55. Paused while hidden (QML: visible:false).
    The glow rect matches the capsule (inset 0 by default) so only the blur fringe peeks out - a smooth, even halo with no solid band. Radius tracks the pill/sheet so the ring reads as one consistent halo. */
 #isl{--glow-inset:0px;--glow-r:calc(var(--pill-r,22px) + var(--glow-inset))}
@@ -62,7 +62,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .hid .glow{animation-play-state:paused}.glow.fl{animation:br 7s ease-in-out infinite,fl 600ms ease-out}
 @keyframes br{0%,100%{opacity:calc(var(--glow-op) * var(--pl-spread-k,1))}50%{opacity:calc(var(--glow-op) * 11 / 7 * var(--pl-spread-k,1))}}@keyframes fl{30%{opacity:.95;transform:scale(1.03)}}
 /* QML: solid fill + native outline; no backdrop blur. */
-#pill{position:relative;z-index:1;min-height:36px;border-radius:18px;border:0;background:rgba(var(--pill-rgb,17,24,39),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent);overflow:hidden;transition:border-radius var(--m-slow) var(--e-enter),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-fast) var(--e-enter)}
+#pill{position:relative;z-index:1;contain:layout;min-height:36px;border-radius:18px;border:0;background:rgba(var(--pill-rgb,17,24,39),var(--pill-alpha));box-shadow:inset 0 0 0 1px var(--pill-edge,transparent);overflow:hidden;transition:border-radius var(--m-slow) var(--e-enter),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-fast) var(--e-enter)}
 /* idle breathing: a barely-there sheen that only animates opacity (compositor-only) */
 #pill::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,.09),transparent 55%);opacity:0;animation:pillBreath 8s var(--e-enter) infinite}
 .hid #pill::after{animation-play-state:paused}
@@ -106,7 +106,7 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 #isl{--top-h:0px}#isl.two{--top-h:34px}
 #pnl{transition:grid-template-rows var(--m-morph) var(--e-morph),margin-top var(--m-morph) var(--e-morph)}
 #isl.pn #pnl{position:relative;z-index:2;margin-top:calc(-1 * var(--pl-height,44) * 1px - var(--top-h,0px))}
-.bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-slow) var(--e-emph) backwards}.bn .rc{padding-right:16px}
+.bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-base) var(--e-enter) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
 .bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
 .dim{font-size:11px;color:var(--t3)}.el{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
@@ -216,11 +216,11 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .tpdot:hover{transform:scale(1.25);background:rgba(255,255,255,.4)}
 .tpdot.on{background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .chevt{display:inline-flex;align-items:center;color:var(--t3);transition:transform .2s var(--ez)}.chevt.ex{transform:rotate(90deg)}
-.card{animation:cin var(--m-slow) var(--e-emph) both;display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:var(--r1);background:var(--card-bg,var(--surf1));border:1px solid var(--line1);box-shadow:var(--hi1);transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter),max-height var(--m-base) var(--e-enter),background var(--m-base) var(--e-enter)}
+.card{animation:cin var(--m-base) var(--e-enter) both;display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:var(--r1);background:var(--card-bg,var(--surf1));border:1px solid var(--line1);box-shadow:var(--hi1);transition:opacity var(--m-base) var(--e-enter),transform var(--m-base) var(--e-enter),max-height var(--m-base) var(--e-enter),background var(--m-base) var(--e-enter)}
 .noanim .card{animation:none}.card:hover{background:var(--card-hover,var(--surf2))}
 .tb{display:inline-flex;gap:5px;align-items:center;height:26px;padding:0 9px;border-radius:8px;background:var(--surf1);border:1px solid transparent;color:var(--t2);font:inherit;font-size:11.5px;font-weight:550;cursor:pointer;white-space:nowrap}
 .tb:hover{background:var(--surf2);color:var(--t1)}
-.mute{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:var(--r1);background:var(--surf1);border:1px solid var(--line1);font-size:12px;animation:cin 320ms var(--sp) both;flex-wrap:wrap}
+.mute{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:var(--r1);background:var(--surf1);border:1px solid var(--line1);font-size:12px;animation:cin var(--m-base) var(--e-enter) both;flex-wrap:wrap}
 .mute span{display:flex;gap:6px;align-items:center}
 .mute.chips{justify-content:flex-start}
 .mute.chips .tb{height:24px}
@@ -382,7 +382,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .av,.alb{position:relative;overflow:hidden}
 .bn:not(.nf) .av{animation:avp var(--m-slow) var(--e-emph) .05s backwards}
 .bn:not(.nf) .rc>*{animation:rcin var(--m-base) var(--e-enter) backwards}.bn .rc>:nth-child(2){animation-delay:40ms}.bn .rc>:nth-child(3){animation-delay:80ms}.bn .rc>:nth-child(4){animation-delay:120ms}
-@keyframes avp{from{transform:scale(.3) rotate(-25deg);opacity:0}}
+@keyframes avp{from{transform:translateY(4px)}}
 .bn.crit{background:rgba(239,68,68,.18);border-radius:0 0 24px 24px}
 .tbar{border-radius:2px}
 /* actions slide open instead of popping */
@@ -396,7 +396,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .mute{box-shadow:inset 3px 0 #38BDF8}
 /* bluetooth detail unfolds with stagger; chevron turns with a spring */
 .dd{animation:ddin var(--m-base) var(--e-enter) both}.dd>*{animation:rcin var(--m-base) var(--e-enter) backwards}.dd>:nth-child(2){animation-delay:40ms}.dd>:nth-child(3){animation-delay:80ms}.dd>:nth-child(4){animation-delay:120ms}
-@keyframes ddin{from{opacity:0;transform:translateY(-8px)}}
+@keyframes ddin{from{transform:translateY(6px)}}
 .open .chev{animation:chv var(--m-base) var(--e-emph)}@keyframes chv{from{transform:rotate(0)}}
 /* sliders: light-blue fill, white knob, value bubble while dragging */
 .prog i{background:#38BDF8}
@@ -464,13 +464,13 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 /* ===== v8: PERFORMANCE PASS (same look, far less per-frame work) ===== */
 /* 1. Idle animation budget: keep it compositor-only (the solid fill has no backdrop blur to recompute). */
 /* 2. No blur() inside animations (the biggest jank source): opacity + transform only, which run on the GPU. */
-@keyframes cin{from{opacity:0;transform:translateY(10px) scale(.96)}}
-@keyframes bin{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes cin{from{transform:translateY(6px)}}
+@keyframes bin{from{transform:translateY(6px)}}
 @keyframes pin{from{opacity:0;transform:translateX(26px) scale(.7,.55)}}
 @keyframes pout{to{opacity:0;transform:scale(.72)}}
 @keyframes pwin{from{transform:translateX(calc(var(--dir,1)*16px))}}
-@keyframes rcin{from{opacity:0;transform:translateY(8px)}}
-@keyframes ckin{from{opacity:0;transform:translateY(7px)}}
+@keyframes rcin{from{transform:translateY(6px)}}
+@keyframes ckin{from{transform:translateY(5px)}}
 .hid #inner{filter:none}#inner{transition:opacity .3s}.pl:hover{filter:none}
 #isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp),transform 420ms var(--spr)}
 /* B4: during a compositor width morph keep the scrollbar gutter quiet (thumb is cleared when the morph ends) */
@@ -621,7 +621,7 @@ s.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.08);transf
 .tgrid>.tcard:nth-child(2),.di-editgrid>.di-editcard:nth-child(2){animation-delay:45ms}
 .tgrid>.tcard:nth-child(3),.di-editgrid>.di-editcard:nth-child(3){animation-delay:90ms}
 .tgrid>.tcard:nth-child(4),.di-editgrid>.di-editcard:nth-child(4){animation-delay:135ms}
-@keyframes tcardIn{from{opacity:0;transform:translateY(8px) scale(.99)}}
+@keyframes tcardIn{from{transform:translateY(6px)}}
 /* dock items: hover lift + press, sharing the button press language */
 /* attention: a critical banner heats the pill sheen and quickens its breathe */
 #isl.crit #pill::after{background:radial-gradient(120% 80% at 50% 0%,rgba(239,68,68,.3),transparent 60%);animation-duration:2.4s}
@@ -647,7 +647,7 @@ body.ick #bot .ib svg,body.ick #top .pl svg{scale:var(--icon-k,1);overflow:visib
 #isl.tbl #pill,#isl.pn #pill,#isl.pnh #pill{background:transparent;box-shadow:none}
 #isl.pn .ring,#isl.pnh .ring{display:none}
 #isl.pn .glow,#isl.pnh .glow{opacity:calc(var(--glow-op)*.45)}
-.di-sheet{--t1:#FFFFFF;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.58);--surf0:#0C0C10;--surf1:#111114;--surf2:#17171C;--surf3:rgba(255,255,255,.14);--line1:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hi1:inset 0 1px 0 rgba(255,255,255,.07);--card-bg:#111114;--card-hover:#16161B;max-width:560px;margin:0 auto;border-radius:40px;background:linear-gradient(180deg,#040405,#0B0B0F 55%,#070709);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 6px 20px -10px rgba(0,0,0,.38);color:#fff;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
+.di-sheet{--t1:#FFFFFF;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.58);--surf0:#0C0C10;--surf1:#111114;--surf2:#17171C;--surf3:rgba(255,255,255,.14);--line1:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hi1:inset 0 1px 0 rgba(255,255,255,.07);--card-bg:#111114;--card-hover:#16161B;contain:layout;max-width:560px;margin:0 auto;border-radius:40px;background:linear-gradient(180deg,#040405,#0B0B0F 55%,#070709);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 6px 20px -10px rgba(0,0,0,.38);color:#fff;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
 body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-sheet .dim,.di-sheet .sx-kicker,.di-sheet .sx-meta{color:var(--t3)}
 .di-sheet .sx-sub{color:var(--t2)}

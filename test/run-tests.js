@@ -51,7 +51,7 @@ function diffBitmaps(a, b) {
 }
 
 async function capture(win) {
-  try { await win.webContents.executeJavaScript(`(async () => { for (let i = 0; i < 60; i++) { const p = document.querySelector('#pnl'); if (!p || !p.style.clipPath) break; await new Promise((r) => setTimeout(r, 50)); } })()`); } catch (_) {}
+  try { await win.webContents.executeJavaScript(`(async () => { for (let i = 0; i < 60; i++) { const p = document.querySelector('#pnl'); if (!p || !p.style.clipPath) break; await new Promise((r) => setTimeout(r, 50)); } await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); })()`); } catch (_) {}
   return win.webContents.capturePage();
 }
 
@@ -151,6 +151,7 @@ async function main() {
   check('high contrast adds hc and brightens --t2, off restores it', hcFacts.on.cls && hcFacts.on.t2 !== hcFacts.before && !hcFacts.off.cls && hcFacts.off.t2 === hcFacts.before, JSON.stringify(hcFacts));
 
   console.log('Capturing states:');
+  await sleep(300); // let the compositor paint the static glow fringe before the first capture
   checkState('idle', await capture(win));
 
 
@@ -279,7 +280,7 @@ async function main() {
   // transitionend, then it is cleared and focus is restored. #bot/#top are
   // never display:none during the transition (opacity + visibility only).
   const firstDur = (s) => String(s || '').split(',')[0].trim();
-  const morphTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.32,0.72,0.24,1)');
+  const morphTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.32,0.72,0,1)');
   const closeHoldFacts = await win.webContents.executeJavaScript(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const q = (s) => document.querySelector(s);
