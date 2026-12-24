@@ -136,7 +136,8 @@ function pushState (force) {
         artist: m.artist,
         art: m.art,
         dur: Math.round(m.dur),
-        pos: Math.round(pl.pos || 0),
+        // MPRIS Position is microseconds; send milliseconds so dur and pos match units
+        pos: Math.round(pl.pos / 1000 || 0),
         playing: pl.status === 'Playing',
         canSeek: !!pl.canSeek
       };

@@ -2000,7 +2000,7 @@ isl.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),a=b&&b.dat
   disc:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'disconnect',id:id});else rmDev(+id)},conn:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'connect',id:id});else{const d=S.bt.dev.find(x=>x.id===id);if(d){d.connected=true;refresh()}}},adapter:()=>{if(window.shiru&&window.shiru.btCommand)window.shiru.btCommand({cmd:'adapter',value:!S.bt.on});else{S.bt.on=!S.bt.on;refresh()}},cancel:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'cancel',id:+id});else{S.xf=S.xf.filter(x=>x.id!=id);refresh()}},open:()=>{if(window.shiru&&window.shiru.transferCommand)window.shiru.transferCommand({cmd:'open',id:+id});else log('open file')}}[a]||(()=>0))();return}
  const p=e.target.closest('.pl[data-k]');if(p&&S.map[p.dataset.k]&&S.map[p.dataset.k].click){S.map[p.dataset.k].click();return}
  /* left click on the pill itself opens the one table; clicks inside the panel or banner keep their own behaviour */
- if(!e.target.closest('#pnc')&&!e.target.closest('#ban')){if(!({...SHELL_DEFAULTS,...TSET}).closeOnPill&&S.panel==='table')return;togglePanel('table')}});
+  if(!e.target.closest('#pnc')&&!e.target.closest('#ban')){if(!({...SHELL_DEFAULTS,...TSET}).closeOnPill&&S.panel==='table')return;togglePanel('table')}});
 /* island.scrollAction: none disables the wheel; face keeps the face cycle;
    sections is owned by the dropdown shell and is not implemented in the pill. */
 isl.addEventListener('wheel',e=>{if(ISLAND.scrollAction!=='face'||!FACE.scrollCycle||e.target.closest('#pnc,#ban')||S.panel||S.banner)return;e.preventDefault();cycleFace(e.deltaY<0?-1:1)},{passive:false});
@@ -2055,7 +2055,7 @@ isl.addEventListener('pointerleave',()=>{if(!FACE.faceOnHover||!hoverPrevFace)re
    untouched). The two clicks of a dblclick have already fired when it arrives. */
 let pillClickT=0,pillPrevClickT=0;
 isl.addEventListener('click',()=>{pillPrevClickT=pillClickT;pillClickT=now()});
-isl.addEventListener('dblclick',e=>{if(!FACE.doubleClickCycle||e.target.closest('button,[data-a],#pnc,#ban'))return;if(ISLAND.doubleTapWindow!==ISLAND_DEFAULTS.doubleTapWindow&&pillClickT-pillPrevClickT>ISLAND.doubleTapWindow)return;cycleFace(1)});
+isl.addEventListener('dblclick',e=>{if(!FACE.doubleClickCycle||e.target.closest('button,[data-a],#pnc,#ban'))return;if(S.panel)closePanel();cycleFace(1)});
 function applyGeneral(g){if(!g||typeof g!=='object')return;S.h12=!!g.h12;S.longDate=!!g.longDate;S.rm=!!g.reducedMotion;S.hc=!!g.highContrast;document.body.classList.toggle('rm',S.rm);document.body.classList.toggle('hc',S.hc);refresh()}
 function nextTrack(d){if(window.shiru&&window.shiru.mediaCommand){window.shiru.mediaCommand(d>0?'next':'prev');return}ti=(ti+d+TRK.length)%TRK.length;setTrack()}
 /* next/prev: directional micro-transition so the track change reads as motion, not a text swap */
@@ -2620,7 +2620,7 @@ if (window.shiru && window.shiru.onMediaState) {
         m.dur = state.dur || 0;
         m.playing = !!state.playing;
         m.canSeek = state.canSeek !== false;
-        if (!sk) m.pos = (state.pos || 0) / 1000;   // µs from MPRIS -> ms; don't override position while scrubbing
+        if (!sk) m.pos = state.pos || 0;   // µs from MPRIS -> ms; don't override position while scrubbing
         if (state.playing) m.ps = now();
         S.media = m;
         refresh();
