@@ -750,3 +750,9 @@ parked for a dedicated part.
 - Staged exit: `#top/#bot` fade/delay at `calc(var(--pn-close-dur)*.5)`, `#pnl:not(.on) .di-sheet>*` fades + translateY(-5px) over `calc(var(--pn-close-dur)*.42)` — content clears first, pill icons return after, no simultaneous pop.
 - Reduced-motion (app `.rm`, `.rm2` lowPower/system, media query), hidden-scrollbar-with-wheel, auto-hide, V2 single dropdown and all customization knobs preserved.
 - Verification: `node --test test/*.test.js` = 143/143; `electron test/run-tests.js --ozone-platform=headless` = 274/274 twice consecutively (`RESULT: PASS`, no baseline regen). New checks: open/close timing curves, staged close ordering, closeDur override 0.24s→0.5s.
+
+## Unified morph clock release pass (2026-12-26, commit 36542f9)
+- Other-session changes found uncommitted in this same worktree (`renderer/index.html`, `test/run-tests.js`) were verified before release: chrome-wrapper glow-deferral scope checked, inline scripts pass `node --check`, unit tests 143/143, headless harness 287/287 (`RESULT: PASS`).
+- Architecture: panel open/close returned to ONE clock — `#isl` width/height, `#pnl`/`#ban` grid rows + overlay margin, `#bot/#top` opacity all transition `var(--m-morph)` / `--e-morph` (`cubic-bezier(.32,.72,.24,1)`) in both directions. The staged content-exit fade (`#pnl:not(.on) .di-sheet>*`) was removed: sheet content stays opaque and is revealed/clipped by the fold only.
+- Glow sync is deferred during morphs (`glowDirty`/`glowRaf`/`glowMorphing`/`glowTrailing`, `.glowhold` hides the static glow while the morph inline styles are active) and re-synced at settle, so the halo never measures a scaled/clipped rect.
+- Banner dismiss clears `#banc` after the parsed close duration (`max(T.banD, closeDur+40)`); hover recovery works with panel/banner open for `stickyOnOpen=false`; `togglePanel` force-reveals (`S.vis=true`) to bypass the reveal gap.

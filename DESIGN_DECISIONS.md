@@ -366,3 +366,7 @@ Cluster table (composite -> leaves -> presets):
 - `#top/#bot` use opacity+visibility rather than `display:none` so closing the pill row cannot snap layout; `#isl.pn #pnl` overlays them at `-(pill height + --top-h)`.
 - The sheet is always opaque: content animations are transform-only and the fold clip is the sole reveal (an opacity fade on `.pw` exposed the glow/desktop behind the sheet).
 - Open and close have separate easing/duration tokens (`--e-open`, `--e-close`, `--pn-open-dur`, `--pn-close-dur`) with `table.look.openDur`/`closeDur` overrides via `html.dilk-open-dur`/`dilk-close-dur`; close staggers content exit (`#pnl:not(.on) .di-sheet>*` at `.42 * closeDur`) before the pill icons return (`.5 * closeDur` delay), so nothing pops simultaneously.
+
+## Unified morph clock supersedes staged exit (2026-12-26)
+- Open and close share a single CSS clock again (`var(--m-morph)` / `--e-morph` on `#isl`, `#pnl`, `#ban`, `#bot/#top`); the dedicated `--e-open`/`--e-close` split and the `#pnl:not(.on) .di-sheet>*` content-exit fade from 5dd768d are removed. The sheet stays fully opaque for the whole transition — the fold clip is the only reveal/conceal mechanism, which removes the blank/pop frames.
+- Glow measurement is deferred while a morph is active (`glowMorphing`/`glowDirty` + rAF coalescing, `.glowhold` hides the static halo during flight) and re-synced once at settle, so glow geometry is always measured at rest size.
