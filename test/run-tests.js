@@ -272,16 +272,12 @@ async function main() {
     panelSizeFacts.direct.h >= panelSizeFacts.direct.content - 2 && panelSizeFacts.direct.over <= 2,
     JSON.stringify(panelSizeFacts));
 
-  // ---- open/close staged coordinated-transition regression ----
-  // Open: #isl width/height + #pnl fold share --pn-open-dur/--e-open (0.4s
-  // default, look openDur 480 -> 0.48s), pill status clears quickly.
-  // Close: content lifts/fades inside the still-opaque sheet first, then the
-  // shell folds on --pn-close-dur/--e-close (0.24s default, look closeDur 500
-  // -> 0.5s) while pill icons are delayed until the sheet has mostly folded;
-  // content is cleared on the #isl width transitionend and focus restored.
-  const firstDur = (s) => String(s || '').split(',')[0].trim();
-  const openTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.22,1,0.36,1)');
-  const closeTf = (s) => String(s || '').replace(/\s+/g, '').startsWith('cubic-bezier(0.4,0,0.7,0.2)');
+  // ---- round-3 morph cleanup contract (behavioral, mechanism-free) ----
+  // closePanel() lands the closed state synchronously (panel null, .pn/.tbl
+  // off, panel inert) while the sheet content stays in #pnc for the whole
+  // morph; only when the morph finishes is #pnc cleared, focus restored to
+  // the trigger and the pill icons shown again. The WAAPI open/close
+  // continuity itself is sampled below (waapiProbe).
   const closeHoldFacts = await win.webContents.executeJavaScript(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const q = (s) => document.querySelector(s);
@@ -292,7 +288,7 @@ async function main() {
     const prevLast = TSET.lastSection, prevSec = S.tsection;
     const out = {};
     let trig;
-    const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    const untilEmpty = async () => { for (let i = 0; i < 60 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
     try {
       if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
       TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
@@ -308,25 +304,19 @@ async function main() {
       const pnl0 = q('#pnl');
       out.open = {
         panel: S.panel,
-        dur: gv(pnl0, 'transitionDuration'),
-        tf: gv(pnl0, 'transitionTimingFunction'),
         inert: pnl0.inert,
         pn: q('#isl').classList.contains('pn'),
         topOp: parseFloat(gv(q('#top'), 'opacity')),
       };
       closePanel();
-      const isl = q('#isl'), pnl = q('#pnl'), pnc = q('#pnc'), pw = q('#pnc .pw:not(.psw)'), sh = q('#pnc .di-sheet'), pill = q('#pill'), ring = q('#isl .ring');
+      const isl = q('#isl'), pnl = q('#pnl'), pnc = q('#pnc');
       out.close0 = {
         panel: S.panel,
         pn: isl.classList.contains('pn'), tbl: isl.classList.contains('tbl'),
         pncChildren: pnc.children.length,
         topDisp: gv(q('#top'), 'display'), botDisp: gv(q('#bot'), 'display'),
         topOp: parseFloat(gv(q('#top'), 'opacity')),
-        pnlExists: !!pnl, pnlOn: pnl.classList.contains('on'), pnlInert: pnl.inert,
-        pw: !!pw, pwOpacity: pw ? parseFloat(gv(pw, 'opacity')) : null,
-        sheet: !!sh, sheetOpacity: sh ? parseFloat(gv(sh, 'opacity')) : null,
-        pillBg: gv(pill, 'backgroundColor'), pillRadius: parseFloat(gv(pill, 'borderTopLeftRadius')),
-        ringDisp: gv(ring, 'display'),
+        pnlInert: pnl.inert,
       };
       await untilEmpty();
       out.close1 = {
@@ -334,18 +324,9 @@ async function main() {
         topDisp: gv(q('#top'), 'display'), botDisp: gv(q('#bot'), 'display'),
         topOp: parseFloat(gv(q('#top'), 'opacity')),
         pnlInert: pnl.inert,
-        dur: gv(pnl, 'transitionDuration'), tf: gv(pnl, 'transitionTimingFunction'),
         focus: document.activeElement === trig ? 'trigger' : (document.activeElement && (document.activeElement.id || document.activeElement.tagName)),
         panel: S.panel,
       };
-      TSET.look = { ...TLOOK_DEFAULTS, openDur: 480 }; setTableLook();
-      togglePanel('table', trig, 'overview');
-      out.lookOpen = { dur: gv(q('#pnl'), 'transitionDuration'), tf: gv(q('#pnl'), 'transitionTimingFunction') };
-      await sleep(700);
-      TSET.look = { ...TLOOK_DEFAULTS, closeDur: 500 }; setTableLook();
-      closePanel();
-      out.lookClose = { dur: gv(q('#pnl'), 'transitionDuration'), tf: gv(q('#pnl'), 'transitionTimingFunction') };
-      await untilEmpty();
     } finally {
       TSET.look = baseLook; setTableLook();
       TSET.lastSection = prevLast; S.tsection = prevSec;
@@ -354,54 +335,433 @@ async function main() {
       if (trig) trig.remove();
       if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
     }
-    out.transparent = /rgba\\(0, 0, 0, 0\\)|transparent/.test(out.close0.pillBg);
     return out;
   })()`);
-  check('close lands state synchronously, content stays opaque until the width transition ends, then cleanup + focus',
-    closeHoldFacts.open.panel === 'table' && closeHoldFacts.open.pn === true && closeHoldFacts.open.inert === false && closeHoldFacts.open.topOp === 0 &&
+  check('close lands state synchronously, sheet held in #pnc until the morph finishes, then cleanup + focus restore',
+    closeHoldFacts.open.panel === 'table' && closeHoldFacts.open.pn === true && closeHoldFacts.open.inert === false && closeHoldFacts.open.topOp < 0.1 &&
     closeHoldFacts.close0.panel === null && closeHoldFacts.close0.pn === false && closeHoldFacts.close0.tbl === false &&
-    closeHoldFacts.close0.pncChildren > 0 && closeHoldFacts.close0.pnlExists === true && closeHoldFacts.close0.pnlOn === false &&
-    closeHoldFacts.close0.topDisp !== 'none' && closeHoldFacts.close0.botDisp !== 'none' && closeHoldFacts.close0.topOp < 0.1 &&
-    closeHoldFacts.close0.pw === true && closeHoldFacts.close0.pwOpacity === 1 &&
-    closeHoldFacts.close0.sheet === true && closeHoldFacts.close0.sheetOpacity === 1 &&
-    closeHoldFacts.close0.pillRadius > 35 && closeHoldFacts.close0.ringDisp !== 'none' && closeHoldFacts.transparent &&
-    closeHoldFacts.close0.pnlInert === true &&
+    closeHoldFacts.close0.pncChildren > 0 && closeHoldFacts.close0.pnlInert === true &&
+    closeHoldFacts.close0.topDisp !== 'none' && closeHoldFacts.close0.botDisp !== 'none' &&
     closeHoldFacts.close1.pncChildren === 0 &&
     closeHoldFacts.close1.topDisp !== 'none' && closeHoldFacts.close1.botDisp !== 'none' && closeHoldFacts.close1.topOp > 0.9 &&
     closeHoldFacts.close1.pnlInert === true && closeHoldFacts.close1.focus === 'trigger' && closeHoldFacts.close1.panel === null,
     JSON.stringify(closeHoldFacts));
-  check('open and close use clean dedicated durations and curves (0.4s --e-open / 0.24s --e-close, look durations)',
-    firstDur(closeHoldFacts.open.dur) === '0.4s' && firstDur(closeHoldFacts.close1.dur) === '0.24s' &&
-    firstDur(closeHoldFacts.lookOpen.dur) === '0.48s' && firstDur(closeHoldFacts.lookClose.dur) === '0.5s' &&
-    openTf(closeHoldFacts.open.tf) && openTf(closeHoldFacts.lookOpen.tf) &&
-    closeTf(closeHoldFacts.close1.tf) && closeTf(closeHoldFacts.lookClose.tf),
-    JSON.stringify({ open: closeHoldFacts.open, close1: { dur: closeHoldFacts.close1.dur, tf: closeHoldFacts.close1.tf }, lookOpen: closeHoldFacts.lookOpen, lookClose: closeHoldFacts.lookClose }));
-  const stagedClose = await win.webContents.executeJavaScript(`(async () => {
+  // (round-3: the stagedClose transitionDelay sampling is gone — icon/content
+  // coupling during close is asserted visually by the WAAPI close probe below.)
+
+  // ---- round-3 WAAPI transform-morph contract (F12) ----
+  // Panel open/close is a single WAAPI transform animation on #isl scaling
+  // the current layout rect to the target rect (origin top center,
+  // --pn-open-dur/--pn-close-dur, 340ms by default): no width/height/grid
+  // transitions run during the morph, content is coupled to the same
+  // timeline, and cleanup happens on animation.finished (plus fallback).
+  // Asserted visually over ~720ms rAF-scale sampling windows: running
+  // transform animations, sampled rects and opacities — never CSS strings.
+  // The determinism preload stubs Element.animate, so the probe borrows the
+  // native implementation from a throwaway iframe realm and restores the
+  // stub in `finally` (the determinism check near the end still sees it).
+  const waapiProbe = await win.webContents.executeJavaScript(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const gv = (s, p) => { const el = document.querySelector(s); return el ? getComputedStyle(el)[p] : null; };
-    const freeze = document.getElementById('test-freeze');
-    const freezePrev = freeze && freeze.sheet ? freeze.sheet.disabled : undefined;
-    if (freeze && freeze.sheet) freeze.sheet.disabled = true;
+    const q = (s) => document.querySelector(s);
+    const isl = q('#isl'), pnc = q('#pnc'), bot = q('#bot');
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevVis = S.vis;
+    const out = { errors: [] };
+        const nativeWAAPI = () => {
+      let frame = null, native = null, err = null;
+      const orig = Element.prototype.animate;
+      try {
+        frame = document.createElement('iframe');
+        frame.style.display = 'none';
+        frame.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(frame);
+        const fw = frame.contentWindow;
+        const cand = fw && fw.Element && fw.Element.prototype.animate;
+        if (typeof cand === 'function' && /\\[native code\\]/.test(String(cand))) native = cand;
+      } catch (e) { err = String(e); }
+      let active = false;
+      if (native) { try { Element.prototype.animate = native; active = Element.prototype.animate === native; } catch (e) { err = String(e); } }
+      return { active, wasNative: /\\[native code\\]/.test(String(orig)), err,
+        restore: () => { try { Element.prototype.animate = orig; } catch (_) {} try { if (frame) frame.remove(); } catch (_) {} } };
+    };
+    const waapi = nativeWAAPI();
+    out.waapiNative = waapi.active || waapi.wasNative;
+    out.waapiErr = waapi.err;
+    const untilEmpty = async (maxMs) => { const t0 = performance.now(); while (performance.now() - t0 < (maxMs || 3000)) { if (!pnc.children.length && !isl.classList.contains('pnh')) break; await sleep(25); } await sleep(60); };
+    const durOf = (prop) => {
+      const cs = getComputedStyle(isl);
+      const props = String(cs.transitionProperty || '').split(',').map((s) => s.trim());
+      const durs = String(cs.transitionDuration || '').split(',').map((s) => s.trim());
+      const i = props.indexOf(prop);
+      return i < 0 ? '0s' : (durs[i % durs.length] || '0s');
+    };
+    const animState = () => {
+      let list = [];
+      try { list = isl.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'pending'); } catch (_) { return { transform: false, n: 0, names: [] }; }
+      let transform = false; const names = [];
+      for (const a of list) {
+        let props = [];
+        try { props = (a.effect && a.effect.getKeyframes) ? a.effect.getKeyframes().flatMap((k) => Object.keys(k)) : []; } catch (_) {}
+        if (props.includes('transform') || props.includes('scale')) transform = true;
+        names.push(a.animationName || a.constructor.name || 'anim');
+      }
+      return { transform, n: list.length, names };
+    };
+    const sample = (t0) => {
+      const r = isl.getBoundingClientRect();
+      const an = animState();
+      return { dt: Math.round(performance.now() - t0), w: +r.width.toFixed(1), h: +r.height.toFixed(1),
+        botOp: parseFloat(getComputedStyle(bot).opacity), children: pnc.children.length,
+        transform: an.transform, animN: an.n, animNames: an.names.slice(0, 4),
+        wDur: durOf('width'), hDur: durOf('height') };
+    };
+    const summarize = (samples, restW, restH, pillW, pillH, panelW) => {
+      const pts = samples.filter((s) => s.dt >= 10);
+      const pairs = [];
+      for (let i = 1; i < pts.length; i++) pairs.push(pts[i].w - pts[i - 1].w);
+      const diffs = pts.map((s) => s.w);
+      const dir = diffs.length > 1 ? Math.sign(diffs[diffs.length - 1] - diffs[0]) : 0;
+      const monoOk = pairs.filter((d) => (dir >= 0 ? d >= -0.6 : d <= 0.6)).length;
+      let reachDt = null;
+      for (const s of pts) { if (Math.abs(s.w - restW) <= 2 && Math.abs(s.h - restH) <= 2) { reachDt = s.dt; break; } }
+      let maxJumpLast100 = 0;
+      if (reachDt !== null) {
+        const win100 = pts.filter((s) => s.dt >= reachDt - 100 && s.dt <= reachDt + 60);
+        for (let i = 1; i < win100.length; i++) maxJumpLast100 = Math.max(maxJumpLast100, Math.abs(win100[i].w - win100[i - 1].w));
+      }
+      return {
+        n: pts.length, monoRatio: pairs.length ? +(monoOk / pairs.length).toFixed(3) : 0,
+        distinct: new Set(diffs.map((w) => Math.round(w))).size, dir, reachDt,
+        transformSeen: pts.filter((s) => s.transform).length,
+        wDur0: pts.every((s) => s.wDur === '0s'), hDur0: pts.every((s) => s.hDur === '0s'),
+        wDurs: [...new Set(pts.map((s) => s.wDur))], hDurs: [...new Set(pts.map((s) => s.hDur))],
+        animNames: [...new Set(pts.flatMap((s) => s.animNames))].slice(0, 8),
+        collapse: pts.filter((s) => s.dt > 80 && (s.w < pillW - 8 || s.w > panelW + 2 || s.h < pillH - 6 || s.h < 12)).length,
+        botViolations: pts.filter((s) => s.w > pillW + 120 && s.botOp > 0.15).length,
+        maxJumpLast100: +maxJumpLast100.toFixed(1),
+        samples: pts.filter((_, i) => i % 6 === 0).map((s) => ({ dt: s.dt, w: Math.round(s.w), h: Math.round(s.h), bot: +s.botOp.toFixed(2), tr: s.transform ? 1 : 0, ch: s.children, wd: s.wDur })),
+      };
+    };
     try {
-    if (S.panel !== 'table') togglePanel('table', null, 'overview');
-    await sleep(120);
-    closePanel();
-    await sleep(120);
-    const out = { headDelay: gv('#pnl:not(.on) .di-sheet>*', 'transitionDelay'),
-                  topDelay: gv('#isl:not(.pn):not(.hid) #top', 'transitionDelay'),
-                  botDelay: gv('#isl:not(.pn):not(.hid) #bot', 'transitionDelay'),
-                  headTarget: gv('#pnl:not(.on) .di-sheet>*', 'opacity') };
-    /* sample again if the first landed at the start of a rAF-paused frame */
-    await sleep(60);
-    out.headMid = gv('#pnl:not(.on) .di-sheet>*', 'opacity');
-    for (let i = 0; i < 40 && document.querySelector('#pnc').children.length; i++) await sleep(50);
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) closePanel();
+      await untilEmpty();
+      S.vis = true; refresh();
+      await sleep(200);
+      const pillR = isl.getBoundingClientRect();
+      const pillRest = { w: pillR.width, h: pillR.height };
+      // OPEN: sample the whole morph window.
+      const t0 = performance.now();
+      togglePanel('table', null, 'overview');
+      const openSamples = [];
+      while (performance.now() - t0 < 720) { openSamples.push(sample(t0)); await sleep(10); }
+      await sleep(120);
+      const panelR = isl.getBoundingClientRect();
+      const panelRest = { w: panelR.width, h: panelR.height };
+      out.open = summarize(openSamples, panelRest.w, panelRest.h, pillRest.w, pillRest.h, panelRest.w);
+      out.open.restW = +panelRest.w.toFixed(1); out.open.restH = +panelRest.h.toFixed(1);
+      out.pillRest = { w: +pillRest.w.toFixed(1), h: +pillRest.h.toFixed(1) };
+      // CLOSE: sample again; sheet must stay in #pnc until the finish.
+      const c0 = performance.now();
+      closePanel();
+      const closeSamples = [];
+      while (performance.now() - c0 < 720) { closeSamples.push(sample(c0)); await sleep(10); }
+      const cc0 = performance.now();
+      while (performance.now() - cc0 < 2500 && pnc.children.length) await sleep(25);
+      await sleep(80);
+      const pillR2 = isl.getBoundingClientRect();
+      out.close = summarize(closeSamples, pillRest.w, pillRest.h, pillRest.w, pillRest.h, panelRest.w);
+      out.close.wipeEarly = closeSamples.filter((s) => s.dt >= 10 && s.children === 0 && s.w > pillRest.w + 10).length;
+      out.close.clearedAtSettle = pnc.children.length === 0;
+      out.close.restW = +pillRest.w.toFixed(1); out.close.restH = +pillRest.h.toFixed(1);
+      out.close.finalW = +pillR2.width.toFixed(1); out.close.finalH = +pillR2.height.toFixed(1);
+    } catch (e) { out.errors.push(String(e && e.stack || e)); }
+    finally {
+      try { TSET.look = baseLook; setTableLook(); } catch (_) {}
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      try { if (S.panel) closePanel(); } catch (_) {}
+      await untilEmpty(3000).catch(() => {});
+      waapi.restore();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      S.vis = prevVis === false ? true : S.vis;
+      try { refresh(); } catch (_) {}
+    }
     return out;
-    } finally { if (freeze && freeze.sheet) freeze.sheet.disabled = freezePrev; }
   })()`);
-  check('close stages content exit before pill icon return',
-    parseFloat(stagedClose.headDelay) >= 0 && parseFloat(stagedClose.topDelay) > 0 &&
-    parseFloat(stagedClose.botDelay) > 0 && Math.min(parseFloat(stagedClose.headTarget), parseFloat(stagedClose.headMid)) < 0.5,
-    JSON.stringify(stagedClose));
+  check('WAAPI open morph: running transform/scale animation on #isl, width/height transitionDuration 0s throughout',
+    waapiProbe.waapiNative && waapiProbe.open.transformSeen >= 3 && waapiProbe.open.wDur0 && waapiProbe.open.hDur0 && waapiProbe.errors.length === 0,
+    JSON.stringify({ native: waapiProbe.waapiNative, err: waapiProbe.waapiErr, open: { seen: waapiProbe.open.transformSeen, wDurs: waapiProbe.open.wDurs, hDurs: waapiProbe.open.hDurs, names: waapiProbe.open.animNames, samples: waapiProbe.open.samples } }));
+  check('open morph continuity: width monotonic >=90%, >=15 distinct widths, lands on resting panel rect (+/-2px), never collapses/floats after 80ms, pill icons clear coupled',
+    waapiProbe.open.monoRatio >= 0.9 && waapiProbe.open.distinct >= 15 && waapiProbe.open.reachDt !== null && waapiProbe.open.reachDt <= 700 &&
+    waapiProbe.open.collapse === 0 && waapiProbe.open.botViolations === 0,
+    JSON.stringify({ open: { mono: waapiProbe.open.monoRatio, distinct: waapiProbe.open.distinct, reachDt: waapiProbe.open.reachDt, rest: [waapiProbe.open.restW, waapiProbe.open.restH], pillRest: waapiProbe.pillRest, collapse: waapiProbe.open.collapse, botViolations: waapiProbe.open.botViolations, n: waapiProbe.open.n } }));
+  check('WAAPI close morph: running transform/scale animation, no width/height transitions, sheet held in #pnc until finish then cleared, lands on pill rect (+/-2px)',
+    waapiProbe.close.transformSeen >= 3 && waapiProbe.close.wDur0 && waapiProbe.close.hDur0 && waapiProbe.close.wipeEarly === 0 && waapiProbe.close.clearedAtSettle &&
+    Math.abs(waapiProbe.close.finalW - waapiProbe.close.restW) <= 2 && Math.abs(waapiProbe.close.finalH - waapiProbe.close.restH) <= 2,
+    JSON.stringify({ close: { seen: waapiProbe.close.transformSeen, wDurs: waapiProbe.close.wDurs, hDurs: waapiProbe.close.hDurs, wipeEarly: waapiProbe.close.wipeEarly, cleared: waapiProbe.close.clearedAtSettle, final: [waapiProbe.close.finalW, waapiProbe.close.finalH], rest: [waapiProbe.close.restW, waapiProbe.close.restH], samples: waapiProbe.close.samples } }));
+  check('close morph continuity: width monotonic >=90%, >=15 distinct widths, no >8px jump in the last 100ms, no mid-morph wipe',
+    waapiProbe.close.monoRatio >= 0.9 && waapiProbe.close.distinct >= 15 && waapiProbe.close.reachDt !== null && waapiProbe.close.maxJumpLast100 <= 8 && waapiProbe.close.wipeEarly === 0,
+    JSON.stringify({ close: { mono: waapiProbe.close.monoRatio, distinct: waapiProbe.close.distinct, reachDt: waapiProbe.close.reachDt, maxJumpLast100: waapiProbe.close.maxJumpLast100, n: waapiProbe.close.n } }));
+
+  // Mid-morph retarget: reversing direction twice must not error, must not
+  // lose the panel, and must settle clean (no stuck hold classes/animation).
+  const retargetFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const isl = q('#isl'), pnc = q('#pnc');
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevVis = S.vis;
+    const out = { errors: [] };
+        const nativeWAAPI = () => {
+      let frame = null, native = null, err = null;
+      const orig = Element.prototype.animate;
+      try {
+        frame = document.createElement('iframe');
+        frame.style.display = 'none';
+        frame.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(frame);
+        const fw = frame.contentWindow;
+        const cand = fw && fw.Element && fw.Element.prototype.animate;
+        if (typeof cand === 'function' && /\\[native code\\]/.test(String(cand))) native = cand;
+      } catch (e) { err = String(e); }
+      let active = false;
+      if (native) { try { Element.prototype.animate = native; active = Element.prototype.animate === native; } catch (e) { err = String(e); } }
+      return { active, wasNative: /\\[native code\\]/.test(String(orig)), err,
+        restore: () => { try { Element.prototype.animate = orig; } catch (_) {} try { if (frame) frame.remove(); } catch (_) {} } };
+    };
+        const transformRunning = (el) => {
+      try {
+        return el.getAnimations().some((a) => {
+          if (a.playState !== 'running' && a.playState !== 'pending') return false;
+          try { return (a.effect.getKeyframes() || []).some((k) => 'transform' in k || 'scale' in k); } catch (_) { return false; }
+        });
+      } catch (_) { return false; }
+    };
+    const waapi = nativeWAAPI();
+    out.waapiNative = waapi.active || waapi.wasNative;
+    const untilEmpty = async () => { for (let i = 0; i < 60 && pnc.children.length; i++) await sleep(50); await sleep(80); };
+    const rectOf = () => { const r = isl.getBoundingClientRect(); return { w: +r.width.toFixed(1), h: +r.height.toFixed(1) }; };
+    const errBefore = (window.__testErrors || []).length;
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) closePanel();
+      await untilEmpty();
+      S.vis = true; refresh();
+      await sleep(150);
+      out.pillRest = rectOf();
+      togglePanel('table', null, 'overview');
+      await sleep(650);
+      out.panelRest = rectOf();
+      closePanel();
+      await untilEmpty();
+      await sleep(120);
+      togglePanel('table', null, 'overview');
+      await sleep(150);
+      out.midClose = { panel: S.panel, children: pnc.children.length };
+      closePanel();
+      await sleep(150);
+      togglePanel('table', null, 'overview');
+      await sleep(750);
+      const fr = rectOf();
+      out.final = { w: fr.w, h: fr.h, panel: S.panel, children: pnc.children.length,
+        pn: isl.classList.contains('pn'),
+        pnh: isl.classList.contains('pnh'), glowhold: isl.classList.contains('glowhold'),
+        transformRunning: transformRunning(isl) };
+    } catch (e) { out.errors.push(String(e && e.stack || e)); }
+    finally {
+      out.errGrowth = (window.__testErrors || []).length - errBefore;
+      try { TSET.look = baseLook; setTableLook(); } catch (_) {}
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      try { if (S.panel) closePanel(); } catch (_) {}
+      await untilEmpty().catch(() => {});
+      waapi.restore();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      S.vis = prevVis === false ? true : S.vis;
+      try { refresh(); } catch (_) {}
+    }
+    return out;
+  })()`);
+  check('mid-morph retarget (open -> close at 150ms -> reopen at 150ms) settles on the panel rect, no errors, no stuck .pnh/.glowhold',
+    retargetFacts.final.panel === 'table' && retargetFacts.final.pn === true && retargetFacts.final.children > 0 &&
+    retargetFacts.final.pnh === false && retargetFacts.final.glowhold === false && retargetFacts.final.transformRunning === false &&
+    Math.abs(retargetFacts.final.w - retargetFacts.panelRest.w) <= 2 && Math.abs(retargetFacts.final.h - retargetFacts.panelRest.h) <= 2 &&
+    retargetFacts.errGrowth === 0 && retargetFacts.errors.length === 0,
+    JSON.stringify(retargetFacts));
+
+  // Banner morph (round 3): dev-a may keep the banner grid fold or move the
+  // banner to WAAPI with the panel — either is acceptable, so this asserts
+  // mechanism-free visual continuity: sampled #ban height grows/shrinks
+  // through many distinct, mostly-monotonic values, reaches its resting
+  // height, and #banc content is cleared only after the close height has
+  // settled (never wiped mid-close). The look.closeDur=500 clear timing is
+  // pinned separately by bannerClearFacts below.
+  const bannerMorphFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const ban = q('#ban'), banc = q('#banc'), isl = q('#isl'), pnc = q('#pnc');
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevLock = S.lock;
+    const savedHist = S.hist.slice(), savedUnread = S.unread, savedQ = S.q.slice(), savedMore = S.more;
+    const out = { errors: [] };
+        const nativeWAAPI = () => {
+      let frame = null, native = null, err = null;
+      const orig = Element.prototype.animate;
+      try {
+        frame = document.createElement('iframe');
+        frame.style.display = 'none';
+        frame.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(frame);
+        const fw = frame.contentWindow;
+        const cand = fw && fw.Element && fw.Element.prototype.animate;
+        if (typeof cand === 'function' && /\\[native code\\]/.test(String(cand))) native = cand;
+      } catch (e) { err = String(e); }
+      let active = false;
+      if (native) { try { Element.prototype.animate = native; active = Element.prototype.animate === native; } catch (e) { err = String(e); } }
+      return { active, wasNative: /\\[native code\\]/.test(String(orig)), err,
+        restore: () => { try { Element.prototype.animate = orig; } catch (_) {} try { if (frame) frame.remove(); } catch (_) {} } };
+    };
+    const waapi = nativeWAAPI();
+    out.waapiNative = waapi.active || waapi.wasNative;
+    const untilEmpty = async () => { for (let i = 0; i < 60 && pnc.children.length; i++) await sleep(50); await sleep(60); };
+    const summarizeH = (samples) => {
+      const pts = samples.filter((s) => s.dt >= 10);
+      const pairs = [];
+      for (let i = 1; i < pts.length; i++) pairs.push(pts[i].h - pts[i - 1].h);
+      const dir = pts.length > 1 ? Math.sign(pts[pts.length - 1].h - pts[0].h) : 0;
+      const monoOk = pairs.filter((d) => (dir >= 0 ? d >= -0.6 : d <= 0.6)).length;
+      return {
+        n: pts.length,
+        monoRatio: pairs.length ? +(monoOk / pairs.length).toFixed(3) : 0,
+        distinct: new Set(pts.map((s) => Math.round(s.h))).size,
+        finalH: pts.length ? +pts[pts.length - 1].h.toFixed(1) : null,
+        onSeen: pts.some((s) => s.on),
+        emptySeen: pts.filter((s) => s.dt >= 30 && s.children === 0).length,
+        samples: pts.filter((_, i) => i % 6 === 0).map((s) => ({ dt: s.dt, h: Math.round(s.h), on: s.on ? 1 : 0, ch: s.children })),
+      };
+    };
+    const sampleH = (t0) => { const r = ban.getBoundingClientRect(); return { dt: Math.round(performance.now() - t0), h: r.height, on: ban.classList.contains('on'), children: banc.children.length }; };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      S.lock = false;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      clearTimeout(banT);
+      if (S.banner) dismissBanner(false);
+      S.banner = null; S.q = []; S.more = 0;
+      banc.innerHTML = ''; ban.classList.remove('on');
+      S.vis = true; refresh();
+      await sleep(150);
+      // OPEN
+      N({ id: 92021, app: 'ProbeBanner3', title: 'Banner morph probe', body: 'probe', u: 'normal' });
+      const t0 = performance.now();
+      const openSamples = [];
+      while (performance.now() - t0 < 720) { openSamples.push(sampleH(t0)); await sleep(10); }
+      await sleep(120);
+      out.open = summarizeH(openSamples);
+      out.open.restH = +ban.getBoundingClientRect().height.toFixed(1);
+      // CLOSE
+      const c0 = performance.now();
+      dismissBanner(false);
+      const closeSamples = [];
+      while (performance.now() - c0 < 800) { closeSamples.push(sampleH(c0)); await sleep(10); }
+      let clearedDt = null;
+      for (const s of closeSamples) { if (s.children === 0) { clearedDt = s.dt; break; } }
+      if (clearedDt === null) {
+        const w0 = performance.now();
+        while (performance.now() - w0 < 900 && banc.children.length) await sleep(25);
+        if (!banc.children.length) clearedDt = Math.round(performance.now() - c0);
+      }
+      out.close = summarizeH(closeSamples);
+      out.close.clearedDt = clearedDt;
+      out.close.earlyWipe = clearedDt === null ? -1 : closeSamples.filter((s) => s.dt >= 30 && s.dt < clearedDt - 40 && s.children === 0).length;
+    } catch (e) { out.errors.push(String(e && e.stack || e)); }
+    finally {
+      clearTimeout(banT);
+      try { if (S.banner) dismissBanner(false); } catch (_) {}
+      S.banner = null; S.q = savedQ; S.more = savedMore; S.hist = savedHist; S.unread = savedUnread; S.lock = prevLock;
+      ban.classList.remove('on'); banc.innerHTML = '';
+      try { TSET.look = baseLook; setTableLook(); } catch (_) {}
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      try { if (S.panel) closePanel(); } catch (_) {}
+      await untilEmpty().catch(() => {});
+      waapi.restore();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      try { refresh(); } catch (_) {}
+    }
+    return out;
+  })()`);
+  check('banner open is visually continuous (distinct monotonic height samples, content present, resting height reached)',
+    bannerMorphFacts.open.onSeen && bannerMorphFacts.open.distinct >= 5 && bannerMorphFacts.open.monoRatio >= 0.8 &&
+    bannerMorphFacts.open.emptySeen === 0 && bannerMorphFacts.open.restH > 20 &&
+    Math.abs(bannerMorphFacts.open.finalH - bannerMorphFacts.open.restH) <= 3 && bannerMorphFacts.errors.length === 0,
+    JSON.stringify({ open: bannerMorphFacts.open, restH: bannerMorphFacts.open.restH }));
+  check('banner close is visually continuous and clears content only after the height settles (no mid-close wipe)',
+    bannerMorphFacts.close.distinct >= 5 && bannerMorphFacts.close.monoRatio >= 0.8 && bannerMorphFacts.close.finalH < 6 &&
+    bannerMorphFacts.close.clearedDt !== null && bannerMorphFacts.close.earlyWipe === 0 && bannerMorphFacts.errors.length === 0,
+    JSON.stringify({ close: bannerMorphFacts.close }));
+
+  // Auto-hide must re-anchor to the close FINISH, not the close start: with
+  // C.HIDE=1000 the old anchored deadline fires ~660ms after finish, the new
+  // one 1000ms after finish. Restore C.HIDE/hover/visibility afterwards.
+  const hideReanchorFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection;
+    const prevHide = C.HIDE, prevHover = S.hover, prevVis = S.vis;
+    const out = {};
+    const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      if (S.banner) dismissBanner(false);
+      clearTimeout(banT);
+      C.HIDE = 1000; S.hover = false; S.vis = true; clearTimeout(hideT); hideT = 0; refresh();
+      togglePanel('table', null, 'overview');
+      await sleep(400);
+      out.open = { hid: q('#isl').classList.contains('hid'), vis: S.vis, held: held() };
+      const c0 = performance.now();
+      closePanel();
+      let finish = null;
+      while (performance.now() - c0 < 2500) {
+        if (!q('#pnc').children.length && !q('#isl').classList.contains('pnh')) { finish = performance.now(); break; }
+        await sleep(25);
+      }
+      out.finishDt = finish ? Math.round(finish - c0) : null;
+      if (finish) {
+        const w800 = finish + 800 - performance.now(); if (w800 > 0) await sleep(w800);
+        out.at800 = { hid: q('#isl').classList.contains('hid'), vis: S.vis, gap: Math.round(performance.now() - finish) };
+        const w1250 = finish + 1250 - performance.now(); if (w1250 > 0) await sleep(w1250);
+        out.at1250 = { hid: q('#isl').classList.contains('hid'), vis: S.vis, gap: Math.round(performance.now() - finish) };
+      }
+    } finally {
+      C.HIDE = prevHide; clearTimeout(hideT); hideT = 0;
+      S.hover = prevHover; S.vis = prevVis;
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await untilEmpty();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      refresh();
+    }
+    return out;
+  })()`);
+  check('auto-hide deadline re-anchors to close finish (still visible 800ms after finish, hidden by 1250ms)',
+    hideReanchorFacts.finishDt !== null && hideReanchorFacts.open.hid === false &&
+    hideReanchorFacts.at800.gap >= 750 && hideReanchorFacts.at800.hid === false && hideReanchorFacts.at800.vis === true &&
+    hideReanchorFacts.at1250.hid === true,
+    JSON.stringify(hideReanchorFacts));
 
   const rapidReopenFacts = await win.webContents.executeJavaScript(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -440,10 +800,340 @@ async function main() {
     }
     return out;
   })()`);
-  const reopenOk = (f) => f && f.pnh === false && f.panel === 'table' && f.tab === 'bt' && f.children > 0 && f.len > 0 && f.scroll === 0;
+  const reopenOk = (f, settled) => f && f.panel === 'table' && f.tab === 'bt' && f.children > 0 && f.len > 0 && f.scroll === 0 && (!settled || f.pnh === false);
   check('rapid reopen during a close cancels cleanup and keeps the new panel content',
-    reopenOk(rapidReopenFacts.immediate) && reopenOk(rapidReopenFacts.early) && reopenOk(rapidReopenFacts.late),
+    reopenOk(rapidReopenFacts.immediate) && reopenOk(rapidReopenFacts.early) && reopenOk(rapidReopenFacts.late, true),
     JSON.stringify(rapidReopenFacts));
+
+  // ---- round-2 contracts (F7): banner clear timing, hover-latch recovery,
+  // GAP bypass, syncGlow deferral, glow hold on close, ring entry, alx off.
+  // A/E/F/G are expected RED against the pre-fix renderer; B/C/D are coverage
+  // for round-1 fixes. Every block restores look/ISLAND/visibility/panel/
+  // banner/queue/history/freeze and the frozen clock (__setTestNow).
+  const bannerClearFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevLock = S.lock;
+    const savedHist = S.hist.slice(), savedUnread = S.unread, savedQ = S.q.slice(), savedMore = S.more;
+    const out = {};
+    const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      S.lock = false;
+      TSET.look = { ...TLOOK_DEFAULTS, closeDur: 500 }; setTableLook();
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      clearTimeout(banT);
+      if (S.banner) dismissBanner(false);
+      S.banner = null; S.q = []; S.more = 0;
+      q('#banc').innerHTML = ''; q('#ban').classList.remove('on');
+      N({ id: 92011, app: 'ProbeBanner2', title: 'Banner clear probe', body: 'probe', u: 'normal' });
+      for (let i = 0; i < 60 && !(S.banner && q('#ban').classList.contains('on')); i++) await sleep(25);
+      out.shown = { banner: !!S.banner, bancLen: q('#banc').innerHTML.length, bancChildren: q('#banc').children.length };
+      dismissBanner(false);
+      const t0 = performance.now();
+      await sleep(410);
+      out.at410 = { bancLen: q('#banc').innerHTML.length, bancChildren: q('#banc').children.length, dt: Math.round(performance.now() - t0) };
+      await sleep(340);
+      out.at750 = { bancLen: q('#banc').innerHTML.length, bancChildren: q('#banc').children.length, dt: Math.round(performance.now() - t0) };
+    } finally {
+      clearTimeout(banT);
+      S.banner = null; S.q = savedQ; S.more = savedMore; S.hist = savedHist; S.unread = savedUnread; S.lock = prevLock;
+      const ban = q('#ban'); if (ban) ban.classList.remove('on');
+      const banc = q('#banc'); if (banc) banc.innerHTML = '';
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await untilEmpty();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      refresh();
+    }
+    return out;
+  })()`);
+  check('banner content survives until the banner close finishes (look.closeDur 500ms, not the fixed 360ms clear)',
+    bannerClearFacts.shown.banner === true && bannerClearFacts.shown.bancChildren > 0 &&
+    bannerClearFacts.at410.bancLen > 0 && bannerClearFacts.at410.bancChildren > 0 &&
+    bannerClearFacts.at750.bancLen === 0 && bannerClearFacts.at750.bancChildren === 0,
+    JSON.stringify(bannerClearFacts));
+
+  const hoverLatchFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection;
+    const prevSticky = ISLAND.stickyOnOpen, prevVis = S.vis, prevHover = S.hover, prevLastRev = S.lastRev, prevLock = S.lock;
+    const prevNow = Date.now();
+    const out = {};
+    const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      S.lock = false;
+      applyIsland({ stickyOnOpen: false });
+      out.sticky = ISLAND.stickyOnOpen;
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      togglePanel('table', null, 'overview');
+      await sleep(500);
+      out.open = { panel: S.panel, vis: S.vis, pn: q('#isl').classList.contains('pn') };
+      const frozen = Date.now();
+      S.lastRev = frozen; S.vis = false; S.hover = false; refresh();
+      out.latched = { vis: S.vis, hid: q('#isl').classList.contains('hid'), pn: q('#isl').classList.contains('pn'), inert: q('#isl').inert };
+      __setTestNow(frozen + 400);
+      const strip = q('#strip'), r = strip.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      out.strip = { x: Math.round(cx), y: Math.round(cy), w: Math.round(r.width), h: Math.round(r.height) };
+      strip.dispatchEvent(new PointerEvent('pointerenter', { clientX: cx, clientY: cy, bubbles: true, cancelable: true }));
+      strip.dispatchEvent(new PointerEvent('pointermove', { clientX: cx, clientY: cy, bubbles: true, cancelable: true }));
+      await sleep(400);
+      out.after = { vis: S.vis, hover: S.hover, hid: q('#isl').classList.contains('hid'), pn: q('#isl').classList.contains('pn') };
+    } finally {
+      try { disarmDwell(); } catch (_) {}
+      __setTestNow(prevNow);
+      applyIsland({ stickyOnOpen: prevSticky });
+      S.lock = prevLock; S.hover = prevHover; S.vis = prevVis; S.lastRev = prevLastRev;
+      refresh();
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await untilEmpty();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      refresh();
+    }
+    return out;
+  })()`);
+  check('syncHover strip dwell recovers a hid+pn latched panel (stickyOnOpen=false) after the reveal GAP',
+    hoverLatchFacts.sticky === false && hoverLatchFacts.open.panel === 'table' &&
+    hoverLatchFacts.latched.vis === false && hoverLatchFacts.latched.hid === true && hoverLatchFacts.latched.pn === true &&
+    hoverLatchFacts.after.vis === true && hoverLatchFacts.after.hid === false,
+    JSON.stringify(hoverLatchFacts));
+
+  const gapBypassFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection;
+    const prevVis = S.vis, prevHover = S.hover, prevLastRev = S.lastRev, prevLock = S.lock, prevNow = Date.now();
+    const out = {};
+    const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      S.lock = false;
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      if (S.banner) { dismissBanner(false); S.banner = null; q('#banc').innerHTML = ''; }
+      __setTestNow(Date.now());
+      S.lastRev = Date.now();
+      S.vis = false; S.hover = false; refresh();
+      out.pre = { vis: S.vis, hid: q('#isl').classList.contains('hid'), inert: q('#isl').inert, panel: S.panel, lastRev: S.lastRev, now: Date.now() };
+      togglePanel('table');
+      out.post = { vis: S.vis, hid: q('#isl').classList.contains('hid'), pn: q('#isl').classList.contains('pn'), inert: q('#isl').inert, panel: S.panel, lastRev: S.lastRev, now: Date.now() };
+    } finally {
+      __setTestNow(prevNow);
+      S.lock = prevLock; S.hover = prevHover; S.vis = prevVis; S.lastRev = prevLastRev;
+      refresh();
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await untilEmpty();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      refresh();
+    }
+    return out;
+  })()`);
+  check('togglePanel bypasses the reveal GAP synchronously (vis un-hides in the same tick)',
+    gapBypassFacts.pre.vis === false && gapBypassFacts.pre.hid === true &&
+    gapBypassFacts.post.panel === 'table' && gapBypassFacts.post.vis === true &&
+    gapBypassFacts.post.hid === false && gapBypassFacts.post.inert === false,
+    JSON.stringify(gapBypassFacts));
+
+  const glowDeferFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevVis = S.vis;
+    const out = { samples: 0, dirtySeen: false, calls: [], wrapped: false };
+    const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    let origSyncGlow = null;
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      origSyncGlow = window.syncGlow;
+      let t0 = performance.now();
+      const wrapped = function () { out.calls.push(Math.round(performance.now() - t0)); return origSyncGlow.apply(this, arguments); };
+      try { window.syncGlow = wrapped; out.wrapped = window.syncGlow === wrapped; } catch (_) { out.wrapped = false; }
+      out.observable = out.wrapped ? 'window.syncGlow wrapper + glowDirty sampling' : 'glowDirty sampling';
+      const glowEl = q('.glow');
+      t0 = performance.now();
+      togglePanel('table', null, 'overview');
+      while (performance.now() - t0 < 500) {
+        if (glowDirty) out.dirtySeen = true;
+        out.samples++;
+        await sleep(25);
+      }
+      if (glowDirty) out.dirtySeen = true;
+      out.callsDuringMorph = out.calls.filter((dt) => dt >= -5 && dt <= 450).length;
+      out.callsTotal = out.calls.length;
+      await sleep(250);
+      out.settled = {
+        dirty: glowDirty, panel: S.panel,
+        glowR: glowEl.style.getPropertyValue('--glow-r'),
+        glowW: glowEl.style.getPropertyValue('--glow-w'),
+        glowH: glowEl.style.getPropertyValue('--glow-h'),
+        glowTop: glowEl.style.getPropertyValue('--glow-top'),
+      };
+    } finally {
+      if (origSyncGlow) { try { window.syncGlow = origSyncGlow; } catch (_) {} }
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await untilEmpty();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      S.vis = prevVis === false ? true : S.vis;
+      try { syncGlow(); } catch (_) {}
+      refresh();
+    }
+    return out;
+  })()`);
+  check('syncGlow defers during the open morph (glowDirty seen / few calls) and resyncs at settle',
+    (glowDeferFacts.dirtySeen || glowDeferFacts.callsDuringMorph <= 3) &&
+    glowDeferFacts.settled.dirty === false && glowDeferFacts.settled.panel === 'table' &&
+    !!glowDeferFacts.settled.glowR && !!glowDeferFacts.settled.glowW && !!glowDeferFacts.settled.glowH,
+    JSON.stringify(glowDeferFacts));
+
+  const glowHoldFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevVis = S.vis;
+    const out = {};
+    const untilEmpty = async () => { for (let i = 0; i < 50 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    const sample = (t0) => {
+      const g = q('.glow'), isl = q('#isl');
+      const gr = g.getBoundingClientRect(), ir = isl.getBoundingClientRect();
+      return {
+        dt: Math.round(performance.now() - t0),
+        glowOp: parseFloat(getComputedStyle(g).opacity),
+        glowW: Math.round(gr.width), glowH: Math.round(gr.height),
+        islW: Math.round(ir.width), islH: Math.round(ir.height),
+        pnh: isl.classList.contains('pnh'), pn: isl.classList.contains('pn'),
+      };
+    };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      togglePanel('table', null, 'overview');
+      await sleep(700);
+      const openT0 = performance.now();
+      out.open = sample(openT0);
+      const c0 = performance.now();
+      closePanel();
+      await sleep(180);
+      out.mid = sample(c0);
+      let finish = null;
+      while (performance.now() - c0 < 2500) {
+        if (!q('#pnc').children.length && !q('#isl').classList.contains('pnh')) { finish = performance.now(); break; }
+        await sleep(25);
+      }
+      out.finishDt = finish ? Math.round(finish - c0) : null;
+      if (finish) {
+        const wait = finish + 150 - performance.now();
+        if (wait > 0) await sleep(wait);
+      }
+      out.after = sample(c0);
+    } finally {
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await untilEmpty();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      S.vis = prevVis === false ? true : S.vis;
+      refresh();
+    }
+    return out;
+  })()`);
+  check('close hold does not freeze the glow rect (dimmed/shrunk mid-close, pill-sized after finish)',
+    glowHoldFacts.finishDt !== null &&
+    (glowHoldFacts.mid.glowOp < 0.15 || glowHoldFacts.mid.glowH <= glowHoldFacts.mid.islH + 48) &&
+    glowHoldFacts.after.glowOp > 0.3 &&
+    glowHoldFacts.after.glowW <= glowHoldFacts.after.islW + 80 &&
+    glowHoldFacts.after.glowH <= glowHoldFacts.after.islH + 80,
+    JSON.stringify(glowHoldFacts));
+
+  // (round-3: ringEntryFacts removed — ring opacity transition samples were
+  // tied to the old CSS hold mechanism; the WAAPI probes above assert the
+  // morph itself, and ring/glow rest-state geometry stays covered below.)
+
+  const alxThemeFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevVis = S.vis;
+    const prevLOOK = { ...LOOK };
+    const prevAppearanceLook = APPEARANCE.look ? JSON.parse(JSON.stringify(APPEARANCE.look)) : undefined;
+    const prevHtmlDs = { ...document.documentElement.dataset };
+    const prevBodyClass = document.body.className;
+    const out = {};
+    const untilEmpty = async () => { for (let i = 0; i < 60 && q('#pnc').children.length; i++) await sleep(50); await sleep(80); };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      await sleep(120);
+      const pillR = q('#isl').getBoundingClientRect();
+      out.pillRest = { w: +pillR.width.toFixed(1), h: +pillR.height.toFixed(1) };
+      APPEARANCE.look = { animateTheme: false };
+      APPEARANCE.apply();
+      out.applied = {
+        lookAnimate: LOOK.animateTheme,
+        htmlAttr: document.documentElement.dataset.alAnimateTheme,
+        bodyAttr: document.body.dataset.alAnimateTheme,
+        alx: document.body.classList.contains('alx'),
+      };
+      togglePanel('table', null, 'overview');
+      await sleep(650);
+      const r = q('#isl').getBoundingClientRect();
+      out.open = {
+        panel: S.panel, pn: q('#isl').classList.contains('pn'),
+        w: +r.width.toFixed(1), h: +r.height.toFixed(1),
+        children: q('#pnc').children.length,
+      };
+    } finally {
+      APPEARANCE.look = prevAppearanceLook;
+      Object.assign(LOOK, prevLOOK);
+      const root = document.documentElement;
+      for (const k of Object.keys(root.dataset)) if (!(k in prevHtmlDs)) delete root.dataset[k];
+      Object.assign(root.dataset, prevHtmlDs);
+      document.body.className = prevBodyClass;
+      TSET.look = baseLook; setTableLook();
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      if (S.panel) closePanel();
+      await untilEmpty();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      S.vis = prevVis === false ? true : S.vis;
+      try { syncGlow(); } catch (_) {}
+      refresh();
+    }
+    return out;
+  })()`);
+  check('appearance.look animateTheme=false applies (alx) and the panel still opens to its full resting rect',
+    alxThemeFacts.applied.alx === true && alxThemeFacts.applied.lookAnimate === false &&
+    alxThemeFacts.open.panel === 'table' && alxThemeFacts.open.pn === true && alxThemeFacts.open.children > 0 &&
+    alxThemeFacts.open.w > alxThemeFacts.pillRest.w + 40 && alxThemeFacts.open.h > alxThemeFacts.pillRest.h + 40,
+    JSON.stringify(alxThemeFacts));
 
   const scrollSecFacts = await win.webContents.executeJavaScript(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -536,6 +1226,94 @@ async function main() {
     rmCloseFacts.close0.topDisp !== 'none' && rmCloseFacts.close0.botDisp !== 'none' && rmCloseFacts.close0.panel === null &&
     rmCloseFacts.close0.pnlInert === true && rmCloseFacts.close1.pnh === false && rmCloseFacts.close1.pncChildren === 0,
     JSON.stringify(rmCloseFacts));
+
+  // Round-3 WAAPI reduced-motion path: under reduced motion the morph is
+  // skipped entirely — open/close land synchronously with no running
+  // transform animation on #isl (native WAAPI restored for the probe).
+  const rmWaapiFacts = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (s) => document.querySelector(s);
+    const isl = q('#isl'), pnc = q('#pnc');
+    const freezeEl = document.getElementById('test-freeze');
+    const prevFreeze = freezeEl && freezeEl.sheet ? freezeEl.sheet.disabled : undefined;
+    const baseLook = JSON.parse(JSON.stringify(TSET.look || {}));
+    const prevLast = TSET.lastSection, prevSec = S.tsection, prevVis = S.vis;
+    const out = { errors: [] };
+        const nativeWAAPI = () => {
+      let frame = null, native = null, err = null;
+      const orig = Element.prototype.animate;
+      try {
+        frame = document.createElement('iframe');
+        frame.style.display = 'none';
+        frame.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(frame);
+        const fw = frame.contentWindow;
+        const cand = fw && fw.Element && fw.Element.prototype.animate;
+        if (typeof cand === 'function' && /\\[native code\\]/.test(String(cand))) native = cand;
+      } catch (e) { err = String(e); }
+      let active = false;
+      if (native) { try { Element.prototype.animate = native; active = Element.prototype.animate === native; } catch (e) { err = String(e); } }
+      return { active, wasNative: /\\[native code\\]/.test(String(orig)), err,
+        restore: () => { try { Element.prototype.animate = orig; } catch (_) {} try { if (frame) frame.remove(); } catch (_) {} } };
+    };
+        const transformRunning = (el) => {
+      try {
+        return el.getAnimations().some((a) => {
+          if (a.playState !== 'running' && a.playState !== 'pending') return false;
+          try { return (a.effect.getKeyframes() || []).some((k) => 'transform' in k || 'scale' in k); } catch (_) { return false; }
+        });
+      } catch (_) { return false; }
+    };
+    const waapi = nativeWAAPI();
+    out.waapiNative = waapi.active || waapi.wasNative;
+    const untilEmpty = async () => { for (let i = 0; i < 60 && pnc.children.length; i++) await sleep(50); await sleep(80); };
+    const snap = () => { const r = isl.getBoundingClientRect(); return { w: +r.width.toFixed(1), h: +r.height.toFixed(1), panel: S.panel, children: pnc.children.length, pn: isl.classList.contains('pn'), transformRunning: transformRunning(isl) }; };
+    try {
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = true;
+      TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
+      applyGeneral({ reducedMotion: false });
+      if (S.panel) { closePanel(); await untilEmpty(); }
+      S.vis = true; refresh();
+      await sleep(150);
+      out.pillRest = snap();
+      togglePanel('table', null, 'overview');
+      await sleep(650);
+      out.panelRest = snap();
+      closePanel();
+      await untilEmpty();
+      await sleep(120);
+      applyGeneral({ reducedMotion: true });
+      out.rmClass = document.body.classList.contains('rm');
+      togglePanel('table', null, 'overview');
+      out.open0 = snap();
+      await sleep(60);
+      out.open60 = snap();
+      closePanel();
+      out.close0 = snap();
+      await sleep(60);
+      out.close60 = snap();
+    } catch (e) { out.errors.push(String(e && e.stack || e)); }
+    finally {
+      applyGeneral({ reducedMotion: false });
+      try { TSET.look = baseLook; setTableLook(); } catch (_) {}
+      TSET.lastSection = prevLast; S.tsection = prevSec;
+      try { if (S.panel) closePanel(); } catch (_) {}
+      await untilEmpty().catch(() => {});
+      waapi.restore();
+      if (freezeEl && freezeEl.sheet) freezeEl.sheet.disabled = prevFreeze;
+      S.vis = prevVis === false ? true : S.vis;
+      try { refresh(); } catch (_) {}
+    }
+    return out;
+  })()`);
+  check('reduced motion (WAAPI path): open/close synchronous, no running transform animation, rects/content correct',
+    rmWaapiFacts.rmClass && rmWaapiFacts.open0.panel === 'table' && rmWaapiFacts.open0.children > 0 && rmWaapiFacts.open0.pn === true &&
+    rmWaapiFacts.open0.transformRunning === false && rmWaapiFacts.open60.transformRunning === false &&
+    Math.abs(rmWaapiFacts.open0.w - rmWaapiFacts.panelRest.w) <= 2 && Math.abs(rmWaapiFacts.open0.h - rmWaapiFacts.panelRest.h) <= 2 &&
+    rmWaapiFacts.close0.panel === null && rmWaapiFacts.close0.children === 0 && rmWaapiFacts.close0.transformRunning === false &&
+    Math.abs(rmWaapiFacts.close0.w - rmWaapiFacts.pillRest.w) <= 2 && Math.abs(rmWaapiFacts.close0.h - rmWaapiFacts.pillRest.h) <= 2 &&
+    rmWaapiFacts.errors.length === 0,
+    JSON.stringify(rmWaapiFacts));
 
   // click-through contract: with the dropdown open the window forces capture
   // with the expanded bounds; closing reports no capture and shrinks the
@@ -1969,12 +2747,12 @@ async function main() {
       if (S.panel === 'table') closePanel();
       const pnlEl = q('#pnl'), hadOn = pnlEl.classList.contains('on');
       if (hadOn) pnlEl.classList.remove('on'); /* morph keeps .on until settle; read the closed token directly */
-      const before = gv(q('#pnl'), 'transitionDuration');
+      const before = rv('--pn-close-dur');
       TSET.look = { ...TLOOK_DEFAULTS, closeDur: 500 }; setTableLook();
-      const after = gv(q('#pnl'), 'transitionDuration');
+      const after = rv('--pn-close-dur');
       if (hadOn && !S.panel && q('#pnc').children.length) pnlEl.classList.add('on');
       const cls = document.documentElement.classList.contains('dilk-close-dur');
-      ok(R, 'closeDur', cls && rv('--dl-cdur') === '500ms' && after.split(',')[0].trim() === '0.5s' && before.split(',')[0].trim() === '0.24s', 'transitionDuration ' + before + ' -> ' + after);
+      ok(R, 'closeDur', cls && rv('--dl-cdur') === '500ms' && (after.includes('500') || after.includes('--dl-cdur')) && before !== after, '--pn-close-dur ' + before + ' -> ' + after + ' var=' + rv('--dl-cdur'));
       TSET.look = { ...TLOOK_DEFAULTS }; setTableLook();
     });
     openTable(); renderPanel(false); mount();

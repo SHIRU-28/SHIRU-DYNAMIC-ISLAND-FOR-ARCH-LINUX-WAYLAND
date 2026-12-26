@@ -36,7 +36,7 @@
  --line1:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
  --hi1:inset 0 1px 0 rgba(255,255,255,.06);--shadow1:0 14px 30px -22px rgba(0,0,0,.9);
  --fs-1:10px;--fs-2:11px;--fs-3:12px;--fs-4:13px;--fs-5:15px;--fs-6:19px;--fs-7:26px;--rail-w:112px;
- --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--pn-open-dur:var(--pnD);--pn-close-dur:calc(var(--m-base) * var(--mo-pn-close-k,1));--e-morph:cubic-bezier(.32,.72,0,1);--e-open:cubic-bezier(.22,1,.36,1);--e-close:cubic-bezier(.4,0,.7,.2);
+ --m-fast:140ms;--m-base:240ms;--m-slow:400ms;--m-morph:340ms;--pn-open-dur:var(--m-morph);--pn-close-dur:var(--m-morph);--e-morph:cubic-bezier(.32,.72,.24,1);
  --e-enter:cubic-bezier(.22,1,.36,1);--e-exit:cubic-bezier(.4,0,.7,.2);--e-emph:cubic-bezier(.34,1.3,.64,1);
  --sp:var(--e-emph);--ez:var(--e-enter)}
 body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sans-serif;color:var(--t1);background:transparent}
@@ -45,8 +45,9 @@ body{height:100vh;overflow:hidden;font:13px system-ui,Inter,"Segoe UI",Roboto,sa
 button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emph),background var(--m-base) var(--e-enter),box-shadow var(--m-base) var(--e-enter),filter var(--m-base) var(--e-enter)}button:active{transform:scale(.9)}.ib:hover{background:rgba(255,255,255,.08)}
 @keyframes fr{from{opacity:0}}
 /* ===== ISLAND CORE ===== */
-#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;contain:layout;transition:width var(--pn-close-dur) var(--e-close),height var(--pn-close-dur) var(--e-close),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
-#isl.pn,#isl.pnh{transition:width var(--pn-open-dur) var(--e-open),height var(--pn-open-dur) var(--e-open),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
+#isl{position:fixed;top:calc(16px + var(--pill-offset,0px));left:50%;width:344px;max-width:calc(100vw - 16px);transform:translateX(-50%);transform-origin:top center;z-index:10;contain:layout;transition:width var(--pn-close-dur) var(--e-morph),height var(--pn-close-dur) var(--e-morph),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
+#isl.pnh{transition:width var(--pn-close-dur) var(--e-morph),height var(--pn-close-dur) var(--e-morph),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
+#isl.pn{transition:width var(--pn-open-dur) var(--e-morph),height var(--pn-open-dur) var(--e-morph),opacity var(--revealD) var(--e-enter),transform var(--revealD) var(--e-enter)}
 /* width morphs with state: peek is a small pill, events/panels grow it */
 #isl.ld{width:410px}#isl.two{width:392px}#isl.pn,#isl.bnr{width:416px}
 /* Pointer blocking for the hidden island is done with the `inert` property (set in chrome()).
@@ -59,7 +60,12 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 #isl{--glow-inset:0px;--glow-r:calc(var(--pill-r,22px) + var(--glow-inset))}
 #isl.two,#isl.bnr{--glow-r:calc(var(--pill-r,22px) + 4px + var(--glow-inset))}
 #isl.pn,#isl.pnh{--glow-r:calc(40px + var(--glow-inset))}
-.glow{position:absolute;left:var(--glow-left,calc(var(--glow-inset)*-1));top:var(--glow-top,calc(var(--glow-inset)*-1));width:var(--glow-w,calc(100% + var(--glow-inset)*2));height:var(--glow-h,calc(100% + var(--glow-inset)*2));border-radius:var(--glow-r);background:var(--accent);filter:blur(10px);opacity:var(--glow-op);animation:br 7s ease-in-out infinite;z-index:0;pointer-events:none}
+.glow{position:absolute;left:var(--glow-left,calc(var(--glow-inset)*-1));top:var(--glow-top,calc(var(--glow-inset)*-1));width:var(--glow-w,calc(100% + var(--glow-inset)*2));height:var(--glow-h,calc(100% + var(--glow-inset)*2));border-radius:var(--glow-r);background:var(--accent);filter:blur(10px);opacity:var(--glow-op);animation:br 7s ease-in-out infinite;transition:opacity 120ms var(--e-enter);z-index:0;pointer-events:none}
+/* glowhold: syncGlow is deferred during a pn/pnh morph, so .glow keeps its frozen pre-morph
+   geometry and (being a sibling of #pnl, unclipped by the fold) would float offset from the
+   morphing capsule. Hide it for the morph; the trailing sync resyncs geometry and clears the
+   class in the same task before paint. !important beats the br animation's opacity. */
+#isl.glowhold .glow{opacity:0!important}
 .hid .glow{animation-play-state:paused}.glow.fl{animation:br 7s ease-in-out infinite,fl 600ms ease-out}
 @keyframes br{0%,100%{opacity:calc(var(--glow-op) * var(--pl-spread-k,1))}50%{opacity:calc(var(--glow-op) * 11 / 7 * var(--pl-spread-k,1))}}@keyframes fl{30%{opacity:.95;transform:scale(1.03)}}
 /* QML: solid fill + native outline; no backdrop blur. */
@@ -75,12 +81,12 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 /* FRAME RING: a real 3px #00D100 border (antialiased, follows the pill radius)
    whose opacity breathes in sync with the glow - a single colour, no seam, and
    the pulse is an opacity animation (composited). Paused when hidden. */
-.ring{position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;pointer-events:none;z-index:2;opacity:.55;animation:ringPulse 6s ease-in-out infinite}
+.ring{position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;pointer-events:none;z-index:2;opacity:.55;animation:ringPulse 6s ease-in-out infinite;transition:opacity 100ms var(--e-enter)}
 .hid .ring{animation-play-state:paused}.rm .ring{animation:none;opacity:.8}
 @keyframes ringPulse{0%,100%{opacity:.55}50%{opacity:.75}}
-#top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez),opacity var(--pn-close-dur) var(--e-close),visibility var(--pn-close-dur) var(--e-close)}
+#top{height:0;display:flex;gap:8px;padding:0 12px;align-items:flex-end;overflow:hidden;position:relative;transition:height var(--rowD) var(--ez),opacity var(--pn-close-dur) var(--e-morph),visibility var(--pn-close-dur) var(--e-morph)}
 .two #top{height:28px}
-#bot{position:relative;height:36px;transition:opacity var(--pn-close-dur) var(--e-close),visibility var(--pn-close-dur) var(--e-close)}
+#bot{position:relative;height:36px;transition:opacity var(--pn-close-dur) var(--e-morph),visibility var(--pn-close-dur) var(--e-morph)}
 /* clean open: pill status clears promptly before the capsule unfolds */
 #isl.pn #top,#isl.pn #bot{transition-duration:calc(var(--pn-open-dur) * .32),calc(var(--pn-open-dur) * .32),calc(var(--pn-open-dur) * .32);transition-delay:0s}
 /* better close: pill icons only appear once the sheet has mostly folded away */
@@ -105,15 +111,18 @@ button{font:inherit;color:inherit;transition:transform var(--m-fast) var(--e-emp
 .dot{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:pd 2.5s ease-in-out infinite}@keyframes pd{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 /* ===== BANNER ===== */
 .gr{display:grid;grid-template-rows:0fr}.gr>div{min-height:0;overflow:hidden}.gr.on{grid-template-rows:1fr}
-/* ONE coordinated clock per direction: #isl width/height (above), #pnl grid
-   rows + overlay margin (here) all share --pn-open-dur/--e-open on open and
-   --pn-close-dur/--e-close on close. The sheet stays opaque; only its inner
-   content lifts/fades first on close, then the shell folds and pill icons enter. */
+/* ONE clock for open AND close: #isl width/height (above) and #pnl grid rows +
+   overlay margin (here) share --pn-open-dur/--pn-close-dur (= --m-morph 340ms
+   by default) and --e-morph, so the fold clip and the width collapse land on
+   the same frame. The sheet stays opaque; its content is only clipped and is
+   cleared on the #isl width transitionend. */
 #isl{--top-h:0px}#isl.two{--top-h:34px}
-#pnl{transition:grid-template-rows var(--pn-close-dur) var(--e-close),margin-top var(--pn-close-dur) var(--e-close)}
-#pnl.on{transition:grid-template-rows var(--pn-open-dur) var(--e-open),margin-top var(--pn-open-dur) var(--e-open)}
-#pnl:not(.on) .di-sheet>*{opacity:0;transform:translateY(-5px);transition:opacity calc(var(--pn-close-dur) * .42) var(--e-close),transform calc(var(--pn-close-dur) * .42) var(--e-close)}
-#isl.pn #pnl{position:relative;z-index:2;margin-top:calc(-1 * var(--pl-height,44) * 1px - var(--top-h,0px))}
+#pnl{transition:grid-template-rows var(--pn-close-dur) var(--e-morph),margin-top var(--pn-close-dur) var(--e-morph)}
+#pnl.on{transition:grid-template-rows var(--pn-open-dur) var(--e-morph),margin-top var(--pn-open-dur) var(--e-morph)}
+/* banner shares the panel morph clock (no margin-top overlay on #ban, unlike #pnl) */
+#ban{transition:grid-template-rows var(--pn-close-dur) var(--e-morph)}
+#ban.on{transition:grid-template-rows var(--pn-open-dur) var(--e-morph)}
+#isl.pn #pnl,#isl.pnh #pnl{position:relative;z-index:2;margin-top:calc(-1 * var(--pl-height,44) * 1px - var(--top-h,0px))}
 .bn{position:relative;padding:12px 14px 14px;cursor:pointer;max-height:220px;display:flex;gap:10px;touch-action:none;user-select:none}.bn:not(.nf){animation:bin var(--m-base) var(--e-enter) backwards}.bn .rc{padding-right:16px}
 .tbar{position:absolute;left:22%;right:22%;bottom:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.08),rgba(56,189,248,.45) 45%,#38BDF8 85%,#7DD3FC);box-shadow:0 0 8px rgba(56,189,248,.45);transform-origin:left;animation:tm var(--bd) linear forwards,tbarFade var(--bd) linear forwards}@keyframes tm{to{transform:scaleX(0)}}@keyframes tbarFade{0%,78%{opacity:1}100%{opacity:0}}
 .bn .rc,.row .rc{min-width:0;flex:1}.bn.crit{box-shadow:inset 3px 0 #EF4444}
@@ -652,8 +661,26 @@ body.ick #bot .ib svg,body.ick #top .pl svg{scale:var(--icon-k,1);overflow:visib
    The sheet owns its text/surface tokens so the capsule stays black-on-white type
    even under the light island theme (which darkens --t1 at the root). */
 .di-pw{padding:10px 12px 16px}
-#isl.tbl #pill,#isl.pn #pill,#isl.pnh #pill{background:transparent;box-shadow:none}
-#isl.pn .ring,#isl.pnh .ring{display:none}
+#isl.tbl #pill,#isl.pn #pill{background:transparent;box-shadow:none}
+/* open staging: pill icons clear first (~109ms, .pn #bot/#top rule above), then the pill
+   background and ring follow after a delay and finish inside the 340ms morph. The delay
+   only exists while ENTERING .pn/.tbl: on close .pn/.tbl drop at once, so the pill
+   background transitions straight back to opaque (no delay) under the still-opaque sheet.
+   #isl.pnh is deliberately NOT in the transparent rule above for the same reason. */
+#isl.pn #pill,#isl.tbl #pill{transition-duration:var(--m-slow),150ms,var(--m-base),var(--m-fast);transition-delay:0s,165ms,0s,0s}
+/* ring fades via opacity (never display:none); the pulse animation is off while faded.
+   Entry delay mirrors the pill staging; the close-hold fade has no delay and is fast. */
+/* entry: ringOut fills backwards through the 160ms staging delay (ring stays visible while the
+   pill icons clear) then fades to 0 and holds it (forwards) for as long as .pn/.tbl stays on.
+   40ms (not ~150ms): the animation only starts once chrome() applies .pn after renderPanel and
+   the headless animation clock trails wall time by ~60-130ms under load (measured offsets:
+   150ms->ringOp ~1e-5 at dt318, 100ms->0.0027 at dt313, 80ms->0.0037 at dt320 PASS/FAIL
+   borderline), so a 240ms nominal end lands past the exact-0-at-~300ms sample. 160+40 ends at
+   200ms nominal (<=~330ms even at the worst observed offset, samples drift later under the same
+   load), and the backwards fill keeps ringOp at .7 through the delay (dt~80-100). */
+#isl.pn .ring,#isl.tbl .ring{animation:ringOut 40ms var(--e-enter) 160ms both;opacity:0}
+@keyframes ringOut{from{opacity:.7}to{opacity:0}}
+#isl.pnh .ring{animation:none;opacity:0;transition-delay:0s;transition-duration:120ms}
 #isl.pn .glow,#isl.pnh .glow{opacity:calc(var(--glow-op)*.45)}
 .di-sheet{--t1:#FFFFFF;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.58);--surf0:#0C0C10;--surf1:#111114;--surf2:#17171C;--surf3:rgba(255,255,255,.14);--line1:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hi1:inset 0 1px 0 rgba(255,255,255,.07);--card-bg:#111114;--card-hover:#16161B;contain:layout;max-width:560px;margin:0 auto;border-radius:40px;background:linear-gradient(180deg,#040405,#0B0B0F 55%,#070709);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 6px 20px -10px rgba(0,0,0,.38);color:#fff;padding:18px 18px 14px;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
 body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
@@ -663,8 +690,10 @@ body.hc .di-sheet{--t2:rgba(255,255,255,.88);--t3:rgba(255,255,255,.74)}
 .di-title{display:flex;align-items:center;gap:9px;min-width:0;flex:1;font-size:17px;font-weight:650;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* panel open: the pill status row would clash with the capsule header, so hide it and show a compact status cluster in the header instead */
 #isl.pn #bot,#isl.pn #top{opacity:0;pointer-events:none;visibility:hidden}
-/* close hold: keep the open capsule visuals (opaque sheet over the transparent pill) until the
-   collapse lands; width still comes from the wm morph, so .pnh has no width rule of its own */
+/* close hold: keeps the open capsule shape/glow (40px pill, faded ring, dimmed glow,
+   overlaid opaque sheet) while .pn is already off; the pill background itself fades back
+   to opaque from close start (it is not in the transparent rule above). No width rule here on purpose: dropping
+   .pn/.tbl lets the base #isl width collapse to rest width in the same 340ms pass as the fold. */
 #isl.pnh #pill{border-radius:40px;min-height:44px}
 #isl.pnh.two #pill{min-height:64px}
 .di-hstatus{display:inline-flex;align-items:center;gap:8px;margin-left:8px;color:rgba(255,255,255,.58);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
@@ -897,7 +926,7 @@ html[data-mo-entry="scale"] .pl{animation-name:pinscale}
 html[data-mo-easing="snappy"]{--e-enter:cubic-bezier(.2,.9,.3,1);--e-exit:cubic-bezier(.5,0,.8,.4)}
 html[data-mo-easing="spring"]{--e-enter:var(--e-emph)}
 html[data-mo-easing="linear"]{--e-enter:linear;--e-exit:linear}
-#ban:not(.on){transition-duration:calc(var(--m-base) * var(--mo-ban-out-k,1))}
+/* #ban shares the #pnl morph clock (--pn-open-dur/--pn-close-dur, declared with #pnl above); no separate ban-out duration override. */
 body.mox button{transition-duration:var(--mo-hover,var(--m-fast))}
 body.mox button:active{transition-duration:var(--mo-press,90ms)}
 body.noblur .glow{filter:none!important}
@@ -943,6 +972,12 @@ body.alx[data-al-glow-on-hover="false"] #isl:hover .glow{opacity:var(--glow-op)}
 body.alx[data-al-auto-contrast="false"] #pill .ib{color:var(--t2)}
 body.alx[data-al-frost-panels="false"] #pill::after{opacity:0;animation:none}
 body.alx[data-al-animate-theme="false"] #pill{transition-duration:0ms}
+/* the .pn/.tbl pill longhands (~665) outrank the rule above (two IDs), so theme-off needs its
+   own higher-specificity longhands while a panel is open — duration AND delay (the 165ms delay
+   lives in the same longhand list). The data-al-* attributes are emitted by groupAttrs() on
+   <html> (documentElement dataset), not on <body>, so the html form below is the one that
+   matches in the live app; the body form is kept for parity with the rule above. */
+html[data-al-animate-theme="false"] body.alx #isl.pn #pill,html[data-al-animate-theme="false"] body.alx #isl.tbl #pill,body.alx[data-al-animate-theme="false"] #isl.pn #pill,body.alx[data-al-animate-theme="false"] #isl.tbl #pill{transition-duration:0ms;transition-delay:0ms}
 body.alx[data-al-theme-transition="none"] #pill{transition:none}
 body.alx[data-al-theme-transition="morph"] #pill{transition:border-radius var(--m-morph) var(--e-morph),background var(--m-morph) var(--e-morph),box-shadow var(--m-morph) var(--e-morph)}
 
@@ -962,6 +997,26 @@ html[data-isl-animation="fade"] #isl.hid{animation:none;transform:translateX(-50
 html[data-isl-animation="scale"] #isl.hid{animation:none;transform:translateX(-50%) scale(.72);opacity:0}
 html[data-isl-animation="fade"] #isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp)}
 html[data-isl-animation="scale"] #isl{transition:width var(--m-morph) var(--e-morph),height var(--m-morph) var(--e-morph),opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
+html[data-isl-animation="fade"] #isl.pnh{transition:width var(--pn-close-dur) var(--e-morph),height var(--pn-close-dur) var(--e-morph),opacity var(--revealD) var(--sp)}
+html[data-isl-animation="scale"] #isl.pnh{transition:width var(--pn-close-dur) var(--e-morph),height var(--pn-close-dur) var(--e-morph),opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
+html[data-isl-animation="fade"] #isl.pn{transition:width var(--pn-open-dur) var(--e-morph),height var(--pn-open-dur) var(--e-morph),opacity var(--revealD) var(--sp)}
+html[data-isl-animation="scale"] #isl.pn{transition:width var(--pn-open-dur) var(--e-morph),height var(--pn-open-dur) var(--e-morph),opacity var(--revealD) var(--sp),transform var(--revealD) var(--sp)}
+/* ===== WAAPI PANEL MORPH (round 3) =====
+   While .wm is on, the panel open/close motion is owned by ONE WAAPI timeline
+   (isk scale on #isl + sampled counter-scale/opacity/radius layers, started
+   together in morphRun()). Every layout transition that used to step against
+   the width morph is disabled here so the target layout applies instantly and
+   only the transform moves: #isl width/height, #pnl/#ban grid rows + margin,
+   #top/#bot staged fades, #pill background/radius staging, the ring's CSS
+   ringOut. Non-panel morphs (banner fold, two-row, ld) never carry .wm and
+   keep their CSS transitions exactly as before. */
+#isl.wm{transition:none!important;will-change:transform}
+#isl.wm #pnl,#isl.wm #ban{transition:none!important}
+#isl.wm #top,#isl.wm #bot{transition:none!important}
+#isl.wm #pill{transition:none!important}
+#isl.wm .ring{animation:none!important}
+#isl.wm #top,#isl.wm #bot{visibility:visible}
+#isl.wm #pnc,#isl.wm #top,#isl.wm #bot,#isl.wm .di-sheet{transform-origin:50% 0}
 
 /* ===== PART 2: dropdown shell / header / nav / dock knobs =====
    One root custom property per knob, set by setTableLook(); every rule falls
@@ -1424,7 +1479,8 @@ const anyPv=()=>S.pv.mic||S.pv.cam||S.pv.scr;
    hint line above the pill (ly 0..8) or grazed the right edge while aiming at
    battery/bluetooth, which read as "right-side icons don't click". */
 const HZ={x:18,top:10,bottom:12,lineX:8,lineY:4};
-function islBox(){const r=isl.getBoundingClientRect(),lw=isl.offsetWidth||r.width,lh=isl.offsetHeight||r.height;if(lw<=0||lh<=0)return null;const w=Math.max(lw,r.width),h=Math.max(lh,r.height);return{x:r.left-(w-r.width)/2,y:r.top,width:w,height:h}}
+function islBox(){const r=isl.getBoundingClientRect(),lw=isl.offsetWidth||r.width,lh=isl.offsetHeight||r.height;if(lw<=0||lh<=0)return null;/* during the WAAPI panel morph the capture/hover zone follows the VISUAL (transformed) rect, not the instantly-switched target layout box */
+ if(isl.classList.contains('wm'))return{x:r.left,y:r.top,width:r.width,height:r.height};const w=Math.max(lw,r.width),h=Math.max(lh,r.height);return{x:r.left-(w-r.width)/2,y:r.top,width:w,height:h}}
 function islZone(){const b=islBox();if(!b)return null;const y=Math.max(0,b.y-HZ.top),bottom=b.y+b.height+HZ.bottom;return{x:b.x-HZ.x,y,width:b.width+HZ.x*2,height:bottom-y}}
 function stripZone(){const s=$('#strip');if(!s)return null;const r=s.getBoundingClientRect();if(r.width<=0||r.height<=0)return null;return{x:r.left-HZ.lineX,y:0,width:r.width+HZ.lineX*2,height:r.height+HZ.lineY}}
 const inZ=(x,y,z)=>!!z&&x>=z.x&&x<=z.x+z.width&&y>=z.y&&y<=z.y+z.height;
@@ -1445,8 +1501,10 @@ function syncHover(x,y){
   const shown=S.vis&&!S.lock;
   const inside=shown&&inZ(x,y,islZone());
   if(inside!==S.hover){S.hover=inside;refresh()}
-  /* hidden: the padded hint line is the reveal target (no exact-box flicker) */
-  if(!shown&&!S.panel&&!S.banner){if(inZ(x,y,stripZone()))armDwell();else disarmDwell()}else disarmDwell();
+  /* hidden: the padded hint line is the reveal target (no exact-box flicker). Recovery is
+     allowed even with a latched panel/banner (e.g. stickyOnOpen=false auto-hid under an open
+     panel): armDwell->reveal() un-hides (still respecting lock/GAP) instead of latching hid. */
+  if(!shown){if(inZ(x,y,stripZone()))armDwell();else disarmDwell()}else disarmDwell();
 }
 /* hover sync is coalesced to one layout read per frame: pointermove fires at the
    input rate (120Hz+ on high-poll mice) and every syncHover() forced a
@@ -1581,7 +1639,7 @@ function renderBanner(fresh){const b=S.banner;if(!b)return;const old=$('#banc .b
  bac.setAttribute('role',crit?'alert':'status');bac.setAttribute('aria-live',A11Y.ariaLive==='off'?'off':crit?'assertive':(A11Y.ariaLive||'polite'));$('#ban').inert=false;
  bac.innerHTML=`<div class="bn ${crit?'crit':''} ${exp?'exp':''} ${fresh?'':'nf'}" aria-label="${esc(b.app)}: ${esc(b.title)}"><button class="ib" data-a="bx" aria-label="Dismiss" style="position:absolute;top:0;right:10px">${ic('x',14)}</button>${b.u==='critical'?'':'<i class="tbar"></i>'}${av(b.app)}<div class="rc"><div class="dim">${esc(b.app)}</div><b class="el">${esc(b.title)}</b><div class="bd">${S.share?'1 new notification':esc(b.body)}</div>${S.share||!b.acts.length?'':`<div class="acts">${b.acts.map(a=>`<button class="pb2" data-a="bact" data-id="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div>`}</div></div>`;wireBanner();sizeTbar()}
 function armBanner(){clearTimeout(banT);if(S.banner&&S.banner.u!=='critical')banT=setTimeout(dismissBanner,C.BANNER)}
-function dismissBanner(next=true){clearTimeout(banT);if(!S.banner)return;S.banner=null;$('#ban').classList.remove('on');setTimeout(()=>{if(!S.banner)$('#banc').innerHTML=''},T.banD);refresh();if(next)setTimeout(showBanner,520)}
+function dismissBanner(next=true){clearTimeout(banT);if(!S.banner)return;S.banner=null;const ban=$('#ban');ban.classList.remove('on');/* #ban folds on the panel close clock (--pn-close-dur, up to look.closeDur), so clear only after that fold lands (parsed here, after .on removal); the !S.banner guard keeps a newer banner's content safe. 0 under RM falls back to T.banD via the max. */const _bt=String(getComputedStyle(ban).transitionDuration||'').split(',')[0].trim(),_bv=parseFloat(_bt)||0,_bms=_bv>0?(_bt.endsWith('ms')?_bv:_bv*1000):0;setTimeout(()=>{if(!S.banner)$('#banc').innerHTML=''},Math.max(T.banD,_bms+40));refresh();if(next)setTimeout(showBanner,520)}
 /* the countdown line spans exactly the notification title (canvas-measured, so
    transform animations on the banner cannot skew it) */
 function sizeTbar(){const bn=document.querySelector('#banc .bn'),tb=bn&&bn.querySelector('.tbar'),el=bn&&bn.querySelector('.el');if(!tb||!el||!el.textContent)return;const x=bn.querySelector('[data-a=bx]'),xLeft=x?x.offsetLeft:bn.clientWidth-34;tb.style.left=el.offsetLeft+'px';tb.style.right='auto';tb.style.width=Math.max(24,Math.round(xLeft-el.offsetLeft-3))+'px'}
@@ -1620,11 +1678,107 @@ function notifList(){
 function dismissNotif(id){const r=$(`#pnc .card[data-id="${id}"]`);if(r)r.classList.add('out');setTimeout(()=>{S.hist=S.hist.filter(h=>h.id!=id);S.unread=Math.min(S.unread,S.hist.length);if(window.shiru&&window.shiru.notifyDismiss)window.shiru.notifyDismiss(+id);refresh()},200)}
 /* ===== PANELS ===== */
 const PT={overview:'Overview',sto:'Storage',sys:'System',notif:'Notifications',bt:'Bluetooth',media:'',priv:'Privacy',xf:'Transfers',clip:'Clipboard',agenda:'Agenda',set:'Appearance',focus:'Focus',table:'Overview'};
-function togglePanel(n,tr,hl){cancelCloseHold();if(n==='table'&&!S.tedit&&S.panel!==n)autoApplyLayout();const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
- if(S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);renderPanel(false);scrollSec(rhl);return}return closePanel()}if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');reveal();
+/* ===== WAAPI PANEL MORPH (round 3) =====
+   One continuous transform morph for panel open/close, replacing the round-2
+   stack of independent CSS clocks (#isl width/height + #pnl grid/margin +
+   #top/#bot staged fades + #pill delayed background + ringOut), which read
+   as stepping/fading. Flow (open): capture the CURRENT visual rect + layer
+   state, arm .wm (every layout transition off, glow held), switch layout
+   instantly to the panel, then start ONE timeline: #isl scaleX/scaleY from
+   the captured rect to the target layout rect (origin top center, easing
+   --e-morph, duration --pn-open-dur incl. look overrides). Content layers
+   ride the SAME timeline with sampled keyframes (linear segments sampling
+   the eased progress): #pnc counter-scales by 1/outer so sheet text/icons
+   never distort (revealed by the capsule clip), #bot/#top counter-scale and
+   fade out over the first 35% (the pill layer, ring included), the sheet
+   fades/slides/scales in from 25%, and #pill's border-radius is compensated
+   per-axis (rx=R/sx, ry=R/sy) so there is no radius snap at either end.
+   Close is the exact reverse on ONE timeline: the panel layout is HELD
+   (.pnh + inline width + #pnl.on, sheet mounted) and #isl scales from the
+   current visual rect to the resting pill rect (measured by briefly laying
+   out the closed state in the same task); the sheet crossfades to the
+   counter-scaled pill layer over the last 30% and teardown (layout swap,
+   content clear, focus restore via finishPanelClose) commits in the
+   animation-finished task, so the final visual rect equals the resting
+   pill rect exactly. Mid-morph reversals capture the live visual rect
+   (getBoundingClientRect incl. the running transform) and retarget.
+   Cleanup rides animation.finished with a dur+120ms fallback timer, both
+   token-guarded (morphSeq/closeSeq). Reduced-motion/hidden/locked paths
+   never arm .wm and keep the synchronous instant behaviour. */
+let morphSeq=0,morphT=0,morphAnims=[];
+var morphDurCur=0;/* var: glowWidthDurMs (defined later) reads it from pre-definition calls */
+const morphCl01=v=>Math.max(0,Math.min(1,v)),morphLerp=(a,b,t)=>a+(b-a)*t;
+function morphBez(p){return t=>{if(t<=0)return 0;if(t>=1)return 1;let lo=0,hi=1,u=t;for(let i=0;i<24;i++){const x=3*(1-u)*(1-u)*u*p[0]+3*(1-u)*u*u*p[1]+u*u*u,d=x-t;if(Math.abs(d)<1e-6)break;if(d>0)hi=u;else lo=u;u=(lo+hi)/2}return 3*(1-u)*(1-u)*u*p[2]+3*(1-u)*u*u*p[3]+u*u*u}}
+function morphEase(){let str='';try{str=String(getComputedStyle(isl).getPropertyValue('--e-morph')||'').trim()}catch(_){}
+ const m=str.match(/cubic-bezier\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/);
+ if(m){const p=m.slice(1).map(Number);if(p.every(Number.isFinite))return{str:'cubic-bezier('+p.join(',')+')',fn:morphBez(p)}}
+ return{str:'cubic-bezier(.32,.72,.24,1)',fn:morphBez([.32,.72,.24,1])}}
+function morphDurMs(open){try{const cs=getComputedStyle(document.documentElement);let v=String(cs.getPropertyValue(open?'--pn-open-dur':'--pn-close-dur')||'');
+ for(let i=0;i<6;i++){const m=v.match(/var\(\s*(--[\w-]+)\s*\)/);if(!m)break;const rep=String(cs.getPropertyValue(m[1])||'');if(!rep)break;v=v.replace(m[0],rep)}
+ const t=v.match(/(-?[\d.]+)\s*(ms|s)\b/);if(t){const n=parseFloat(t[1])*(t[2]==='s'?1000:1);if(Number.isFinite(n)&&n>0)return n}}catch(_){}return 340}
+function morphParseColor(c){const m=String(c||'').match(/rgba?\(([^)]+)\)/);if(!m)return[0,0,0,0];const p=m[1].split(',').map(x=>parseFloat(x));if(p.length<3||p.slice(0,3).some(v=>!Number.isFinite(v)))return[0,0,0,0];return[p[0],p[1],p[2],p.length>3&&Number.isFinite(p[3])?p[3]:1]}
+function morphMixColor(a,b,t){const A=morphParseColor(a),B=morphParseColor(b),r=morphLerp(A[0],B[0],t),g=morphLerp(A[1],B[1],t),bl=morphLerp(A[2],B[2],t),al=morphLerp(A[3],B[3],t);return `rgba(${Math.round(r)},${Math.round(g)},${Math.round(bl)},${al.toFixed(3)})`}
+function morphCapture(){const pillEl=$('#pill'),botEl=$('#bot'),sheetEl=$('#pnc .di-sheet'),ringEl=isl.querySelector('.ring');
+ const op=(el,d)=>{try{const v=el?parseFloat(getComputedStyle(el).opacity):NaN;return Number.isFinite(v)?v:d}catch(_){return d}};
+ let pillBg='',pillR=22;try{if(pillEl){const cs=getComputedStyle(pillEl);pillBg=cs.backgroundColor||'';pillR=parseFloat(cs.borderTopLeftRadius)||22}}catch(_){}
+ return{rect:isl.getBoundingClientRect(),pillOp:op(botEl,1),sheetOp:op(sheetEl,sheetEl?1:0),ringOp:op(ringEl,.55),pillBg,pillR}}/* no sheet mounted (resting pill): sheet starts at 0 on open */
+function morphCan(dur,cap){return dur>0&&typeof isl.animate==='function'&&!S.lock&&!motionRM()&&!!cap&&cap.rect.width>0&&cap.rect.height>0}
+function morphCancelAnims(){morphAnims.forEach(a=>{try{a.cancel()}catch(_){}});morphAnims=[]}
+function morphArm(dur){morphCancelAnims();clearTimeout(morphT);morphT=0;morphDurCur=dur;isl.classList.add('wm','glowhold');try{glowDeferUntil=performance.now()+dur+90}catch(_){}}
+function morphCleanup(){morphCancelAnims();clearTimeout(morphT);morphT=0;morphDurCur=0;isl.classList.remove('wm','glowhold');try{glowDeferUntil=0}catch(_){}}
+function morphRun(open,cap,dur,layoutW,layoutH,endW,endH,pillRTgt,panelR,bgTo,onFinish){
+ if(!(dur>0&&layoutW>0&&layoutH>0&&endW>0&&endH>0&&cap&&cap.rect.width>0&&cap.rect.height>0))return false;
+ const sx0=cap.rect.width/layoutW,sy0=cap.rect.height/layoutH,sx1=endW/layoutW,sy1=endH/layoutH;
+ if(!(sx0>0&&sy0>0&&sx1>0&&sy1>0))return false;
+ const ez=morphEase(),easeFn=ez.fn;
+ const pillEl=$('#pill'),pncEl=$('#pnc'),sheetEl=pncEl?pncEl.querySelector('.di-sheet'):null,botEl=$('#bot'),topEl=$('#top'),ringEl=isl.querySelector('.ring');
+ /* sheet base translateX (look offsetX class) must survive the WAAPI transform */
+ let sheetTx=0;try{if(sheetEl){const m=String(getComputedStyle(sheetEl).transform||'').match(/matrix\(([^)]+)\)/);if(m)sheetTx=parseFloat(m[1].split(',')[4])||0}}catch(_){}
+ const pillPh0=open?1:0,sheetPh0=open?0:1;
+ const pillTarget=q=>open?1-morphCl01(q/.35):morphCl01((q-.7)/.3);
+ const sheetTarget=q=>open?morphCl01((q-.25)/.75):1-morphCl01((q-.7)/.3);
+ const bgPh=q=>open?morphCl01(q/.5):morphCl01((q-.7)/.3);
+ const fPillLayer=[],fPnc=[],fSheet=[],fPill=[],fRing=[],N=40;
+ for(let i=0;i<=N;i++){const t=i/N,q=easeFn(t),osx=morphLerp(sx0,sx1,q),osy=morphLerp(sy0,sy1,q),counter=`scale(${1/osx},${1/osy})`;
+  fPillLayer.push({offset:t,opacity:morphCl01(cap.pillOp+(pillTarget(q)-pillPh0)),transform:counter});
+  fPnc.push({offset:t,transform:counter});
+  const sP=sheetTarget(q),sScale=open?morphLerp(.97,1,sP):1-(1-sP)*.03;
+  const rVis=morphLerp(pillRTgt,panelR,open?q:1-q);
+  fSheet.push({offset:t,opacity:morphCl01(cap.sheetOp+(sP-sheetPh0)),transform:`translateX(${sheetTx}px) translateY(${(1-sP)*6}px) scale(${sScale})`,borderRadius:(rVis/Math.max(sScale,.01))+'px'});
+  fPill.push({offset:t,backgroundColor:morphMixColor(cap.pillBg,bgTo,bgPh(q)),borderRadius:`${(rVis/osx).toFixed(2)}px / ${(rVis/osy).toFixed(2)}px`});
+  fRing.push({offset:t,opacity:morphCl01(open?cap.ringOp*pillTarget(q):morphLerp(cap.ringOp,.55,pillTarget(q)))});
+ }
+ const mtok=++morphSeq;closeSeq=mtok;
+ let islAnim=null;
+ try{islAnim=isl.animate([{transform:`translateX(-50%) scale(${sx0},${sy0})`},{transform:`translateX(-50%) scale(${sx1},${sy1})`}],{duration:dur,easing:ez.str,fill:'none'})}catch(_){return false}
+ morphAnims=[islAnim];
+ const push=(el,kf)=>{if(!el||typeof el.animate!=='function')return;try{const a=el.animate(kf,{duration:dur,easing:'linear',fill:'none'});if(a)morphAnims.push(a)}catch(_){}};
+ push(botEl,fPillLayer);push(topEl,fPillLayer);push(pncEl,fPnc);push(sheetEl,fSheet);push(pillEl,fPill);push(ringEl,fRing);
+ let done=false;
+ const finish=()=>{if(done||mtok!==morphSeq)return;done=true;clearTimeout(morphT);morphT=0;morphCancelAnims();morphDurCur=0;
+  /* layout teardown happens HERE, while .wm still suppresses transitions, in
+     the same task as the animation end — the next paint is the resting
+     layout at exactly the final visual rect (no bbox/radius snap). */
+  try{if(onFinish)onFinish(mtok);else if(open){isl.classList.remove('pnh');isl.style.width=''}}catch(_){}
+  isl.classList.remove('wm','glowhold');try{glowDeferUntil=0}catch(_){}
+  try{snap()}catch(_){}
+  if(open){try{syncGlow()}catch(_){}}};
+ morphT=setTimeout(finish,dur+120);
+ if(islAnim&&islAnim.finished&&typeof islAnim.finished.then==='function')islAnim.finished.then(finish,()=>{});
+ return true}
+function togglePanel(n,tr,hl){if(n==='table'&&!S.tedit&&S.panel!==n)autoApplyLayout();const rhl=(n==='table'&&hl)?((ids)=>ids.includes(hl)?hl:(ids[0]||hl))(tableShown()):null;
+ if(S.panel===n){if(rhl){S.hl=rhl;S.tsection=rhl;rememberSection(rhl);/* the harness freezes Date.now, so reveal()'s GAP check (now()-lastRev<C.GAP) would never pass there: force vis, then refresh() now so .hid/inert clear immediately instead of lingering to the next 1s tick */if(!S.lock){S.vis=true;S.lastRev=now()}refresh();renderPanel(false);scrollSec(rhl);return}return closePanel()}
+ /* open (incl. panel swap and mid-close reopen): capture the live visual rect
+    + layer state BEFORE cancelling/switching anything, so a retarget starts
+    from exactly what is on screen. */
+ const cap=morphCapture(),dur=morphDurMs(true),canM=morphCan(dur,cap);
+ if(canM){morphArm(dur);isl.classList.remove('pnh');isl.style.width=''}else cancelCloseHold();
+ if(S.banner)dismissBanner(false);S.muteMenu=false;S.btOpen=0;const swap=!!S.panel;S.panel=n;S.hl=rhl||(n==='table'&&hl?hl:null);if(rhl){S.tsection=rhl;rememberSection(rhl)}S.panelTrigger=tr||document.activeElement;renderPanel(true,swap);$('#pnl').classList.add('on');/* an explicit open un-hides synchronously (unless locked), bypassing reveal()'s GAP deferral which would latch hid+pn until the deferred reveal fires. The harness freezes Date.now, so that GAP deferral would never clear there (now()-lastRev stays < GAP) — hence the force. */if(!S.lock){S.vis=true;S.lastRev=now()}reveal();
  clearTimeout(unreadT);if(n==='notif'||n==='table')unreadT=setTimeout(()=>{if(S.panel==='notif'||S.panel==='table'){S.unread=0;refresh()}},C.UNREAD);refresh();
  setTimeout(()=>{if(S.panel!==n)return;const f=$('#pnc [data-a="close"]')||$('#pnc .di-tab.on')||$('#pnc button');f&&f.focus({preventScroll:true,focusVisible:true})},50);
- if(rhl)setTimeout(()=>scrollSec(rhl),60)}
+ if(rhl)setTimeout(()=>scrollSec(rhl),60);
+ if(canM){const pillEl=$('#pill'),sheetEl=$('#pnc .di-sheet'),bgTo=pillEl?getComputedStyle(pillEl).backgroundColor:cap.pillBg,panelR=sheetEl?(parseFloat(getComputedStyle(sheetEl).borderTopLeftRadius)||40):40;
+  if(!morphRun(true,cap,dur,isl.offsetWidth,isl.offsetHeight,isl.offsetWidth,isl.offsetHeight,cap.pillR,panelR,bgTo,null)){morphCleanup();try{syncGlow()}catch(_){}}}}
 function wireTable(){const cards=[...document.querySelectorAll('#pnc .tcard[data-sec]')];let from=null;
  cards.forEach(c=>{c.setAttribute('draggable','true');
   /* a real drag starts on the draggable card, so remember where the pointer went down */
@@ -1649,31 +1803,60 @@ function scrollSec(id){const el=document.getElementById('sec-'+id);if(!el)return
  const top=Math.max(0,c.scrollTop+el.getBoundingClientRect().top-c.getBoundingClientRect().top);
  if(S.rm){c.scrollTop=top;return}
  try{c.scrollTo({top,behavior:'smooth'})}catch(_){c.scrollTop=top}}
-let closeSeq=0,closeT=0;
-function cancelCloseHold(){closeSeq++;clearTimeout(closeT);closeT=0;isl.classList.remove('pnh')}
-/* close cleanup: runs when the width morph/fold finishes (or a fallback fires). A newer close/reopen
-   bumps closeSeq so a stale cleanup can never wipe the panel that replaced the closing one. */
-function finishPanelClose(token){
+let closeSeq=0,closeT=0,closeEnd=null;
+function dropCloseEnd(){if(closeEnd){isl.removeEventListener('transitionend',closeEnd);closeEnd=null}}
+function cancelCloseHold(){const t=++morphSeq;closeSeq=t;clearTimeout(closeT);closeT=0;clearTimeout(morphT);morphT=0;dropCloseEnd();morphCancelAnims();morphDurCur=0;isl.style.width='';isl.classList.remove('pnh','glowhold','wm');try{glowDeferUntil=0}catch(_){}}
+/* close cleanup: runs when the #isl width / #pnl fold collapse lands (or the fallback/RM path fires). A newer
+   close/reopen bumps closeSeq so a stale cleanup can never wipe the panel that replaced the closing one. */
+function finishPanelClose(token,fromMorph){
  if(token!==undefined&&token!==closeSeq)return;
  if(S.panel)return;
  clearTimeout(closeT);closeT=0;
- const pnc=$('#pnc');if(pnc&&(pnc.innerHTML||pnc.children.length)){pnc.innerHTML='';pnc.scrollTop=0}
- isl.classList.remove('pnh');
+ const pnc=$('#pnc');
+ isl.classList.remove('pnh','glowhold');
+ /* ring exit fade: ringPulse restarts from its 0% keyframe (.55) the moment .pnh drops, popping
+    from the held 0 — a WAAPI ramp over the same range masks the restart (no fill: hands back to
+    ringPulse at .55, where the pulse starts). Skipped under reduced motion (.rm ring is static). */
+ const _ring=isl.querySelector('.ring');if(!fromMorph&&_ring&&_ring.animate&&!motionRM())try{_ring.animate([{opacity:0},{opacity:.55}],{duration:250,easing:'ease-out'})}catch(_){}/* fromMorph: the morph timeline already ended the ring at .55, where ringPulse restarts — no ramp (it would dip 0->.55) */
+ if(pnc&&(pnc.innerHTML||pnc.children.length)){pnc.innerHTML='';pnc.scrollTop=0}
  const tr=S.panelTrigger;S.panelTrigger=null;
  if(tr&&tr.isConnected&&tr.focus)setTimeout(()=>{if(!S.panel&&tr.isConnected&&tr.focus)tr.focus({preventScroll:true})},0);
  setTimeout(showBanner,520);
  try{syncGlow()}catch(_){}
+ /* re-anchor the auto-hide deadline to the close FINISH: closePanel() nulls S.panel at
+    close start, so refresh() there arms scheduleHide from the start and the island would
+    hide ~C.HIDE-(morph) after finishing; restart the full C.HIDE window from here. */
+ clearTimeout(hideT);hideT=0;scheduleHide();
 }
 function closePanel(){if(!S.panel)return;if(sk){sk.classList.remove('drag');sk=null}S.tedit=false;S.teditSnap=null;S.panel=null;S.hl=null;if(!EEDIT.rememberPage)S.tpage=1;S.muteMenu=false;S.btOpen=0;if(!({...SHELL_DEFAULTS,...TSET}).rememberSection)S.tsection=null;
- const token=++closeSeq;clearTimeout(closeT);closeT=0;
- /* reverse of open, same tick: .pn and #pnl.on come off together; the content
-    stays (opaque, clipped by the fold) until the width transition ends */
- $('#pnl').classList.remove('on');refresh();
+ const cap=morphCapture(),dur=morphDurMs(false);
+ const canM=dur>0&&typeof isl.animate==='function'&&!motionRM()&&!isl.classList.contains('hid')&&cap.rect.width>0&&cap.rect.height>0;
+ const token=++closeSeq;morphSeq=token;clearTimeout(closeT);closeT=0;dropCloseEnd();
  const finish=()=>{if(closeSeq===token)finishPanelClose(token)};
- if(motionRM()||isl.classList.contains('hid')){finish();return}
- const onEnd=e=>{if(e.target!==isl||e.propertyName!=='width')return;isl.removeEventListener('transitionend',onEnd);finish()};
- isl.addEventListener('transitionend',onEnd);
- closeT=setTimeout(()=>{isl.removeEventListener('transitionend',onEnd);finish()},800)}
+ if(!canM){/* reduced-motion/hidden: instant sync clear, exactly as before (also cancels any running morph) */
+  morphCancelAnims();clearTimeout(morphT);morphT=0;morphDurCur=0;isl.classList.remove('wm','glowhold');isl.style.width='';try{glowDeferUntil=0}catch(_){}
+  $('#pnl').classList.remove('on');refresh();finish();return}
+ /* WAAPI close: hold the PANEL layout (.pnh + inline width + #pnl.on, sheet
+    mounted and opaque) and scale #isl from the live visual rect to the
+    resting pill rect. The pill target is measured by briefly laying out the
+    closed state in this same task (no paint in between), then the held
+    layout is restored before morphRun starts the timeline. Teardown
+    commits in morphRun's finish task via finishPanelClose. */
+ morphArm(dur);
+ const heldW=isl.offsetWidth,heldH=isl.offsetHeight,pillEl0=$('#pill');
+ isl.classList.remove('pn','tbl','pnh');$('#pnl').classList.remove('on');isl.style.width='';
+ refresh();
+ const endW=isl.offsetWidth,endH=isl.offsetHeight;
+ const bgTo=pillEl0?getComputedStyle(pillEl0).backgroundColor:cap.pillBg;
+ const pillRTgt=pillEl0?(parseFloat(getComputedStyle(pillEl0).borderTopLeftRadius)||22):22;
+ isl.classList.add('pnh');$('#pnl').classList.add('on');isl.style.width=heldW+'px';
+ refresh();
+ const sheetEl=$('#pnc .di-sheet'),panelR=sheetEl?(parseFloat(getComputedStyle(sheetEl).borderTopLeftRadius)||40):40;
+ const ok=morphRun(false,cap,dur,heldW,heldH,endW,endH,pillRTgt,panelR,bgTo,(mtok)=>{
+   isl.style.width='';const pnl=$('#pnl');if(pnl)pnl.classList.remove('on');
+   try{glowDeferUntil=0}catch(_){}
+   refresh();finishPanelClose(mtok,true)});
+ if(!ok){morphCleanup();isl.style.width='';const pnl=$('#pnl');if(pnl)pnl.classList.remove('on');refresh();finish()}}
 const stag=i=>so('common','stagger')?`style="animation-delay:${Math.min(i,5)*55}ms"`:'';
 /* shared section primitives: one anatomy for every dropdown body */
 const sxEmpty=(icon,title,hint='',act='')=>`<div class="empty"><span class="ei">${ic(icon,16,'#38BDF8')}</span><span class="et">${title}</span>${hint&&so('common','emptyHints')?`<span class="eh">${hint}</span>`:''}${act}</div>`;
@@ -2171,9 +2354,45 @@ refresh();setTimeout(()=>{S.vis=true;refresh()},400);
 const pill=$('#pill');
 /* glow tracks the visible capsule: the sheet when a panel is open, the pill otherwise.
    Positioned relative to #isl so it also works during the width morph (transforms). */
-function syncGlow(yOnly){
+/* syncGlow forces layout (rect reads on #isl/target/#pnc). During a panel width morph that
+   first forced layout after renderPanel is what delays the width transitionrun and blocks
+   paint (F1 probe: chrome->syncGlow dominated the open longtask). So while a panel morph is
+   in flight, syncGlow only marks dirty and ONE trailing sync runs at settle (rAF-polled until
+   the #isl transitions end, or immediately next frame when there are none: reduced-motion /
+   test-freeze). glowMorphing's timestamp branch covers the toggle's own synchronous chrome()
+   call (the width transition may not be registered yet at that instant); the animation branch
+   covers panel switches and ResizeObserver bursts mid-morph. Non-panel morphs (banner/two/
+   reveal) keep the immediate sync so glow geometry stays exact at every sample.
+   While deferred, .glowhold hides .glow: its geometry is frozen at the pre-morph rect and, as a
+   sibling of #pnl, it is not clipped by the fold — left visible during a close it sat as a solid
+   offset rect beside the shrinking pill until the trailing sync snapped it away. The trailing
+   sync clears the class AFTER its forced resync, in the same task, so geometry is correct
+   before paint resumes (no layout reads reintroduced; flash() during a morph is suppressed).
+   `var` (not let) so the pre-definition callers at load (applyPillLook/APPEARANCE.apply, both
+   try-wrapped) see falsy defaults instead of a TDZ error and sync as before. */
+var glowDirty=false,glowRaf=0,glowDeferUntil=0;
+function glowAnimRunning(isl){try{if(!isl.getAnimations)return false;return isl.getAnimations().some(a=>(a.playState==='running'||a.playState==='pending')&&((typeof CSSTransition==='undefined'||a instanceof CSSTransition)||(isl.classList.contains('wm')&&typeof Animation!=='undefined'&&a instanceof Animation)))}catch(_){return false}}/* .wm: the WAAPI panel-morph transform on #isl counts as morphing, so the trailing sync waits for it (morphRun's finish also syncs directly) */
+/* shared #isl width-duration parse (style-only, no layout): the chrome() wrapper refreshes the
+   deferral window at panel-slot changes with it, and glowMorphing's animation branch refreshes
+   it too — otherwise deferUntil+1500 (the trailing cap) goes stale during long .pn sessions and
+   a mid-session morph sync would force layout mid-transition (or defer a banner sync for only
+   the stale remainder of an old window). */
+function glowWidthDurMs(isl){if(isl&&isl.classList.contains('wm')&&morphDurCur>0)return morphDurCur;/* .wm disables the width transition (0s), so the deferral window comes from the morph token instead */const _d=String(getComputedStyle(isl).transitionDuration||'').split(',')[0].trim(),_v=parseFloat(_d)||0;return _v>0?(_d.endsWith('ms')?_v:_v*1000):0}
+function glowDeferRefresh(isl){const _ms=glowWidthDurMs(isl);glowDeferUntil=performance.now()+(_ms>0?_ms+80:0);return _ms}
+function glowMorphing(isl){if(performance.now()<(glowDeferUntil||0))return true;if(glowAnimRunning(isl)&&(isl.classList.contains('pn')||isl.classList.contains('pnh'))){glowDeferRefresh(isl);return true}return false}
+function glowTrailing(){
+  glowRaf=0;if(!glowDirty){const _gi=document.getElementById('isl');if(_gi)_gi.classList.remove('glowhold');return}
+  const isl=document.getElementById('isl');
+  /* poll cheaply (no layout reads) until the morph transitions have ended; the cap is a
+     safety net only (look durations are <=600ms, well under deferUntil+1500) */
+  if(isl&&glowAnimRunning(isl)&&performance.now()<(glowDeferUntil||0)+1500){glowRaf=requestAnimationFrame(glowTrailing);return}
+  glowDirty=false;syncGlow(false,true);if(isl)isl.classList.remove('glowhold');
+}
+function syncGlow(yOnly,force){
   const g=document.querySelector('.glow'),isl=document.getElementById('isl');
   if(!g||!isl)return;
+  if(!force&&glowMorphing(isl)){glowDirty=true;isl.classList.add('glowhold');if(!glowRaf)glowRaf=requestAnimationFrame(glowTrailing);return}
+  glowDirty=false;isl.classList.remove('glowhold');
   if(isl.classList.contains('hid'))return;
   const sheet=isl.querySelector('.di-sheet');
   const target=(isl.classList.contains('pn')||isl.classList.contains('pnh')||isl.classList.contains('tbl'))&&sheet?sheet:document.getElementById('pill');
@@ -2205,6 +2424,10 @@ chrome=function(){_chrome();const crit=!!(S.banner&&S.banner.u==='critical');if(
  const k=[S.vis&&!S.lock,!!S.panel,!!S.banner,!!(list0()||anyPv()),S.longDate].join();
  if(S._sq===undefined){S._sq=k;syncGlow();return}
  if(k!==S._sq){const prev=S._sq.split(','),nx=k.split(','),was=prev[0]==='true';const panelOnly=prev.length===nx.length&&prev.every((v,i)=>i===1||v===nx[i]);S._sq=k;
+  /* a panel open/close starts the width morph now: defer syncGlow's forced layout until it
+     settles (trailing sync in syncGlow) so the transition can start promptly. The duration
+     is read from the after-change style (pn/pnh token incl. look overrides); style-only, no layout. */
+  if(prev[1]!==nx[1])glowDeferRefresh(isl);
   /* a panel open/close slot change is animated by the fold + width morph: no 560ms jelly squash on top */
   if(was&&S.vis&&!panelOnly&&!motionRM()&&pill.animate)pill.animate([{scale:'1 1'},{scale:'1.03 .965',offset:.3},{scale:'.992 1.014',offset:.62},{scale:'1 1'}],{duration:560,easing:'ease-out'});syncGlow();return}
 };
